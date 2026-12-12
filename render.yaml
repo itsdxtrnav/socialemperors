@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: social-empires
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    # One worker: villages/saves are held in memory. Threads handle concurrent requests.
+    startCommand: gunicorn server:app --workers 1 --threads 8 --timeout 120 --bind 0.0.0.0:$PORT
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.3
+      - key: SECRET_KEY
+        generateValue: true

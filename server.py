@@ -27,10 +27,22 @@ from constants import Constant
 from quests import get_quest_map
 from bundle import ASSETS_DIR, STUB_DIR, TEMPLATES_DIR, BASE_DIR
 
-host = '127.0.0.1'
-port = 5050
+host = os.environ.get('HOST', '127.0.0.1')
+port = int(os.environ.get('PORT', 5050))
 
 app = Flask(__name__, template_folder=TEMPLATES_DIR)
+app.secret_key = os.environ.get('SECRET_KEY', 'SECRET_KEY')
+
+# Behind a proxy (Render etc.) trust X-Forwarded-* so URLs come out as https://public-host
+from werkzeug.middleware.proxy_fix import ProxyFix
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+
+def base_url():
+    # Public base URL the browser/Flash/Ruffle should use to reach this server
+    return os.environ.get('PUBLIC_URL') or request.url_root.rstrip('/')
+
+def is_mobile():
+    return any(k in request.headers.get('User-Agent', '') for k in ('Android', 'iPhone', 'iPad', 'Mobile'))
 
 print (" [+] Configuring server routes...")
 
@@ -53,7 +65,7 @@ def login():
         session['GAMEVERSION'] = request.form['GAMEVERSION']
         print("[LOGIN] USERID:", request.form['USERID'])
         print("[LOGIN] GAMEVERSION:", request.form['GAMEVERSION'])
-        return redirect("/play.html")
+        return redirect("/ruffle.html" if is_mobile() else "/play.html")
     # Login page
     if request.method == 'GET':
         saves_info = all_saves_info()
@@ -75,7 +87,7 @@ def play():
     GAMEVERSION = session['GAMEVERSION']
     print("[PLAY] USERID:", USERID)
     print("[PLAY] GAMEVERSION:", GAMEVERSION)
-    return render_template("play.html", save_info=save_info(USERID), serverTime=timestamp_now(), friendsInfo=fb_friends_str(USERID), version=version_name, GAMEVERSION=GAMEVERSION, SERVERIP=host)
+    return render_template("play.html", save_info=save_info(USERID), serverTime=timestamp_now(), friendsInfo=fb_friends_str(USERID), version=version_name, GAMEVERSION=GAMEVERSION, SERVERIP=base_url())
 
 @app.route("/ruffle.html")
 def ruffle():
@@ -93,7 +105,7 @@ def ruffle():
     GAMEVERSION = session['GAMEVERSION']
     print("[RUFFLE] USERID:", USERID)
     print("[RUFFLE] GAMEVERSION:", GAMEVERSION)
-    return render_template("ruffle.html", save_info=save_info(USERID), serverTime=timestamp_now(), version=version_name, GAMEVERSION=GAMEVERSION, SERVERIP=host)
+    return render_template("ruffle.html", save_info=save_info(USERID), serverTime=timestamp_now(), version=version_name, GAMEVERSION=GAMEVERSION, SERVERIP=base_url())
 
 
 @app.route("/new.html")
@@ -109,6 +121,10 @@ def crossdomain():
 @app.route("/img/<path:path>")
 def images(path):
     return send_from_directory(TEMPLATES_DIR + "/img", path)
+
+@app.route("/js/<path:path>")
+def js(path):
+    return send_from_directory(TEMPLATES_DIR, path)
 
 @app.route("/css/<path:path>")
 def css(path):
@@ -303,5 +319,4 @@ def get_continent_ranking_response():
 print (" [+] Running server...")
 
 if __name__ == '__main__':
-    app.secret_key = 'SECRET_KEY'
     app.run(host=host, port=port, debug=False)
