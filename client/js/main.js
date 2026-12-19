@@ -276,7 +276,31 @@ async function main() {
 
             if (isWorker(hit)) {
                 selectedWorker = hit;
-                setStatus("Selected Villager. Tap a farm, ranch, mine, mill, or resource node.");
+                setStatus("Selected Villager. Tap a farm, ranch, mine, or mill to assign it.");
+                return;
+            }
+
+            // Town Hall's config explicitly lists unit 500 in its "trains" field.
+            // The existing buy command creates the trained unit and charges its food cost.
+            if (hit?.def?.type === "b" && Number(hit.def.subcat_functional) === 135) {
+                const trainIds = String(hit.def.trains || "").split(/[;,\\s]+/).map(Number).filter(Boolean);
+                const villagerId = trainIds.find(id => itemDefs.get(id)?.groups?.split(/\\s+/).includes("worker"));
+                if (!villagerId) {
+                    setStatus(hit.def.name + " has no configured worker training option.", true);
+                    return;
+                }
+                const villagerDef = itemDefs.get(villagerId);
+                const foodCost = Number(villagerDef.cost || 0);
+                if (Number(map.food) < foodCost) {
+                    setStatus("Training a villager costs " + foodCost + " food; you have " + Number(map.food) + ".", true);
+                    return;
+                }
+                const freeTile = findFreeTile(hit.x, hit.y, hit.w, hit.h, placed);
+                if (!freeTile) {
+                    setStatus("No free tile near the Town Hall to place a villager.", true);
+                    return;
+                }
+                await runCommand("Training Villager I…", [["buy", villagerId, freeTile.x, freeTile.y, 0, townId, 0, 1, villagerDef.type]]);
                 return;
             }
 
@@ -426,7 +450,7 @@ async function main() {
         selectedWorker = null;
         interactionMode = interactionMode === "workers" ? "inspect" : "workers";
         setModeButtons();
-        setStatus(interactionMode === "workers" ? "Tap a Villager to assign it to a resource building." : "");
+        setStatus(interactionMode === "workers" ? "Tap the Town Hall to train a Villager, or select a Villager to assign it." : "");
     };
     collectBtn.onclick = () => {
         buildChoice = null;
