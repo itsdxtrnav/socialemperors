@@ -40,7 +40,7 @@ jobs:
       - name: Install image dependency
         run: python -m pip install --upgrade Pillow
 
-      - name: Download FFDec
+      - name: Download full FFDec distribution
         shell: bash
         run: |
           python - <<'PY'
@@ -48,31 +48,36 @@ jobs:
           url = "https://api.github.com/repos/jindrapetrik/jpexs-decompiler/releases/latest"
           req = urllib.request.Request(url, headers={"User-Agent": "social-empires-sprite-export"})
           release = json.load(urllib.request.urlopen(req))
-          assets = release.get("assets", [])
-          jar = next((a for a in assets if a["name"].lower().endswith(".jar")), None)
-          if jar:
-              urllib.request.urlretrieve(jar["browser_download_url"], "ffdec.jar")
-          else:
-              archive = next((a for a in assets if a["name"].lower().endswith(".zip")), None)
-              if not archive:
-                  raise SystemExit("No FFDec jar or zip asset found in latest release")
-              data = urllib.request.urlopen(archive["browser_download_url"]).read()
-              with zipfile.ZipFile(io.BytesIO(data)) as z:
-                  names = [n for n in z.namelist() if n.lower().endswith("ffdec.jar")]
-                  if not names:
-                      raise SystemExit("FFDec archive did not contain ffdec.jar")
-                  with z.open(names[0]) as src, open("ffdec.jar", "wb") as dst:
-                      dst.write(src.read())
-          print("Downloaded FFDec")
+          archive = next(
+              (a for a in release.get("assets", [])
+               if a["name"].startswith("ffdec_") and a["name"].endswith(".zip")
+               and "macosx" not in a["name"].lower()),
+              None,
+          )
+          if not archive:
+              raise SystemExit("No full FFDec distribution ZIP found in latest release")
+          data = urllib.request.urlopen(archive["browser_download_url"]).read()
+          os.makedirs("ffdec-dist", exist_ok=True)
+          with zipfile.ZipFile(io.BytesIO(data)) as z:
+              z.extractall("ffdec-dist")
+          jars = []
+          for root, _, files in os.walk("ffdec-dist"):
+              if "ffdec.jar" in files:
+                  jars.append(root)
+          if not jars:
+              raise SystemExit("Full FFDec distribution did not contain ffdec.jar")
+          with open("ffdec-home.txt", "w") as f:
+              f.write(jars[0])
+          print("Extracted FFDec distribution to", jars[0])
           PY
 
       - name: Export configured unit sprites
         if: inputs.scope == 'units'
-        run: python tools/export_sprites.py --ffdec ffdec.jar --units --workers 4
+        run: python tools/export_sprites.py --ffdec "$(cat ffdec-home.txt)" --units --workers 4
 
       - name: Export every configured building, unit, and decoration sprite
         if: inputs.scope == 'all'
-        run: python tools/export_sprites.py --ffdec ffdec.jar --all --workers 4
+        run: python tools/export_sprites.py --ffdec "$(cat ffdec-home.txt)" --all --workers 4
 
       - name: Commit exported sprites
         shell: bash
