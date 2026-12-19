@@ -125,8 +125,13 @@ def ruffle():
 @app.route("/new.html")
 def new():
     session['USERID'] = new_village()
-    session['GAMEVERSION'] = "SocialEmpires0926bsec.swf"
-    return redirect("play.html")
+    gameversion = request.args.get("gameversion", "SocialEmpires0926bsec.swf")
+    if gameversion not in ("html5", "SocialEmpires0926bsec.swf"):
+        gameversion = "SocialEmpires0926bsec.swf"
+    session['GAMEVERSION'] = gameversion
+    if gameversion == "html5":
+        return redirect("/client/")
+    return redirect("/play.html")
 
 ## HTML5 CLIENT (PixiJS). Plays in any modern browser, desktop or mobile.
 
