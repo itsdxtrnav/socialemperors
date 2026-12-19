@@ -75,12 +75,16 @@ jobs:
         id: export_units
         if: inputs.scope == 'units'
         continue-on-error: true
+        timeout-minutes: 330
         run: python tools/export_sprites.py --ffdec "$(cat ffdec-home.txt)" --units --workers 4 --timeout 3000
 
       - name: Export every configured building, unit, and decoration sprite
         id: export_all
         if: inputs.scope == 'all'
         continue-on-error: true
+        # Stop the export before the 360 min job limit so the commit step
+        # below still runs and the finished sprites are not lost.
+        timeout-minutes: 330
         run: python tools/export_sprites.py --ffdec "$(cat ffdec-home.txt)" --all --workers 4 --timeout 3000
 
       - name: Commit exported sprites
@@ -91,6 +95,9 @@ jobs:
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add client/assets/sprites
             git commit -m "Export HTML5 ${{ inputs.scope }} sprite set"
+            # Others may have pushed while the export ran; rebase our sprite
+            # commit on top instead of failing the push and losing the export.
+            git pull --rebase origin "${{ github.ref_name }}"
             git push origin "HEAD:${{ github.ref_name }}"
           else
             echo "Sprite export is already up to date."
