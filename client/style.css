@@ -17,3 +17,18 @@ canvas { display: block; touch-action: none; }
 #status[hidden] { display: none; }
 #status.error { background: rgba(150,30,30,.92); }
 #tooltip { position: fixed; pointer-events: none; background: rgba(60,40,20,.92); color: #fff; padding: 6px 10px; border-radius: 8px; font-size: 12px; display: none; max-width: 220px; }
+
+
+/* Stage 2 build panel */
+#store-panel { position: fixed; left: 10px; right: 10px; bottom: max(12px, env(safe-area-inset-bottom)); max-height: 48vh;
+    overflow: auto; z-index: 5; background: rgba(60,40,20,.96); color: #fff; border: 2px solid #9e7747;
+    border-radius: 12px; padding: 10px; box-sizing: border-box; }
+#store-panel[hidden] { display: none; }
+#store-panel header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+#store-panel header button { min-width: 36px; height: 32px; border: 1px solid #9e7747; border-radius: 8px; background: #fff583; color: #3a2a12; font-size: 20px; }
+#store-panel label { display: block; font-size: 12px; margin: 4px 0; }
+#store-category { width: 100%; padding: 8px; border-radius: 8px; border: 1px solid #9e7747; background: #fff; color: #30200e; }
+#store-items { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 6px; margin-top: 8px; }
+#store-items .store-item { min-height: 42px; padding: 7px; text-align: left; border: 1px solid #9e7747; border-radius: 8px; background: #fff583; color: #3a2a12; }
+#store-items .store-item:disabled { opacity: .45; }
+#store-hint { font-size: 12px; opacity: .8; margin: 8px 0 0; }
