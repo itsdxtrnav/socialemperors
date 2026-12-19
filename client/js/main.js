@@ -25,6 +25,7 @@ async function main() {
     let buildChoice = null;
     let interactionMode = "inspect";
     let movingItem = null;
+    let selectedWorker = null;
     let busy = false;
 
     // ---- Pixi app -------------------------------------------------------
@@ -248,6 +249,59 @@ async function main() {
             return;
         }
 
+        if (interactionMode === "workers") {
+            const isWorker = item => item?.def?.type === "u" &&
+                String(item.def.groups || "").split(/\\s+/).includes("worker");
+            const isWorkplace = item => item?.def?.type === "b" &&
+                Number(item.def.unit_capacity || 0) > 0 &&
+                [121, 122, 123, 124, 125, 126, 127, 128].includes(Number(item.def.subcat_functional));
+            const storedWorkers = item => Array.isArray(item?.item?.[6]) ? item.item[6] : [];
+
+            if (selectedWorker) {
+                if (!isWorkplace(hit)) {
+                    setStatus("Select a farm, ranch, mine, mill, or resource node.", true);
+                    return;
+                }
+                const assigned = storedWorkers(hit);
+                const capacity = Number(hit.def.unit_capacity || 0);
+                if (assigned.length >= capacity) {
+                    setStatus(hit.def.name + " is full (" + assigned.length + "/" + capacity + ").", true);
+                    return;
+                }
+                const worker = selectedWorker;
+                selectedWorker = null;
+                await runCommand("Assigning villager to " + hit.def.name + "…", [["push_unit", worker.x, worker.y, Number(worker.item[0]), hit.x, hit.y, townId]]);
+                return;
+            }
+
+            if (isWorker(hit)) {
+                selectedWorker = hit;
+                setStatus("Selected Villager. Tap a farm, ranch, mine, mill, or resource node.");
+                return;
+            }
+
+            if (isWorkplace(hit)) {
+                const assigned = storedWorkers(hit);
+                const workerId = assigned.find(id => {
+                    const def = itemDefs.get(Number(id));
+                    return def?.type === "u" && String(def.groups || "").split(/\\s+/).includes("worker");
+                });
+                if (workerId === undefined) {
+                    setStatus(hit.def.name + " has no assigned villagers.");
+                    return;
+                }
+                const freeTile = findFreeTile(hit.x, hit.y, hit.w, hit.h, placed);
+                if (!freeTile) {
+                    setStatus("No free tile nearby to place the villager.", true);
+                    return;
+                }
+                await runCommand("Removing villager from " + hit.def.name + "…", [["pop_unit", hit.x, hit.y, townId, Number(workerId), freeTile.x, freeTile.y, 0]]);
+                return;
+            }
+            setStatus("Tap a Villager to assign it, or tap a staffed resource building to remove a villager.");
+            return;
+        }
+
         if (interactionMode === "collect") {
             if (!hit) return;
             if (Number(hit.def.collect) <= 0) {
@@ -290,9 +344,11 @@ async function main() {
     const toolbar = document.getElementById("toolbar");
     const buildBtn = makeButton("Build", "btn-build");
     const moveBtn = makeButton("Move", "btn-move");
+    const workersBtn = makeButton("Workers", "btn-workers");
     const collectBtn = makeButton("Collect", "btn-collect");
     toolbar.insertBefore(buildBtn, document.getElementById("btn-flash"));
     toolbar.insertBefore(moveBtn, document.getElementById("btn-flash"));
+    toolbar.insertBefore(workersBtn, document.getElementById("btn-flash"));
     toolbar.insertBefore(collectBtn, document.getElementById("btn-flash"));
 
     const store = document.createElement("section");
@@ -339,6 +395,7 @@ async function main() {
     }
     function setModeButtons() {
         moveBtn.classList.toggle("on", interactionMode === "move");
+        workersBtn.classList.toggle("on", interactionMode === "workers");
         collectBtn.classList.toggle("on", interactionMode === "collect");
         buildBtn.classList.toggle("on", store.hidden === false || !!buildChoice);
     }
@@ -357,13 +414,24 @@ async function main() {
         buildChoice = null;
         store.hidden = true;
         movingItem = null;
+        selectedWorker = null;
         interactionMode = interactionMode === "move" ? "inspect" : "move";
         setModeButtons();
         setStatus(interactionMode === "move" ? "Tap a building, then tap an empty destination." : "");
     };
+    workersBtn.onclick = () => {
+        buildChoice = null;
+        store.hidden = true;
+        movingItem = null;
+        selectedWorker = null;
+        interactionMode = interactionMode === "workers" ? "inspect" : "workers";
+        setModeButtons();
+        setStatus(interactionMode === "workers" ? "Tap a Villager to assign it to a resource building." : "");
+    };
     collectBtn.onclick = () => {
         buildChoice = null;
         movingItem = null;
+        selectedWorker = null;
         store.hidden = true;
         interactionMode = interactionMode === "collect" ? "inspect" : "collect";
         setModeButtons();
@@ -389,6 +457,24 @@ async function main() {
     window.__se = { app, world, view, placed, centerOn, missing }; // handy for debugging in the console
 
     if (missing) console.info(`${missing} item(s) drawn as placeholders (sprite not exported yet — see tools/export_sprites.py)`);
+}
+
+function findFreeTile(x, y, w, h, placed) {
+    const occupied = (tx, ty) => placed.some(p =>
+        tx < p.x + p.w && tx + 1 > p.x && ty < p.y + p.h && ty + 1 > p.y
+    );
+    for (let radius = 1; radius <= 8; radius++) {
+        for (let dx = -radius; dx <= w + radius; dx++) {
+            for (let dy = -radius; dy <= h + radius; dy++) {
+                if (Math.max(Math.abs(dx), Math.abs(dy)) !== radius) continue;
+                const tx = x + dx, ty = y + dy;
+                if (tx >= 0 && ty >= 0 && tx < MAP_SIZE && ty < MAP_SIZE && !occupied(tx, ty)) {
+                    return { x: tx, y: ty };
+                }
+            }
+        }
+    }
+    return null;
 }
 
 function makeButton(label, id) {
