@@ -283,8 +283,8 @@ async function main() {
             // Town Hall's config explicitly lists unit 500 in its "trains" field.
             // The existing buy command creates the trained unit and charges its food cost.
             if (hit?.def?.type === "b" && Number(hit.def.subcat_functional) === 135) {
-                const trainIds = String(hit.def.trains || "").split(/[;,\\s]+/).map(Number).filter(Boolean);
-                const villagerId = trainIds.find(id => itemDefs.get(id)?.groups?.split(/\\s+/).includes("worker"));
+                const trainIds = String(hit.def.trains || "").split(/[;,\s]+/).map(Number).filter(Boolean);
+                const villagerId = trainIds.find(id => itemDefs.get(id)?.groups?.split(/\s+/).includes("worker"));
                 if (!villagerId) {
                     setStatus(hit.def.name + " has no configured worker training option.", true);
                     return;
