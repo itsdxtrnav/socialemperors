@@ -3,6 +3,9 @@ import os
 import copy
 import uuid
 import random
+import threading
+import atexit
+import time
 from flask import session
 # from flask_session import SqlAlchemySessionInterface, current_app
 
@@ -40,6 +43,8 @@ __initial_village = json.load(open(os.path.join(VILLAGES_DIR, "initial.json")))
 def load_saved_villages():
     global __villages
     global __saves
+    # Write any pending background saves first, or reloading would discard them
+    flush_saves()
     # Empty in memory
     __villages = {}
     __saves = {}
@@ -91,7 +96,7 @@ def load_saved_villages():
         __saves[str(USERID)] = save
         modified = migrate_loaded_save(save) # check save version for migration
         if modified:
-            save_session(USERID)
+            save_session(USERID, immediate=True)
     
 
 # New village
@@ -110,7 +115,7 @@ def new_village() -> str:
     # Memory saves
     __saves[USERID] = village
     # Generate save file
-    save_session(USERID)
+    save_session(USERID, immediate=True)
     print("Done.")
     return USERID
 
@@ -238,11 +243,73 @@ def backup_session(USERID: str):
     # TODO 
     return
 
-def save_session(USERID: str):
-    # TODO 
-    file = f"{USERID}.save.json"
-    print(f" * Saving village at {file}... ", end='')
-    village = session(USERID)
-    with open(os.path.join(SAVES_DIR, file), 'w') as f:
-        json.dump(village, f, indent=4)
-    print("Done.")
+# Saving is done off the request thread: a command only marks the village as
+# "dirty" and a background writer serialises it a moment later. Several commands
+# in quick succession (the game sends one every few seconds while you play)
+# collapse into a single disk write. The save is written to a temporary file and
+# then swapped in, so a crash mid-write can no longer corrupt a save.
+
+# Held while game state is being changed or serialised, so a save never sees a
+# half-updated village. Reentrant because command handling calls into sessions.
+state_lock = threading.RLock()
+
+SAVE_DELAY = 1.0  # seconds to wait for more changes before writing
+
+__dirty = set()
+__dirty_cv = threading.Condition()
+__writer_started = False
+
+def __write_save(USERID: str):
+    with state_lock:
+        village = session(USERID)
+        if village is None:
+            return
+        data = json.dumps(village, separators=(',', ':'))  # compact -> fast C encoder
+    path = os.path.join(SAVES_DIR, f"{USERID}.save.json")
+    tmp = path + ".tmp"
+    with open(tmp, 'w') as f:
+        f.write(data)
+    os.replace(tmp, path)
+
+def __writer_loop():
+    while True:
+        with __dirty_cv:
+            while not __dirty:
+                __dirty_cv.wait()
+        time.sleep(SAVE_DELAY)  # let rapid-fire commands pile up
+        with __dirty_cv:
+            batch = list(__dirty)
+            __dirty.clear()
+        for USERID in batch:
+            try:
+                __write_save(USERID)
+            except Exception as e:
+                print(f" ! Could not save village {USERID}: {e}")
+                with __dirty_cv:
+                    __dirty.add(USERID)  # try again next round
+
+def flush_saves():
+    "Writes every pending save now. Called on shutdown."
+    with __dirty_cv:
+        batch = list(__dirty)
+        __dirty.clear()
+    for USERID in batch:
+        try:
+            __write_save(USERID)
+        except Exception as e:
+            print(f" ! Could not save village {USERID}: {e}")
+
+atexit.register(flush_saves)
+
+def save_session(USERID: str, immediate: bool = False):
+    global __writer_started
+    if immediate:
+        print(f" * Saving village at {USERID}.save.json... ", end='')
+        __write_save(USERID)
+        return
+    with __dirty_cv:
+        if not __writer_started:
+            threading.Thread(target=__writer_loop, name="save-writer", daemon=True).start()
+            __writer_started = True
+        __dirty.add(USERID)
+        __dirty_cv.notify()

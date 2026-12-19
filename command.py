@@ -1,6 +1,6 @@
 import json
 
-from sessions import session, save_session
+from sessions import session, save_session, state_lock
 from get_game_config import get_game_config, get_level_from_xp, get_name_from_item_id, get_attribute_from_mission_id, get_xp_from_level, get_attribute_from_item_id, get_item_from_subcat_functional
 from constants import Constant
 from engine import apply_cost, apply_collect, apply_collect_xp, timestamp_now
@@ -24,11 +24,12 @@ def command(USERID, data):
     publishActions = data["publishActions"]
     commands = data["commands"]
     
-    for i, comm in enumerate(commands):
-        cmd = comm["cmd"]
-        args = comm["args"]
-        do_command(USERID, cmd, args)
-    save_session(USERID) # Save session
+    with state_lock:
+        for i, comm in enumerate(commands):
+            cmd = comm["cmd"]
+            args = comm["args"]
+            do_command(USERID, cmd, args)
+    save_session(USERID) # Save session (written in the background)
 
 def do_command(USERID, cmd, args):
     save = session(USERID)

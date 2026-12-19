@@ -1,7 +1,9 @@
 print (" [+] Loading basics...")
 import os
 import json
-import urllib
+import time
+import urllib.request
+import urllib.error
 if os.name == 'nt':
     os.system("color")
     os.system("title Social Empires Server")
@@ -29,6 +31,16 @@ from bundle import ASSETS_DIR, STUB_DIR, TEMPLATES_DIR, BASE_DIR
 
 host = '127.0.0.1'
 port = 5050
+
+# Browsers/Flash may cache static game files for this long (seconds).
+STATIC_MAX_AGE = 86400
+
+# Set SE_VERBOSE=1 to print the full payload of every request (slow, debugging only).
+VERBOSE = os.environ.get("SE_VERBOSE") == "1"
+
+# Assets that could not be fetched from the CDN, so we don't retry on every request.
+MISSING_ASSET_TTL = 600  # seconds
+missing_assets = {}  # path -> time it was found missing
 
 app = Flask(__name__, template_folder=TEMPLATES_DIR)
 
@@ -75,7 +87,11 @@ def play():
     GAMEVERSION = session['GAMEVERSION']
     print("[PLAY] USERID:", USERID)
     print("[PLAY] GAMEVERSION:", GAMEVERSION)
-    return render_template("play.html", save_info=save_info(USERID), serverTime=timestamp_now(), friendsInfo=fb_friends_str(USERID), version=version_name, GAMEVERSION=GAMEVERSION, SERVERIP=host)
+    # Flash render quality (/play.html?quality=low). Lower = less lag with many units on screen.
+    quality = request.args.get('quality', 'high').lower()
+    if quality not in ("low", "medium", "high"):
+        quality = "high"
+    return render_template("play.html", quality=quality, save_info=save_info(USERID), serverTime=timestamp_now(), friendsInfo=fb_friends_str(USERID), version=version_name, GAMEVERSION=GAMEVERSION, SERVERIP=host)
 
 @app.route("/ruffle.html")
 def ruffle():
@@ -108,56 +124,59 @@ def crossdomain():
 
 @app.route("/img/<path:path>")
 def images(path):
-    return send_from_directory(TEMPLATES_DIR + "/img", path)
+    return send_from_directory(TEMPLATES_DIR + "/img", path, max_age=STATIC_MAX_AGE)
 
 @app.route("/css/<path:path>")
 def css(path):
-    return send_from_directory(TEMPLATES_DIR + "/css", path)
+    return send_from_directory(TEMPLATES_DIR + "/css", path, max_age=STATIC_MAX_AGE)
 
 ## GAME STATIC
 
 
 @app.route("/default01.static.socialpointgames.com/static/socialempires/swf/05122012_projectiles.swf")
 def similar_05122012_projectiles():
-    return send_from_directory(ASSETS_DIR + "/swf", "20130417_projectiles.swf")
+    return send_from_directory(ASSETS_DIR + "/swf", "20130417_projectiles.swf", max_age=STATIC_MAX_AGE)
 
 @app.route("/default01.static.socialpointgames.com/static/socialempires/swf/05122012_magicParticles.swf")
 def similar_05122012_magicParticles():
-    return send_from_directory(ASSETS_DIR + "/swf", "20131010_magicParticles.swf")
+    return send_from_directory(ASSETS_DIR + "/swf", "20131010_magicParticles.swf", max_age=STATIC_MAX_AGE)
 
 @app.route("/default01.static.socialpointgames.com/static/socialempires/swf/05122012_dynamic.swf")
 def similar_05122012_dynamic():
-    return send_from_directory(ASSETS_DIR + "/swf", "120608_dynamic.swf")
+    return send_from_directory(ASSETS_DIR + "/swf", "120608_dynamic.swf", max_age=STATIC_MAX_AGE)
 
 @app.route("/default01.static.socialpointgames.com/static/socialempires/<path:path>")
 def static_assets_loader(path):
-    # return send_from_directory(ASSETS_DIR, path)
-    if not os.path.exists(ASSETS_DIR + "/"+ path):
-        # File does not exists in provided assets
-        if not os.path.exists(f"{BASE_DIR}/download_assets/assets/{path}"):
-            # Download file from SP's CDN if it doesn't exist
+    # Provided assets (the common case)
+    if os.path.exists(ASSETS_DIR + "/" + path):
+        return send_from_directory(ASSETS_DIR, path, max_age=STATIC_MAX_AGE)
 
-            # Make directory
-            directory = os.path.dirname(f"{BASE_DIR}/download_assets/assets/{path}")
-            if not os.path.exists(directory):
-                os.makedirs(directory)
+    downloaded_dir = f"{BASE_DIR}/download_assets/assets"
+    downloaded_file = f"{downloaded_dir}/{path}"
 
-            # Download File
-            URL = f"https://static.socialpointgames.com/static/socialempires/assets/{path}"
-            try:
-                response = urllib.request.urlretrieve(URL, f"{BASE_DIR}/download_assets/assets/{path}")
-            except urllib.error.HTTPError:
-                return ("", 404)
+    # Previously downloaded from SP's CDN
+    if os.path.exists(downloaded_file):
+        return send_from_directory(downloaded_dir, path, max_age=STATIC_MAX_AGE)
 
-            print(f"====== DOWNLOADED ASSET: {URL}")
-            return send_from_directory("{BASE_DIR}/download_assets/assets", path)
-        else:
-            # Use downloaded CDN asset
-            print(f"====== USING EXTERNAL: download_assets/assets/{path}")
-            return send_from_directory("{BASE_DIR}/download_assets/assets", path)
-    else:
-        # Use provided asset
-        return send_from_directory(ASSETS_DIR, path)
+    # Already known to be missing: don't hit the network again for every request
+    missed_at = missing_assets.get(path)
+    if missed_at is not None and time.time() - missed_at < MISSING_ASSET_TTL:
+        return ("", 404)
+
+    # Download file from SP's CDN
+    URL = f"https://static.socialpointgames.com/static/socialempires/assets/{path}"
+    try:
+        os.makedirs(os.path.dirname(downloaded_file), exist_ok=True)
+        tmp_file = downloaded_file + ".part"
+        with urllib.request.urlopen(URL, timeout=5) as response, open(tmp_file, "wb") as out:
+            out.write(response.read())
+        os.replace(tmp_file, downloaded_file)
+    except (urllib.error.URLError, OSError, ValueError):
+        missing_assets[path] = time.time()
+        return ("", 404)
+
+    print(f"====== DOWNLOADED ASSET: {URL}")
+    return send_from_directory(downloaded_dir, path, max_age=STATIC_MAX_AGE)
 
 ## GAME DYNAMIC
 
@@ -257,7 +276,8 @@ def command_response():
     language = request.values['language']
     client_id = request.values['client_id']
 
-    print(f"command: USERID: {USERID}. --", request.values)
+    if VERBOSE:
+        print(f"command: USERID: {USERID}. --", request.values)
 
     data_str = request.values['data']
     data_hash = data_str[:64]
@@ -302,6 +322,35 @@ def get_continent_ranking_response():
 
 print (" [+] Running server...")
 
+def disable_console_quickedit():
+    # On Windows, clicking inside the server's console enters "select" mode and
+    # freezes the whole server (and so the game) until a key is pressed.
+    if os.name != 'nt':
+        return
+    try:
+        import ctypes
+        kernel32 = ctypes.windll.kernel32
+        handle = kernel32.GetStdHandle(-10)  # STD_INPUT_HANDLE
+        mode = ctypes.c_uint32()
+        if kernel32.GetConsoleMode(handle, ctypes.byref(mode)):
+            ENABLE_QUICK_EDIT_MODE = 0x0040
+            ENABLE_EXTENDED_FLAGS = 0x0080
+            kernel32.SetConsoleMode(handle, (mode.value & ~ENABLE_QUICK_EDIT_MODE) | ENABLE_EXTENDED_FLAGS)
+    except Exception:
+        pass
+
 if __name__ == '__main__':
     app.secret_key = 'SECRET_KEY'
-    app.run(host=host, port=port, debug=False)
+    disable_console_quickedit()
+    try:
+        from waitress import serve
+    except ImportError:
+        serve = None
+    if serve:
+        # Waitress keeps connections alive and handles many requests at once, which
+        # matters when the game loads hundreds of sprites. Flask's built-in server
+        # opens a new connection for every single file.
+        serve(app, host=host, port=port, threads=16, ident="Social Empires")
+    else:
+        print(" [!] 'waitress' is not installed, using Flask's slower built-in server (pip install waitress).")
+        app.run(host=host, port=port, debug=False, threaded=True)
