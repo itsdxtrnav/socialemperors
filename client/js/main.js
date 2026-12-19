@@ -2,6 +2,7 @@ import * as api from "./api.js";
 import { TILE_W, TILE_H, MAP_SIZE, tileTop, tileCenter, worldToTile, footprintAnchor, footprintPolygon } from "./iso.js";
 
 const SPRITES = "assets/sprites/";
+const UNIT_IDLE_FRAME = 5;
 const statusEl = document.getElementById("status");
 
 function setStatus(text, isError = false) {
@@ -78,8 +79,10 @@ async function main() {
 
         if (entry) {
             const frames = entry.frames;
-            // Buildings use frame 2 as the mirrored version; units start on their first frame.
-            const frame = isUnit ? 1 : (Number(orientation) % 2 === 1 && frames > 1 ? 2 : 1);
+            // Buildings use frame 2 as the mirrored version. Unit sheets are laid out as
+            // animation * 5 + facing (facing 1 = back ... 5 = front), so frame 5 is the
+            // idle animation facing the camera.
+            const frame = isUnit ? Math.min(UNIT_IDLE_FRAME, frames) : (Number(orientation) % 2 === 1 && frames > 1 ? 2 : 1);
             const tex = await frameTexture(def.img_name, frame);
             if (tex) {
                 node = new PIXI.Sprite(tex);
@@ -659,7 +662,25 @@ async function addTerrainTexture(world, skin = 0) {
     }
 }
 
+function unitPlaceholder(def, x, y) {
+    // Small marker for a unit whose sprite has not been exported (or has no
+    // source SWF), instead of a building-sized box.
+    const c = new PIXI.Container();
+    const t = tileCenter(x, y);
+    const g = new PIXI.Graphics();
+    g.ellipse(t.x, t.y, 26, 13).fill({ color: 0x000000, alpha: 0.25 });
+    g.roundRect(t.x - 14, t.y - 62, 28, 56, 12).fill({ color: 0xc0392b }).stroke({ width: 3, color: 0x2c1c0c });
+    g.circle(t.x, t.y - 74, 14).fill({ color: 0xe8b88a }).stroke({ width: 3, color: 0x2c1c0c });
+    c.addChild(g);
+    const label = new PIXI.Text({ text: def.name, style: { fontSize: 18, fill: 0xffffff, stroke: { color: 0x000000, width: 4 }, fontFamily: "sans-serif" } });
+    label.anchor.set(0.5, 1);
+    label.position.set(t.x, t.y - 92);
+    c.addChild(label);
+    return c;
+}
+
 function placeholder(def, x, y, w, h, isUnit) {
+    if (isUnit) return unitPlaceholder(def, x, y);
     const c = new PIXI.Container();
     const g = new PIXI.Graphics();
     const color = isUnit ? 0xc0392b : 0x8e6b3e;
