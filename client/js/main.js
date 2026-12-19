@@ -21,6 +21,11 @@ async function main() {
 
     const itemDefs = new Map(config.items.map(i => [Number(i.id), i]));
     const map = info.map;
+    const townId = Number(info.playerInfo.default_map) || 0;
+    let buildChoice = null;
+    let interactionMode = "inspect";
+    let movingItem = null;
+    let busy = false;
 
     // ---- Pixi app -------------------------------------------------------
     const app = new PIXI.Application();
@@ -190,11 +195,70 @@ async function main() {
     const tip = document.createElement("div");
     tip.id = "tooltip";
     document.body.appendChild(tip);
-    canvas.addEventListener("click", e => {
-        if (dragMoved) return;
+    canvas.addEventListener("click", async e => {
+        if (dragMoved || busy) return;
         const wx = (e.clientX - view.x) / view.scale, wy = (e.clientY - view.y) / view.scale;
         const hit = pickItem(wx, wy);
-        if (!hit) { tip.style.display = "none"; return; }
+        tip.style.display = "none";
+
+        if (buildChoice) {
+            const tile = worldToTile(wx, wy);
+            const x = Math.floor(tile.x), y = Math.floor(tile.y);
+            const w = Math.max(1, Number(buildChoice.width) || 1);
+            const h = Math.max(1, Number(buildChoice.height) || 1);
+            if (x < 0 || y < 0 || x + w > MAP_SIZE || y + h > MAP_SIZE) {
+                setStatus("That building would be outside the village.", true);
+                return;
+            }
+            if (placed.some(p => x < p.x + p.w && x + w > p.x && y < p.y + p.h && y + h > p.y)) {
+                setStatus("That space is occupied. Choose an empty area.", true);
+                return;
+            }
+            await runCommand("Buying " + buildChoice.name + "…", [["buy", Number(buildChoice.id), x, y, 0, townId, 0, 1, buildChoice.type]]);
+            return;
+        }
+
+        if (interactionMode === "move") {
+            if (hit && !movingItem) {
+                if (hit.def.type === "u") {
+                    setStatus("Moving units is not available in this stage.", true);
+                    return;
+                }
+                movingItem = hit;
+                setStatus("Selected " + hit.def.name + ". Tap an empty destination.");
+                return;
+            }
+            if (!hit && movingItem) {
+                const tile = worldToTile(wx, wy);
+                const x = Math.floor(tile.x), y = Math.floor(tile.y);
+                if (x < 0 || y < 0 || x + movingItem.w > MAP_SIZE || y + movingItem.h > MAP_SIZE) {
+                    setStatus("That destination is outside the village.", true);
+                    return;
+                }
+                if (placed.some(p => p !== movingItem && x < p.x + p.w && x + movingItem.w > p.x && y < p.y + p.h && y + movingItem.h > p.y)) {
+                    setStatus("That space is occupied. Choose an empty area.", true);
+                    return;
+                }
+                const item = movingItem;
+                movingItem = null;
+                await runCommand("Moving " + item.def.name + "…", [["move", item.x, item.y, Number(item.item[0]), x, y, 0, townId, "MouseUsed"]]);
+                return;
+            }
+            setStatus("Choose a building, then tap an empty destination.");
+            return;
+        }
+
+        if (interactionMode === "collect") {
+            if (!hit) return;
+            if (Number(hit.def.collect) <= 0) {
+                setStatus(hit.def.name + " has no direct resource collection.", true);
+                return;
+            }
+            await runCommand("Collecting from " + hit.def.name + "…", [["collect_new", hit.x, hit.y, townId, Number(hit.item[0]), 0, 1, 0]]);
+            return;
+        }
+
+        if (!hit) return;
         tip.textContent = hit.def.name + (hit.w > 1 || hit.h > 1 ? ` (${hit.w}×${hit.h})` : "") + ` — tile ${hit.x},${hit.y}`;
         tip.style.display = "block";
         tip.style.left = Math.min(e.clientX + 12, window.innerWidth - 230) + "px";
@@ -214,7 +278,7 @@ async function main() {
         return best;
     }
 
-    // ---- Toolbar ----------------------------------------------------------
+    // ---- Toolbar and Stage 2 interactions -------------------------------
     document.getElementById("btn-center").onclick = () => centerOn(start.x, start.y);
     const gridBtn = document.getElementById("btn-grid");
     gridBtn.onclick = () => {
@@ -223,10 +287,116 @@ async function main() {
         gridBtn.classList.toggle("on", footprints.visible);
     };
 
+    const toolbar = document.getElementById("toolbar");
+    const buildBtn = makeButton("Build", "btn-build");
+    const moveBtn = makeButton("Move", "btn-move");
+    const collectBtn = makeButton("Collect", "btn-collect");
+    toolbar.insertBefore(buildBtn, document.getElementById("btn-flash"));
+    toolbar.insertBefore(moveBtn, document.getElementById("btn-flash"));
+    toolbar.insertBefore(collectBtn, document.getElementById("btn-flash"));
+
+    const store = document.createElement("section");
+    store.id = "store-panel";
+    store.hidden = true;
+    store.innerHTML = '<header><strong>Build</strong><button type="button" id="store-close" aria-label="Close">×</button></header><label for="store-category">Category</label><select id="store-category"></select><div id="store-items"></div><p id="store-hint">Choose a building, then tap an empty tile to place it.</p>';
+    document.body.appendChild(store);
+    const categorySelect = store.querySelector("#store-category");
+    const storeItems = store.querySelector("#store-items");
+    const categories = Object.values(config.categories || {}).filter(c => c && c.id && Array.isArray(c.sub));
+    for (const category of categories) {
+        const option = document.createElement("option");
+        option.value = String(category.id);
+        option.textContent = category.name;
+        categorySelect.appendChild(option);
+    }
+    function renderStore() {
+        const categoryId = Number(categorySelect.value || 1);
+        const available = config.items.filter(def =>
+            def.type === "b" && def.in_store === "1" &&
+            Number(def.min_level || 1) <= Number(map.level || 1) &&
+            Number(def.category_id) === categoryId &&
+            Number(def.expiration || 0) === 0
+        ).sort((a, b) => Number(a.display_order || a.id) - Number(b.display_order || b.id));
+        storeItems.replaceChildren();
+        for (const def of available) {
+            const row = document.createElement("button");
+            row.type = "button";
+            row.className = "store-item";
+            const resource = ({ w: "Wood", s: "Stone", g: "Coins", f: "Food", c: "Cash" })[def.cost_type] || "Resources";
+            row.textContent = `${def.name} · ${Number(def.cost || 0).toLocaleString()} ${resource} · Lv ${Number(def.min_level || 1)}`;
+            row.disabled = Number(def.cost || 0) > (def.cost_type === "w" ? Number(map.wood) : def.cost_type === "s" ? Number(map.stone) : def.cost_type === "g" ? Number(map.coins) : def.cost_type === "f" ? Number(map.food) : Number(info.playerInfo.cash));
+            row.onclick = () => {
+                buildChoice = def;
+                interactionMode = "inspect";
+                movingItem = null;
+                store.hidden = true;
+                setModeButtons();
+                setStatus(`Placing ${def.name}: tap an empty tile.`);
+            };
+            storeItems.appendChild(row);
+        }
+        if (!available.length) storeItems.textContent = "No buildings available in this category at your level.";
+    }
+    function setModeButtons() {
+        moveBtn.classList.toggle("on", interactionMode === "move");
+        collectBtn.classList.toggle("on", interactionMode === "collect");
+        buildBtn.classList.toggle("on", store.hidden === false || !!buildChoice);
+    }
+    buildBtn.onclick = () => {
+        buildChoice = null;
+        movingItem = null;
+        interactionMode = "inspect";
+        store.hidden = !store.hidden;
+        if (!store.hidden) {
+            if (!categorySelect.value && categorySelect.options.length) categorySelect.value = categorySelect.options[0].value;
+            renderStore();
+        }
+        setModeButtons();
+    };
+    moveBtn.onclick = () => {
+        buildChoice = null;
+        store.hidden = true;
+        movingItem = null;
+        interactionMode = interactionMode === "move" ? "inspect" : "move";
+        setModeButtons();
+        setStatus(interactionMode === "move" ? "Tap a building, then tap an empty destination." : "");
+    };
+    collectBtn.onclick = () => {
+        buildChoice = null;
+        movingItem = null;
+        store.hidden = true;
+        interactionMode = interactionMode === "collect" ? "inspect" : "collect";
+        setModeButtons();
+        setStatus(interactionMode === "collect" ? "Tap a resource building to collect." : "");
+    };
+    categorySelect.onchange = renderStore;
+    store.querySelector("#store-close").onclick = () => { store.hidden = true; buildChoice = null; setModeButtons(); };
+
+    async function runCommand(message, commands) {
+        busy = true;
+        setStatus(message);
+        try {
+            await api.sendCommands(commands);
+            setStatus("Saved. Refreshing village…");
+            location.reload();
+        } catch (error) {
+            busy = false;
+            setStatus("Action failed: " + error.message, true);
+        }
+    }
+
     app.renderer.on("resize", applyView);
     window.__se = { app, world, view, placed, centerOn, missing }; // handy for debugging in the console
 
     if (missing) console.info(`${missing} item(s) drawn as placeholders (sprite not exported yet — see tools/export_sprites.py)`);
+}
+
+function makeButton(label, id) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.id = id;
+    button.textContent = label;
+    return button;
 }
 
 function drawGround(g) {
