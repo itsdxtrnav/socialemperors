@@ -108,6 +108,34 @@ async function main() {
     await Promise.all(map.items.map(addItem));
     setStatus("");
 
+    async function refreshVillage() {
+        // Pull the authoritative saved map after a command, then redraw only
+        // the village layer. Keep the Pixi app, camera, toolbar and page alive.
+        const fresh = await api.getPlayerInfo();
+        if (!fresh?.map || !Array.isArray(fresh.map.items)) {
+            throw new Error("The server returned an invalid village state.");
+        }
+        Object.assign(map, fresh.map);
+        if (fresh.playerInfo) info.playerInfo = fresh.playerInfo;
+
+        for (const child of objects.removeChildren()) child.destroy({ children: true });
+        footprints.clear();
+        placed.length = 0;
+        missing = 0;
+        await Promise.all(map.items.map(addItem));
+
+        for (const resource of ["coins", "wood", "stone", "food"]) {
+            const el = document.getElementById("res-" + resource);
+            if (el) el.textContent = Number(map[resource] || 0).toLocaleString();
+        }
+        const name = document.getElementById("hud-name");
+        if (name) {
+            name.textContent =
+                `${info.playerInfo.map_names?.[info.playerInfo.default_map] ?? session.name} · Lv ${map.level}`;
+        }
+        window.__se = { app, world, view, placed, centerOn, missing };
+    }
+
     // ---- HUD ------------------------------------------------------------
     const hud = document.getElementById("hud");
     hud.hidden = false;
@@ -479,11 +507,21 @@ async function main() {
         setStatus(message);
         try {
             await api.sendCommands(commands);
-            setStatus("Saved. Refreshing village…");
-            location.reload();
+            setStatus("Saving changes…");
+            await refreshVillage();
+            buildChoice = null;
+            if (movingItem) movingItem.node.alpha = 1;
+            movingItem = null;
+            selectedWorker = null;
+            setStatus("Saved.");
+            // Keep the confirmation brief; do not navigate or reset the camera.
+            window.setTimeout(() => {
+                if (!busy) setStatus("");
+            }, 1400);
         } catch (error) {
+            setStatus("Action may have been saved, but the village could not refresh: " + error.message, true);
+        } finally {
             busy = false;
-            setStatus("Action failed: " + error.message, true);
         }
     }
 
