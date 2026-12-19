@@ -20,6 +20,7 @@ pyinstaller ^
  --add-data "..\..\config;config" ^
  --add-data "..\..\stub;stub" ^
  --add-data "..\..\templates;templates" ^
+ --add-data "..\..\client;client" ^
  --add-data "..\..\villages;villages" ^
  --paths ..\. ^
  --workpath .\work ^

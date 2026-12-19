@@ -8,6 +8,7 @@ TMP_BUNDLED_DIR = sys._MEIPASS if getattr(sys, 'frozen', None) else "."
 ASSETS_DIR = os.path.join(TMP_BUNDLED_DIR, "assets")
 STUB_DIR = os.path.join(TMP_BUNDLED_DIR, "stub")
 TEMPLATES_DIR = os.path.join(TMP_BUNDLED_DIR, "templates")
+CLIENT_DIR = os.path.join(TMP_BUNDLED_DIR, "client")
 VILLAGES_DIR = os.path.join(TMP_BUNDLED_DIR, "villages")
 QUESTS_DIR = os.path.join(VILLAGES_DIR, "quests")
 CONFIG_DIR = os.path.join(TMP_BUNDLED_DIR, "config")

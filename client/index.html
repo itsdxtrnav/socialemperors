@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <title>Social Empires HTML5</title>
+    <link rel="icon" type="image/png" href="/img/icon.gif">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="hud" hidden>
+        <div id="hud-name"></div>
+        <div id="hud-res">
+            <span title="Coins">🪙 <b id="res-coins">0</b></span>
+            <span title="Wood">🪵 <b id="res-wood">0</b></span>
+            <span title="Stone">🪨 <b id="res-stone">0</b></span>
+            <span title="Food">🍖 <b id="res-food">0</b></span>
+        </div>
+    </div>
+    <div id="toolbar" hidden>
+        <button id="btn-center" title="Center on town hall">⌖</button>
+        <button id="btn-grid" title="Show grid and footprints">▦</button>
+        <a id="btn-flash" href="/play.html" title="Play the Flash version">Flash</a>
+    </div>
+    <div id="status">Loading…</div>
+    <script src="vendor/pixi.min.js"></script>
+    <script type="module" src="js/main.js"></script>
+</body>
+</html>

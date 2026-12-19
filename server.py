@@ -27,7 +27,7 @@ from engine import timestamp_now
 from version import version_name
 from constants import Constant
 from quests import get_quest_map
-from bundle import ASSETS_DIR, STUB_DIR, TEMPLATES_DIR, BASE_DIR
+from bundle import ASSETS_DIR, STUB_DIR, TEMPLATES_DIR, CLIENT_DIR, BASE_DIR
 
 host = '127.0.0.1'
 port = 5050
@@ -65,6 +65,8 @@ def login():
         session['GAMEVERSION'] = request.form['GAMEVERSION']
         print("[LOGIN] USERID:", request.form['USERID'])
         print("[LOGIN] GAMEVERSION:", request.form['GAMEVERSION'])
+        if request.form['GAMEVERSION'] == "html5":
+            return redirect("/client/")  # HTML5 (PixiJS) client
         return redirect("/play.html")
     # Login page
     if request.method == 'GET':
@@ -121,6 +123,26 @@ def new():
     session['USERID'] = new_village()
     session['GAMEVERSION'] = "SocialEmpires0926bsec.swf"
     return redirect("play.html")
+
+## HTML5 CLIENT (PixiJS). Plays in any modern browser, desktop or mobile.
+
+@app.route("/client/")
+def client_index():
+    if 'USERID' not in session or session['USERID'] not in all_saves_userid():
+        return redirect("/")
+    return send_from_directory(CLIENT_DIR, "index.html", max_age=0)
+
+@app.route("/client/api/bootstrap")
+def client_bootstrap():
+    if 'USERID' not in session or session['USERID'] not in all_saves_userid():
+        return ({"error": "not logged in"}, 401)
+    return save_info(session['USERID'])
+
+@app.route("/client/<path:path>")
+def client_files(path):
+    # Sprites never change under the same name; code and pages should refresh on reload.
+    max_age = STATIC_MAX_AGE if path.startswith("assets/") and not path.endswith(".json") else 0
+    return send_from_directory(CLIENT_DIR, path, max_age=max_age)
 
 @app.route("/crossdomain.xml")
 def crossdomain():

@@ -1,0 +1,19 @@
+html, body { margin: 0; height: 100%; overflow: hidden; background: #5f9640; overscroll-behavior: none;
+    font-family: 'lucida grande', tahoma, verdana, arial, sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; }
+canvas { display: block; touch-action: none; }
+#hud { position: fixed; top: max(8px, env(safe-area-inset-top)); left: 8px; right: 8px; display: flex; gap: 10px;
+    align-items: center; justify-content: space-between; pointer-events: none; }
+#hud[hidden], #toolbar[hidden] { display: none; }
+#hud-name { background: rgba(60,40,20,.8); color: #fff; padding: 6px 12px; border-radius: 16px; font-weight: bold; font-size: 14px; white-space: nowrap; }
+#hud-res { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+#hud-res span { background: rgba(60,40,20,.8); color: #fff; padding: 6px 10px; border-radius: 16px; font-size: 13px; }
+#toolbar { position: fixed; right: 10px; bottom: max(14px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; }
+#toolbar button, #toolbar a { background: rgba(255,245,131,.95); border: 2px solid #9e7747; border-radius: 10px; min-width: 44px; height: 44px;
+    font-size: 20px; color: #3a2a12; cursor: pointer; display: flex; align-items: center; justify-content: center; text-decoration: none; font-size: 13px; padding: 0 8px; box-sizing: border-box; }
+#toolbar button { font-size: 22px; }
+#toolbar button.on { background: #e9dd51; }
+#status { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); background: rgba(60,40,20,.85); color: #fff;
+    padding: 12px 20px; border-radius: 12px; font-size: 15px; max-width: 80vw; text-align: center; }
+#status[hidden] { display: none; }
+#status.error { background: rgba(150,30,30,.92); }
+#tooltip { position: fixed; pointer-events: none; background: rgba(60,40,20,.92); color: #fff; padding: 6px 10px; border-radius: 8px; font-size: 12px; display: none; max-width: 220px; }
