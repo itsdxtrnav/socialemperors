@@ -44,6 +44,10 @@ missing_assets = {}  # path -> time it was found missing
 
 app = Flask(__name__, template_folder=TEMPLATES_DIR)
 
+# Gunicorn imports this module without running the __main__ block.
+# Configure a session secret at app creation so browser sessions work in production.
+app.secret_key = os.environ.get("SECRET_KEY", "social-empires-local-development-key")
+
 print (" [+] Configuring server routes...")
 
 ##########
@@ -366,7 +370,6 @@ def disable_console_quickedit():
         pass
 
 if __name__ == '__main__':
-    app.secret_key = 'SECRET_KEY'
     disable_console_quickedit()
     try:
         from waitress import serve
