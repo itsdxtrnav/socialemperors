@@ -43,7 +43,20 @@ TWIPS = 20.0
 
 
 def run_ffdec(ffdec, args, timeout=300):
-    cmd = ["java", "-Djava.awt.headless=true", "-jar", ffdec] + args
+    # Official FFDec release ZIPs include the launcher JAR and dependency JARs.
+    # Running only the launcher with -jar omits those dependencies (for example
+    # com.jpexs.decompiler.flash.helpers.Freed), so use the full distribution
+    # classpath when --ffdec points to an extracted release directory.
+    if os.path.isdir(ffdec):
+        classpath = os.pathsep.join([
+            os.path.join(ffdec, "*"),
+            os.path.join(ffdec, "lib", "*"),
+        ])
+        cmd = ["java", "-Djava.awt.headless=true", "-cp", classpath,
+               "com.jpexs.decompiler.flash.gui.Main"] + args
+    else:
+        # Keep support for existing local setups that provide a standalone JAR.
+        cmd = ["java", "-Djava.awt.headless=true", "-jar", ffdec] + args
     return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
 
 
@@ -244,6 +257,10 @@ def main():
     print(f"Done: {len(todo) - len(failed)} exported, {len(failed)} failed.")
     for name, err in failed[:20]:
         print(f"  - {name}: {err}")
+    if failed:
+        print(f"ERROR: {len(failed)} sprite export(s) failed.", file=sys.stderr)
+        return 1
+    return 0
 
 
 if __name__ == "__main__":
