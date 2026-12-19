@@ -72,12 +72,16 @@ jobs:
           PY
 
       - name: Export configured unit sprites
+        id: export_units
         if: inputs.scope == 'units'
-        run: python tools/export_sprites.py --ffdec "$(cat ffdec-home.txt)" --units --workers 4
+        continue-on-error: true
+        run: python tools/export_sprites.py --ffdec "$(cat ffdec-home.txt)" --units --workers 4 --timeout 900
 
       - name: Export every configured building, unit, and decoration sprite
+        id: export_all
         if: inputs.scope == 'all'
-        run: python tools/export_sprites.py --ffdec "$(cat ffdec-home.txt)" --all --workers 4
+        continue-on-error: true
+        run: python tools/export_sprites.py --ffdec "$(cat ffdec-home.txt)" --all --workers 4 --timeout 900
 
       - name: Commit exported sprites
         shell: bash
@@ -89,5 +93,16 @@ jobs:
             git commit -m "Export HTML5 ${{ inputs.scope }} sprite set"
             git push origin "HEAD:${{ github.ref_name }}"
           else
-            echo "Unit sprite export is already up to date."
+            echo "Sprite export is already up to date."
+
+      # The export step is allowed to fail so successful sprites can still be
+      # committed. Fail the job only after that commit has been attempted.
+      - name: Report incomplete export
+        if: always()
+        shell: bash
+        run: |
+          if [[ "${{ steps.export_units.outcome }}" == "failure" || "${{ steps.export_all.outcome }}" == "failure" ]]; then
+            echo "::error::Some sprites failed. Successful sprites were committed; rerun this workflow to retry the missing sprites."
+            exit 1
+          fi
           fi
