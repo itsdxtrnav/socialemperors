@@ -221,12 +221,23 @@ async function main() {
         }
 
         if (interactionMode === "move") {
-            if (hit && !movingItem) {
+            if (hit) {
+                // Tapping another object switches the selection; tapping the
+                // selected object again cancels it. This is especially useful
+                // for small unit sprites on touch screens.
+                if (movingItem) movingItem.node.alpha = 1;
+                if (movingItem === hit) {
+                    movingItem = null;
+                    setStatus("Move selection cleared. Tap a unit or building to select it.");
+                    return;
+                }
                 movingItem = hit;
-                setStatus("Selected " + hit.def.name + ". Tap an empty tile to move it.");
+                movingItem.node.alpha = 0.55;
+                const kind = hit.def.type === "u" ? "unit" : "building";
+                setStatus("Selected " + hit.def.name + " (" + kind + "). Tap an empty tile to move it.");
                 return;
             }
-            if (!hit && movingItem) {
+            if (movingItem) {
                 const tile = worldToTile(wx, wy);
                 const x = Math.floor(tile.x), y = Math.floor(tile.y);
                 if (x < 0 || y < 0 || x + movingItem.w > MAP_SIZE || y + movingItem.h > MAP_SIZE) {
@@ -238,6 +249,7 @@ async function main() {
                     return;
                 }
                 const item = movingItem;
+                item.node.alpha = 1;
                 movingItem = null;
                 await runCommand("Moving " + item.def.name + "…", [["move", item.x, item.y, Number(item.item[0]), x, y, 0, townId, "MouseUsed"]]);
                 return;
@@ -434,6 +446,7 @@ async function main() {
     moveBtn.onclick = () => {
         buildChoice = null;
         store.hidden = true;
+        if (movingItem) movingItem.node.alpha = 1;
         movingItem = null;
         selectedWorker = null;
         interactionMode = interactionMode === "move" ? "inspect" : "move";
