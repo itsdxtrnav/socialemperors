@@ -19,4 +19,6 @@ CONFIG_PATCH_DIR = os.path.join(CONFIG_DIR, "patch")
 BASE_DIR = "."
 
 MODS_DIR = os.path.join(BASE_DIR, "mods")
-SAVES_DIR = os.path.join(BASE_DIR, "saves")
+# Override this on hosted deployments to use a mounted persistent volume.
+# Example for a Render disk mounted at /var/data: SAVES_DIR=/var/data/saves
+SAVES_DIR = os.environ.get("SAVES_DIR", os.path.join(BASE_DIR, "saves"))
