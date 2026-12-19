@@ -94,6 +94,7 @@ jobs:
             git push origin "HEAD:${{ github.ref_name }}"
           else
             echo "Sprite export is already up to date."
+          fi
 
       # The export step is allowed to fail so successful sprites can still be
       # committed. Fail the job only after that commit has been attempted.
@@ -104,5 +105,4 @@ jobs:
           if [[ "${{ steps.export_units.outcome }}" == "failure" || "${{ steps.export_all.outcome }}" == "failure" ]]; then
             echo "::error::Some sprites failed. Successful sprites were committed; rerun this workflow to retry the missing sprites."
             exit 1
-          fi
           fi
