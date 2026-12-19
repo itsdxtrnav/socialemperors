@@ -187,7 +187,11 @@ async function main() {
 
     canvas.addEventListener("pointerdown", e => {
         canvas.setPointerCapture(e.pointerId);
-        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        pointers.set(e.pointerId, {
+            x: e.clientX, y: e.clientY,
+            startX: e.clientX, startY: e.clientY,
+            dragging: false,
+        });
         dragMoved = false;
         if (pointers.size === 2) pinchDist = pointerDistance();
     });
@@ -197,9 +201,16 @@ async function main() {
         const dx = e.clientX - p.x, dy = e.clientY - p.y;
         p.x = e.clientX; p.y = e.clientY;
         if (pointers.size === 1) {
-            if (Math.abs(dx) + Math.abs(dy) > 0) dragMoved = true;
-            view.x += dx; view.y += dy;
-            applyView();
+            // Ignore tiny finger jitter so a tap still selects small units.
+            const totalMove = Math.hypot(e.clientX - p.startX, e.clientY - p.startY);
+            if (!p.dragging && totalMove >= 7) {
+                p.dragging = true;
+                dragMoved = true;
+            }
+            if (p.dragging) {
+                view.x += dx; view.y += dy;
+                applyView();
+            }
         } else if (pointers.size === 2) {
             const d = pointerDistance();
             const [a, b] = [...pointers.values()];
@@ -388,7 +399,13 @@ async function main() {
             const inFootprint = t.x + 0.5 >= p.x && t.x + 0.5 < p.x + p.w && t.y + 0.5 >= p.y && t.y + 0.5 < p.y + p.h;
             const inSprite = p.node instanceof PIXI.Sprite &&
                 wx >= p.node.x && wx <= p.node.x + p.node.width && wy >= p.node.y && wy <= p.node.y + p.node.height;
-            if ((inFootprint || inSprite) && (!best || p.node.zIndex > best.node.zIndex)) best = p;
+            const unitCenter = p.def.type === "u" ? tileCenter(p.x, p.y) : null;
+            // Give tiny unit sprites a forgiving touch target, including when
+            // the exported art is missing and a placeholder is drawn instead.
+            const inUnitTarget = unitCenter &&
+                Math.abs(wx - unitCenter.x) <= TILE_W * 0.45 &&
+                wy >= unitCenter.y - TILE_H * 1.5 && wy <= unitCenter.y + TILE_H * 0.55;
+            if ((inFootprint || inSprite || inUnitTarget) && (!best || p.node.zIndex > best.node.zIndex)) best = p;
         }
         return best;
     }
