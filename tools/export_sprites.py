@@ -193,7 +193,7 @@ def export_one(ffdec, name, out_dir, timeout=900):
             bounds = sprite_bounds(ET.parse(xml_path).getroot(), name, 1)
             if bounds:
                 ax, ay = -bounds[0], -bounds[1]
-        except (Exception, subprocess.TimeoutExpired):
+        except Exception:
             pass
 
         os.makedirs(final, exist_ok=True)
@@ -256,7 +256,7 @@ def main():
         temp_path = manifest_path + ".tmp"
         with open(temp_path, "w", encoding="utf-8") as handle:
             json.dump(manifest, handle, indent=1, sort_keys=True)
-            handle.write("\\n")
+            handle.write("\n")
         os.replace(temp_path, manifest_path)
 
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
