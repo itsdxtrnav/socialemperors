@@ -1,4 +1,4 @@
-name: Export HTML5 unit sprites
+name: Export all HTML5 sprites
 
 on:
   workflow_dispatch:
@@ -57,8 +57,8 @@ jobs:
           print("Downloaded FFDec")
           PY
 
-      - name: Export every unit sprite and its frames
-        run: python tools/export_sprites.py --ffdec ffdec.jar --units --workers 4
+      - name: Export every configured building, unit, and decoration sprite
+        run: python tools/export_sprites.py --ffdec ffdec.jar --all --workers 4
 
       - name: Commit exported sprites
         shell: bash
