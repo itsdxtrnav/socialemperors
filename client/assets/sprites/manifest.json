@@ -1,4 +1,312 @@
 {
+ "1200_agujero": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 216,
+  "w": 432
+ },
+ "1201_estatua": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 217,
+  "w": 108
+ },
+ "1202_nidogrande": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 216,
+  "w": 432
+ },
+ "1203_nido": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 64,
+  "w": 108
+ },
+ "1204_cleopatra": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 311,
+  "w": 440
+ },
+ "1209_portal": {
+  "ax": -0.0,
+  "ay": -1.1,
+  "frames": 2,
+  "h": 319,
+  "w": 443
+ },
+ "1211_fabricakamikaze": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 278,
+  "w": 324
+ },
+ "1212_casarhino": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 289,
+  "w": 324
+ },
+ "1213_boladepoder": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 203,
+  "w": 256
+ },
+ "1215_priesthouse": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 333,
+  "w": 364
+ },
+ "1216_angelbarracks2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 393,
+  "w": 364
+ },
+ "1217_soldierbarrack2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 346,
+  "w": 333
+ },
+ "1218_angelwall2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 170,
+  "w": 108
+ },
+ "1219_angeltower": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 224,
+  "w": 108
+ },
+ "1220_angelfarm": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 124,
+  "w": 216
+ },
+ "1221_angelcasa": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 198,
+  "w": 216
+ },
+ "1222_mechabarrack": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 334,
+  "w": 364
+ },
+ "1223_barracagrifo": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 342,
+  "w": 364
+ },
+ "1224_barracadeath": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 404,
+  "w": 364
+ },
+ "1225_barracalancer": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 398,
+  "w": 364
+ },
+ "1226_angelmolino": {
+  "ax": -0.0,
+  "ay": 12.95,
+  "frames": 2,
+  "h": 285,
+  "w": 216
+ },
+ "1227_angelgarden": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 298,
+  "w": 364
+ },
+ "1230_castillo": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 701,
+  "w": 541
+ },
+ "1231_castillo": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 583,
+  "w": 544
+ },
+ "1233_criadero": {
+  "ax": -0.0,
+  "ay": 0.6,
+  "frames": 2,
+  "h": 450,
+  "w": 432
+ },
+ "1234_castillo": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 716,
+  "w": 756
+ },
+ "1235_barracarcangel": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 425,
+  "w": 364
+ },
+ "1236_molino": {
+  "ax": 5.85,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 268,
+  "w": 228
+ },
+ "1237_wall": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 153,
+  "w": 108
+ },
+ "1238_tower": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 190,
+  "w": 108
+ },
+ "1239_farm": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 119,
+  "w": 216
+ },
+ "1240_house": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 194,
+  "w": 216
+ },
+ "1241_barracaesqueleto": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 274,
+  "w": 324
+ },
+ "1242_barracaespanta": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 294,
+  "w": 324
+ },
+ "1243_barracabruja": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 352,
+  "w": 324
+ },
+ "1244_barracafrank": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 424,
+  "w": 324
+ },
+ "1245_barracalobo": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 294,
+  "w": 324
+ },
+ "1247_barracazombie": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 258,
+  "w": 324
+ },
+ "1248_deco": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 176,
+  "w": 216
+ },
+ "1249_deco": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 196,
+  "w": 216
+ },
+ "1250_barracadracula": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 360,
+  "w": 324
+ },
+ "1251_tower": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 422,
+  "w": 216
+ },
+ "1252_deco": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 292,
+  "w": 324
+ },
+ "1253_relic": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 237,
+  "w": 324
+ },
  "1254_eggphoenix": {
   "ax": 43.75,
   "ay": 185.4,
@@ -6,12 +314,1678 @@
   "h": 483,
   "w": 367
  },
+ "1255_monsternest": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 655,
+  "w": 693
+ },
+ "1256_mill": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 248,
+  "w": 216
+ },
+ "1257_wall": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 130,
+  "w": 108
+ },
+ "1258_tower": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 203,
+  "w": 109
+ },
+ "1259_farm": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 254,
+  "w": 326
+ },
+ "1260_house": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 161,
+  "w": 216
+ },
+ "1261_barrack_icaro": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 271,
+  "w": 324
+ },
+ "1262_barrack_hermes": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 257,
+  "w": 324
+ },
+ "1263_barrack_minotauro": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 227,
+  "w": 324
+ },
+ "1264_barrack_escorpion": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 246,
+  "w": 324
+ },
+ "1265_barrack_cancerbero": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 386,
+  "w": 418
+ },
+ "1266_barrack_ciclope": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 343,
+  "w": 324
+ },
+ "1267_barrack_medusa": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 246,
+  "w": 324
+ },
+ "1268_barrack_pyros": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 495,
+  "w": 488
+ },
+ "1269_deco_hercules": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 233,
+  "w": 216
+ },
+ "1270_deco_unicorn": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 229,
+  "w": 216
+ },
+ "1271_deco_3": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 167,
+  "w": 216
+ },
+ "1272_deco_4": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 235,
+  "w": 216
+ },
+ "1273_barrack_lythos": {
+  "ax": -0.0,
+  "ay": 12.92,
+  "frames": 2,
+  "h": 315,
+  "w": 358
+ },
+ "1274_barrack_valkyr": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 288,
+  "w": 324
+ },
+ "1275_barrack_hermes2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 269,
+  "w": 324
+ },
+ "1276_barrack_hermes3": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 302,
+  "w": 324
+ },
+ "1277_barrack_centaur": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 264,
+  "w": 324
+ },
+ "1278_barrack_rodas": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 298,
+  "w": 324
+ },
+ "1279_zeus_barrack": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 272,
+  "w": 324
+ },
+ "1280_poseidon_barrack": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 310,
+  "w": 324
+ },
+ "1281_aquiles_barrack": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 314,
+  "w": 325
+ },
  "1282_eggbluephoenix": {
   "ax": -5.34,
   "ay": 0.01,
   "frames": 2,
   "h": 371,
   "w": 344
+ },
+ "1283_survival_arena": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 317,
+  "w": 493
+ },
+ "1284_unit_warehouse": {
+  "ax": -9.55,
+  "ay": -0.15,
+  "frames": 2,
+  "h": 761,
+  "w": 606
+ },
+ "1286_hades_barrack": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 260,
+  "w": 324
+ },
+ "1287_chained_dragon": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 612,
+  "w": 588
+ },
+ "1288_chained_zeus": {
+  "ax": 37.6,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 297,
+  "w": 217
+ },
+ "1289_chained_blue_phoenix": {
+  "ax": 0.0,
+  "ay": 0.01,
+  "frames": 2,
+  "h": 789,
+  "w": 815
+ },
+ "1290_ulises_barrack": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 360,
+  "w": 324
+ },
+ "1291_harpy_barrack": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 369,
+  "w": 324
+ },
+ "1292_barrack_stratos": {
+  "ax": -0.0,
+  "ay": -22.65,
+  "frames": 2,
+  "h": 349,
+  "w": 324
+ },
+ "1293_stonethrower_barrack": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 248,
+  "w": 324
+ },
+ "1294_chained_vulcano": {
+  "ax": 37.6,
+  "ay": -51.65,
+  "frames": 2,
+  "h": 246,
+  "w": 217
+ },
+ "1295_chained_bull": {
+  "ax": -21.2,
+  "ay": 9.0,
+  "frames": 2,
+  "h": 626,
+  "w": 609
+ },
+ "1296_chained_manticora": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 304,
+  "w": 325
+ },
+ "1297_chained_ares": {
+  "ax": -6.4,
+  "ay": 3.0,
+  "frames": 2,
+  "h": 355,
+  "w": 326
+ },
+ "1298_chained_quimera": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 319,
+  "w": 325
+ },
+ "1299_cash_wonder": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 334,
+  "w": 432
+ },
+ "1300_morocco_dealer": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 210,
+  "w": 220
+ },
+ "1301_barrack_hercules": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 268,
+  "w": 324
+ },
+ "1303_barrack_hydros": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 306,
+  "w": 324
+ },
+ "1304_gradas": {
+  "ax": -12.45,
+  "ay": 0.04,
+  "frames": 8,
+  "h": 1865,
+  "w": 2186
+ },
+ "1305_sword_skeleton_barracks": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 365,
+  "w": 324
+ },
+ "1306_necro_archer_barracks": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 317,
+  "w": 324
+ },
+ "1307_necro_warrior_barracks": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 350,
+  "w": 324
+ },
+ "1308_necro_deco_1": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 229,
+  "w": 216
+ },
+ "1309_necro_priest_castle": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 588,
+  "w": 447
+ },
+ "1310_winged_warrior_barracks": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 376,
+  "w": 324
+ },
+ "1311_necro_paladin_barracks": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 344,
+  "w": 316
+ },
+ "1312_necro_big_sword_barracks": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 390,
+  "w": 338
+ },
+ "1313_necro_deco_2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 200,
+  "w": 233
+ },
+ "1314_necro_deco_3": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 323,
+  "w": 324
+ },
+ "1316_necro_mill": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 268,
+  "w": 216
+ },
+ "1317_necro_wall": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 163,
+  "w": 108
+ },
+ "1318_necro_tower": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 316,
+  "w": 110
+ },
+ "1319_necro_field": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 142,
+  "w": 219
+ },
+ "1320_necro_house": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 227,
+  "w": 216
+ },
+ "1321_axe_skeleton_barracks": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 365,
+  "w": 324
+ },
+ "1322_necro_horseman_barracks": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 441,
+  "w": 324
+ },
+ "1323_necro_fork_barracks": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 341,
+  "w": 324
+ },
+ "1325_necro_harvester_barracks": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 405,
+  "w": 324
+ },
+ "1326_necro_multiarms_barracks": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 354,
+  "w": 327
+ },
+ "1329_necro_king_barracks": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 411,
+  "w": 316
+ },
+ "1333_chained_cyclops": {
+  "ax": -0.4,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 307,
+  "w": 217
+ },
+ "1334_chained_rubies": {
+  "ax": -3.3,
+  "ay": -0.95,
+  "frames": 2,
+  "h": 611,
+  "w": 581
+ },
+ "1335_chained_celestial": {
+  "ax": -0.3,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 669,
+  "w": 747
+ },
+ "1336_chained_necropaladin": {
+  "ax": -0.4,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 297,
+  "w": 217
+ },
+ "1337_chained_necroworm": {
+  "ax": -19.7,
+  "ay": 7.55,
+  "frames": 2,
+  "h": 306,
+  "w": 328
+ },
+ "1338_chained_darklord": {
+  "ax": -1.4,
+  "ay": -0.7,
+  "frames": 2,
+  "h": 286,
+  "w": 217
+ },
+ "1339_chained_necroking": {
+  "ax": -0.3,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 329,
+  "w": 217
+ },
+ "1340_chained_gryphon": {
+  "ax": -5.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 333,
+  "w": 435
+ },
+ "1341_chained_abomination": {
+  "ax": -0.3,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 287,
+  "w": 217
+ },
+ "1342_necro_rhino_barracks": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 368,
+  "w": 338
+ },
+ "1343_skeleton_archer_barracks": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 365,
+  "w": 324
+ },
+ "1344_social_wars": {
+  "ax": -0.0,
+  "ay": 68.35,
+  "frames": 2,
+  "h": 556,
+  "w": 792
+ },
+ "1345_dragonrider_training": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 424,
+  "w": 364
+ },
+ "1346_dragon_taming": {
+  "ax": -0.0,
+  "ay": 0.0,
+  "frames": 2,
+  "h": 465,
+  "w": 324
+ },
+ "1347_necro_doublesword_barracks": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 322,
+  "w": 324
+ },
+ "1348_necro_ghost_barracks": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 403,
+  "w": 324
+ },
+ "1349_chained_necro_dragon": {
+  "ax": 8.6,
+  "ay": 31.3,
+  "frames": 2,
+  "h": 643,
+  "w": 637
+ },
+ "1350_chained_zeus": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 394,
+  "w": 324
+ },
+ "1351_chained_spectrum": {
+  "ax": -0.0,
+  "ay": -1.0,
+  "frames": 2,
+  "h": 460,
+  "w": 337
+ },
+ "1352_chained_vulcano": {
+  "ax": -0.25,
+  "ay": -0.5,
+  "frames": 2,
+  "h": 747,
+  "w": 782
+ },
+ "1353_chained_balrog": {
+  "ax": -1.05,
+  "ay": -0.5,
+  "frames": 2,
+  "h": 463,
+  "w": 593
+ },
+ "1354_chained_bahamut": {
+  "ax": -0.46,
+  "ay": -1.3,
+  "frames": 2,
+  "h": 710,
+  "w": 1017
+ },
+ "1355_chained_bahamut": {
+  "ax": -8.45,
+  "ay": -8.3,
+  "frames": 2,
+  "h": 1104,
+  "w": 1233
+ },
+ "1356_chained_green_phoenix": {
+  "ax": -0.0,
+  "ay": -0.04,
+  "frames": 2,
+  "h": 788,
+  "w": 812
+ },
+ "1357_protection_dome": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 306,
+  "w": 316
+ },
+ "1358_protection_dome": {
+  "ax": -0.0,
+  "ay": -2.45,
+  "frames": 2,
+  "h": 383,
+  "w": 316
+ },
+ "1359_tower_enhancer_dome_cash": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 415,
+  "w": 211
+ },
+ "1360_tower": {
+  "ax": -0.0,
+  "ay": -0.03,
+  "frames": 2,
+  "h": 480,
+  "w": 201
+ },
+ "1361_tower": {
+  "ax": -0.0,
+  "ay": 0.04,
+  "frames": 2,
+  "h": 414,
+  "w": 103
+ },
+ "1362_barracks_swordman": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 279,
+  "w": 328
+ },
+ "1363_barracks_archer": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 295,
+  "w": 324
+ },
+ "1364_barracks_healer": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 397,
+  "w": 322
+ },
+ "1365_barracks_horus": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 348,
+  "w": 324
+ },
+ "1366_barracks_ramses": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 326,
+  "w": 336
+ },
+ "1367_barracks_sphinx": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 320,
+  "w": 324
+ },
+ "1368_deco": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 342,
+  "w": 324
+ },
+ "1369_deco": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 214,
+  "w": 216
+ },
+ "1370_deco": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 255,
+  "w": 324
+ },
+ "1371_deco": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 290,
+  "w": 216
+ },
+ "1372_mine": {
+  "ax": 0.2,
+  "ay": 0.25,
+  "frames": 2,
+  "h": 162,
+  "w": 217
+ },
+ "1373_wall": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 125,
+  "w": 108
+ },
+ "1374_tower": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 230,
+  "w": 108
+ },
+ "1375_field": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 132,
+  "w": 216
+ },
+ "1376_house": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 223,
+  "w": 216
+ },
+ "1377_chained_bahamut": {
+  "ax": 24.12,
+  "ay": -8.3,
+  "frames": 2,
+  "h": 922,
+  "w": 1199
+ },
+ "1378_chained_bahamut": {
+  "ax": 0.14,
+  "ay": 0.04,
+  "frames": 2,
+  "h": 1484,
+  "w": 1541
+ },
+ "1379_barracks_axe": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 278,
+  "w": 324
+ },
+ "1380_barracks_gryphon": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 291,
+  "w": 324
+ },
+ "1381_barracks_cobra": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 283,
+  "w": 324
+ },
+ "1382_barracks_anubis": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 318,
+  "w": 324
+ },
+ "1383_barracks_tutankamon": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 270,
+  "w": 324
+ },
+ "1389_chained_hunter": {
+  "ax": -0.0,
+  "ay": -0.35,
+  "frames": 2,
+  "h": 852,
+  "w": 667
+ },
+ "1390_chained_hunter": {
+  "ax": -0.0,
+  "ay": -0.35,
+  "frames": 2,
+  "h": 852,
+  "w": 723
+ },
+ "1391_chained_dragon": {
+  "ax": 0.02,
+  "ay": 0.01,
+  "frames": 2,
+  "h": 694,
+  "w": 975
+ },
+ "1392_chained_bahamut": {
+  "ax": -0.9,
+  "ay": -1.3,
+  "frames": 2,
+  "h": 811,
+  "w": 1154
+ },
+ "1393_chained_hunter2": {
+  "ax": -0.0,
+  "ay": -0.35,
+  "frames": 2,
+  "h": 862,
+  "w": 783
+ },
+ "1394_temple_invocation_bahamut_supreme": {
+  "ax": -0.0,
+  "ay": 0.01,
+  "frames": 2,
+  "h": 670,
+  "w": 432
+ },
+ "1395_chained_chameleon": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 285,
+  "w": 226
+ },
+ "1396_barracks_scarab": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 281,
+  "w": 317
+ },
+ "1397_barracks_swordman": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 328,
+  "w": 325
+ },
+ "1398_barracks_archer": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 367,
+  "w": 339
+ },
+ "1399_barracks_healer": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 354,
+  "w": 324
+ },
+ "1400_barracks_knight": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 368,
+  "w": 324
+ },
+ "1401_barracks_raptor": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 427,
+  "w": 324
+ },
+ "1402_deco": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 399,
+  "w": 326
+ },
+ "1403_deco": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 298,
+  "w": 217
+ },
+ "1404_deco": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 342,
+  "w": 219
+ },
+ "1405_mine": {
+  "ax": 1.25,
+  "ay": 2.75,
+  "frames": 2,
+  "h": 368,
+  "w": 242
+ },
+ "1406_wall": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 131,
+  "w": 108
+ },
+ "1407_tower": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 232,
+  "w": 123
+ },
+ "1408_field": {
+  "ax": 0.7,
+  "ay": -0.25,
+  "frames": 2,
+  "h": 117,
+  "w": 218
+ },
+ "1409_house": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 237,
+  "w": 216
+ },
+ "1411_chained_angelical": {
+  "ax": 0.15,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 284,
+  "w": 217
+ },
+ "1412_chained_paladin": {
+  "ax": -1.6,
+  "ay": -1.78,
+  "frames": 2,
+  "h": 781,
+  "w": 1166
+ },
+ "1413_chained_red_phoenix": {
+  "ax": 0.0,
+  "ay": 0.03,
+  "frames": 2,
+  "h": 789,
+  "w": 816
+ },
+ "1414_barracks_axe": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 355,
+  "w": 324
+ },
+ "1415_barracks_gryphon": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 335,
+  "w": 324
+ },
+ "1416_barracks_catapult": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 328,
+  "w": 341
+ },
+ "1417_chained_snake_dragon": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 1108,
+  "w": 1163
+ },
+ "1418_chained_balrogs": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 801,
+  "w": 1143
+ },
+ "1419_chained_snake_dragon": {
+  "ax": -0.0,
+  "ay": -2.31,
+  "frames": 2,
+  "h": 1108,
+  "w": 1163
+ },
+ "1420_barracks_bull_rider": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 433,
+  "w": 324
+ },
+ "1421_barracks_silver_paladin": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 383,
+  "w": 324
+ },
+ "1422_chained_fire_bahamut": {
+  "ax": -8.45,
+  "ay": -8.3,
+  "frames": 2,
+  "h": 1104,
+  "w": 1233
+ },
+ "1423_chained_frostfire_bahamut": {
+  "ax": 0.03,
+  "ay": -30.47,
+  "frames": 2,
+  "h": 825,
+  "w": 1151
+ },
+ "1424_barracks_elf_crossbow": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 373,
+  "w": 327
+ },
+ "1425_barracks_elf_eagle": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 360,
+  "w": 324
+ },
+ "1426_castle_dragon": {
+  "ax": -0.0,
+  "ay": 1.9,
+  "frames": 2,
+  "h": 1155,
+  "w": 802
+ },
+ "1431_chained_golden_bahamut_raider": {
+  "ax": -0.5,
+  "ay": -1.6,
+  "frames": 2,
+  "h": 519,
+  "w": 722
+ },
+ "1433_barracks_crusher_orc": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 310,
+  "w": 320
+ },
+ "1435_barracks_boar_axe_rider": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 265,
+  "w": 320
+ },
+ "1436_barracks_orc_spear_warrior": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 301,
+  "w": 320
+ },
+ "1437_barracks_spider_orc_rider": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 271,
+  "w": 320
+ },
+ "1438_deco1": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 196,
+  "w": 216
+ },
+ "1439_deco2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 277,
+  "w": 110
+ },
+ "1441_mill": {
+  "ax": -1.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 300,
+  "w": 216
+ },
+ "1442_wall": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 135,
+  "w": 108
+ },
+ "1443_tower": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 221,
+  "w": 108
+ },
+ "1444_field": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 128,
+  "w": 216
+ },
+ "1445_house": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 201,
+  "w": 216
+ },
+ "1446_chained_dragon": {
+  "ax": -0.0,
+  "ay": -1.15,
+  "frames": 2,
+  "h": 622,
+  "w": 966
+ },
+ "1447_chained_wizard": {
+  "ax": -0.0,
+  "ay": -1.0,
+  "frames": 2,
+  "h": 354,
+  "w": 375
+ },
+ "1448_chained_chest": {
+  "ax": -0.7,
+  "ay": -1.2,
+  "frames": 2,
+  "h": 271,
+  "w": 325
+ },
+ "1449_chained_chest": {
+  "ax": -1.7,
+  "ay": -0.85,
+  "frames": 2,
+  "h": 286,
+  "w": 325
+ },
+ "1450_chained_cobra": {
+  "ax": -0.55,
+  "ay": -0.9,
+  "frames": 2,
+  "h": 339,
+  "w": 362
+ },
+ "1451_chained_tiger": {
+  "ax": 82.5,
+  "ay": -0.94,
+  "frames": 2,
+  "h": 798,
+  "w": 831
+ },
+ "1452_chained_ramses": {
+  "ax": -0.0,
+  "ay": 0.0,
+  "frames": 2,
+  "h": 467,
+  "w": 637
+ },
+ "1453_chained_rainbow": {
+  "ax": -1.08,
+  "ay": 2.2,
+  "frames": 2,
+  "h": 1019,
+  "w": 1085
+ },
+ "1454_barracks_golden_paladin": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 431,
+  "w": 355
+ },
+ "1455_chained_double_cash": {
+  "ax": -0.6,
+  "ay": -0.6,
+  "frames": 2,
+  "h": 310,
+  "w": 410
+ },
+ "1456_dragon_statue": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 481,
+  "w": 348
+ },
+ "1457_vulcano": {
+  "ax": -0.0,
+  "ay": -236.05,
+  "frames": 2,
+  "h": 1430,
+  "w": 445
+ },
+ "1459_chained_hunters": {
+  "ax": -0.0,
+  "ay": -1.3,
+  "frames": 2,
+  "h": 1025,
+  "w": 1012
+ },
+ "1460_chained_zeus": {
+  "ax": 0.05,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 331,
+  "w": 325
+ },
+ "1461_chained_lithos": {
+  "ax": -0.05,
+  "ay": -1.3,
+  "frames": 2,
+  "h": 531,
+  "w": 576
+ },
+ "1462_chained_sun": {
+  "ax": -0.04,
+  "ay": -1.38,
+  "frames": 2,
+  "h": 1179,
+  "w": 1223
+ },
+ "1463_time_machine": {
+  "ax": -0.0,
+  "ay": -3.83,
+  "frames": 2,
+  "h": 392,
+  "w": 226
+ },
+ "1464_chained_rockdriller": {
+  "ax": -0.55,
+  "ay": -1.4,
+  "frames": 2,
+  "h": 320,
+  "w": 325
+ },
+ "1465_chained_vulcano": {
+  "ax": 0.95,
+  "ay": -2.0,
+  "frames": 2,
+  "h": 597,
+  "w": 569
+ },
+ "1466_chained_dual": {
+  "ax": -27.88,
+  "ay": 4.97,
+  "frames": 2,
+  "h": 749,
+  "w": 1021
+ },
+ "1467_chained_dark": {
+  "ax": -1.7,
+  "ay": -1.3,
+  "frames": 2,
+  "h": 286,
+  "w": 325
+ },
+ "1468_chained_tiger_spider": {
+  "ax": 0.95,
+  "ay": -1.15,
+  "frames": 2,
+  "h": 268,
+  "w": 434
+ },
+ "1469_chained_punisher_knight": {
+  "ax": -0.55,
+  "ay": 0.5,
+  "frames": 2,
+  "h": 696,
+  "w": 492
+ },
+ "1470_chained_draggy_cash": {
+  "ax": -0.1,
+  "ay": -0.1,
+  "frames": 2,
+  "h": 383,
+  "w": 410
+ },
+ "1471_chained_metal_trex": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 802,
+  "w": 1074
+ },
+ "1473_chained_galaxy_dragon": {
+  "ax": 0.16,
+  "ay": -0.87,
+  "frames": 2,
+  "h": 1236,
+  "w": 1480
+ },
+ "1474_barracks_kamikaze_orc": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 272,
+  "w": 320
+ },
+ "1475_barracks_hammer_orc": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 307,
+  "w": 320
+ },
+ "1476_chained_attack_wizard": {
+  "ax": -0.0,
+  "ay": 0.1,
+  "frames": 2,
+  "h": 419,
+  "w": 303
+ },
+ "1477_chained_epic_rider": {
+  "ax": -1.55,
+  "ay": 0.35,
+  "frames": 2,
+  "h": 733,
+  "w": 703
+ },
+ "1478_levelup_statue": {
+  "ax": 0.05,
+  "ay": -0.0,
+  "frames": 40,
+  "h": 398,
+  "w": 110
+ },
+ "1479_chained_levelup": {
+  "ax": -0.0,
+  "ay": 0.3,
+  "frames": 2,
+  "h": 564,
+  "w": 393
+ },
+ "1480_chained_stratos": {
+  "ax": -0.05,
+  "ay": -1.2,
+  "frames": 2,
+  "h": 510,
+  "w": 850
+ },
+ "1481_chained_75bonus": {
+  "ax": -0.6,
+  "ay": -0.6,
+  "frames": 2,
+  "h": 310,
+  "w": 410
+ },
+ "1482_barrack_priest_orc": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 316,
+  "w": 320
+ },
+ "1483_barrack_monster_orc_rider": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 304,
+  "w": 320
+ },
+ "1483_barrack_spectrum": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 311,
+  "w": 320
+ },
+ "1484_barrack_dual_axe": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 278,
+  "w": 320
+ },
+ "1486_barrack_boomerang": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 293,
+  "w": 320
+ },
+ "1491_battering_ram_barrack": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 293,
+  "w": 324
+ },
+ "1492_barracks_sword_glad": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 434,
+  "w": 432
+ },
+ "1493_barracks_spartan_glad": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 331,
+  "w": 432
+ },
+ "1494_barracks_rider_glad": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 297,
+  "w": 432
+ },
+ "1495_barracks_demolisher": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 359,
+  "w": 432
+ },
+ "1496_barracks_monster_glad": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 321,
+  "w": 432
+ },
+ "1497_deco1": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 183,
+  "w": 108
+ },
+ "1498_deco2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 320,
+  "w": 216
+ },
+ "1499_mill": {
+  "ax": -0.0,
+  "ay": -0.95,
+  "frames": 2,
+  "h": 288,
+  "w": 216
+ },
+ "1500_wall": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 125,
+  "w": 108
+ },
+ "1501_tower": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 222,
+  "w": 108
+ },
+ "1502_field": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 135,
+  "w": 217
+ },
+ "1503_house": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 170,
+  "w": 216
+ },
+ "1504_barracks_antimatter_golem": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 399,
+  "w": 432
+ },
+ "1505_barracks_evil_demon": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 377,
+  "w": 432
+ },
+ "1508_axeman_barracks": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 377,
+  "w": 432
+ },
+ "1509_priest_barracks": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 311,
+  "w": 432
+ },
+ "1510_death_barrack": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 377,
+  "w": 432
+ },
+ "1512_big_glad_barracks": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 386,
+  "w": 432
+ },
+ "1513_bull_glad_barracks": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 339,
+  "w": 432
+ },
+ "1514_burning_tiger_barrack": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 380,
+  "w": 432
+ },
+ "1515_trex_barrack": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 328,
+  "w": 432
+ },
+ "1516_4weap_barrack": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 349,
+  "w": 432
+ },
+ "1517_centaur_barrack": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 365,
+  "w": 432
+ },
+ "1518_bigwarrior_barrack": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 364,
+  "w": 432
+ },
+ "1519_minotaur_barrack": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 308,
+  "w": 432
+ },
+ "1520_devil_barrack": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 415,
+  "w": 432
+ },
+ "1521_chariot_barrack": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 360,
+  "w": 432
+ },
+ "1522_cesar_barrack": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 380,
+  "w": 432
+ },
+ "1526_punisherKnight_barrack": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 512,
+  "w": 432
+ },
+ "1527_dragonCity_cross": {
+  "ax": -0.0,
+  "ay": -10.23,
+  "frames": 2,
+  "h": 1007,
+  "w": 1075
  },
  "2000_bahamut": {
   "ax": 405.62,
@@ -1086,6 +3060,818 @@
   "frames": 50,
   "h": 1869,
   "w": 1961
+ },
+ "3001_chained_30": {
+  "ax": -0.6,
+  "ay": 3.9,
+  "frames": 2,
+  "h": 318,
+  "w": 410
+ },
+ "3002_chained_soul_eater": {
+  "ax": -0.0,
+  "ay": -7.1,
+  "frames": 2,
+  "h": 988,
+  "w": 1094
+ },
+ "3003_chained_3h_dragon": {
+  "ax": -3.8,
+  "ay": 1.15,
+  "frames": 2,
+  "h": 1443,
+  "w": 1767
+ },
+ "3004_chained_60": {
+  "ax": -0.6,
+  "ay": -0.6,
+  "frames": 2,
+  "h": 310,
+  "w": 410
+ },
+ "3005_chained_100_draggy": {
+  "ax": -0.1,
+  "ay": -1.1,
+  "frames": 2,
+  "h": 364,
+  "w": 410
+ },
+ "3006_chained_monster_chest": {
+  "ax": -0.7,
+  "ay": -0.35,
+  "frames": 2,
+  "h": 324,
+  "w": 329
+ },
+ "3007_chained_kong": {
+  "ax": -0.8,
+  "ay": -0.95,
+  "frames": 2,
+  "h": 374,
+  "w": 432
+ },
+ "3008_chained_sword_lion": {
+  "ax": 0.35,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 1212,
+  "w": 992
+ },
+ "3009_chained_slasher_orc": {
+  "ax": -2.5,
+  "ay": -0.35,
+  "frames": 2,
+  "h": 1239,
+  "w": 1532
+ },
+ "3010_chained_star_dragon": {
+  "ax": 0.0,
+  "ay": 0.02,
+  "frames": 2,
+  "h": 1123,
+  "w": 1101
+ },
+ "3011_chained_35_off": {
+  "ax": -0.6,
+  "ay": 3.9,
+  "frames": 2,
+  "h": 318,
+  "w": 410
+ },
+ "3012_chained_atomic_godzilla": {
+  "ax": -0.3,
+  "ay": 0.4,
+  "frames": 2,
+  "h": 768,
+  "w": 770
+ },
+ "3013_chained_100_draggy": {
+  "ax": -0.1,
+  "ay": -0.1,
+  "frames": 2,
+  "h": 393,
+  "w": 410
+ },
+ "3014_chained_imperial_chest": {
+  "ax": -0.7,
+  "ay": -0.65,
+  "frames": 2,
+  "h": 271,
+  "w": 325
+ },
+ "3015_chained_twohead_orc": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 422,
+  "w": 450
+ },
+ "3016_chained_invisible": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 355,
+  "w": 354
+ },
+ "3017_chained_golden_dragon": {
+  "ax": 0.78,
+  "ay": 0.53,
+  "frames": 2,
+  "h": 921,
+  "w": 1113
+ },
+ "3018_chained_50_off": {
+  "ax": -0.6,
+  "ay": -0.6,
+  "frames": 2,
+  "h": 310,
+  "w": 410
+ },
+ "3019_chained_twohead_orc": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 391,
+  "w": 450
+ },
+ "3020_chained_evil_demon": {
+  "ax": -0.2,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 1295,
+  "w": 1532
+ },
+ "3021_chained_new": {
+  "ax": 0.0,
+  "ay": -0.49,
+  "frames": 2,
+  "h": 361,
+  "w": 433
+ },
+ "3022_chained_death_warrior": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 814,
+  "w": 1204
+ },
+ "3023_chained_90": {
+  "ax": -0.6,
+  "ay": -0.6,
+  "frames": 2,
+  "h": 310,
+  "w": 410
+ },
+ "3024_chained_100": {
+  "ax": -0.6,
+  "ay": -0.6,
+  "frames": 2,
+  "h": 310,
+  "w": 410
+ },
+ "3025_chained_red_god": {
+  "ax": -0.02,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 1978,
+  "w": 1455
+ },
+ "3026_chained_super_pack_v3": {
+  "ax": 0.0,
+  "ay": -0.56,
+  "frames": 2,
+  "h": 424,
+  "w": 433
+ },
+ "3027_chained_fire_colossus_2": {
+  "ax": -0.01,
+  "ay": 0.02,
+  "frames": 2,
+  "h": 2204,
+  "w": 2217
+ },
+ "3028_chained_forest": {
+  "ax": 0.0,
+  "ay": 0.01,
+  "frames": 2,
+  "h": 1861,
+  "w": 1637
+ },
+ "3029_chained_evil": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 1295,
+  "w": 1532
+ },
+ "3030_chained_forest_colossus": {
+  "ax": -5.8,
+  "ay": -0.1,
+  "frames": 2,
+  "h": 1838,
+  "w": 4175
+ },
+ "3031_chained_fire_soul": {
+  "ax": -0.0,
+  "ay": -7.6,
+  "frames": 2,
+  "h": 987,
+  "w": 1094
+ },
+ "3032_chained_creatures": {
+  "ax": -1.7,
+  "ay": -0.7,
+  "frames": 2,
+  "h": 286,
+  "w": 325
+ },
+ "3033_chained_titans": {
+  "ax": -0.0,
+  "ay": 2.67,
+  "frames": 2,
+  "h": 385,
+  "w": 432
+ },
+ "3034_chained_lure": {
+  "ax": -1.05,
+  "ay": 0.7,
+  "frames": 2,
+  "h": 568,
+  "w": 443
+ },
+ "3035_chained_water_god": {
+  "ax": 0.35,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 4211,
+  "w": 11248
+ },
+ "3036_chained_water_colossus": {
+  "ax": -0.9,
+  "ay": -0.27,
+  "frames": 2,
+  "h": 1408,
+  "w": 1498
+ },
+ "3037_chained_infra_god": {
+  "ax": -2.18,
+  "ay": 0.0,
+  "frames": 2,
+  "h": 2000,
+  "w": 2490
+ },
+ "3038_chained_infra_colossus": {
+  "ax": 0.65,
+  "ay": -0.12,
+  "frames": 2,
+  "h": 2358,
+  "w": 1564
+ },
+ "3039_chained_heaven_god": {
+  "ax": -1.8,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 2830,
+  "w": 3435
+ },
+ "3040_chained_heaven_colossus": {
+  "ax": -1.1,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 1788,
+  "w": 2518
+ },
+ "3041_chained_60": {
+  "ax": -0.6,
+  "ay": -0.6,
+  "frames": 2,
+  "h": 310,
+  "w": 410
+ },
+ "3043_chained_antimatter_golem": {
+  "ax": -0.6,
+  "ay": 0.6,
+  "frames": 2,
+  "h": 877,
+  "w": 1171
+ },
+ "3044_chained_black_phoenix": {
+  "ax": -5.32,
+  "ay": -5.26,
+  "frames": 2,
+  "h": 759,
+  "w": 1133
+ },
+ "3045_chained_battering_pack": {
+  "ax": 0.0,
+  "ay": -0.43,
+  "frames": 2,
+  "h": 383,
+  "w": 433
+ },
+ "3046_chained_medieval_slayer": {
+  "ax": -1.45,
+  "ay": -6.43,
+  "frames": 2,
+  "h": 1264,
+  "w": 1111
+ },
+ "3047_chained_medieval_messiah": {
+  "ax": -0.0,
+  "ay": 0.01,
+  "frames": 2,
+  "h": 1034,
+  "w": 1224
+ },
+ "3048_chained_medieval_samurai": {
+  "ax": -10.4,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 828,
+  "w": 806
+ },
+ "3049_half_weekend": {
+  "ax": 0.1,
+  "ay": -0.05,
+  "frames": 2,
+  "h": 393,
+  "w": 342
+ },
+ "3050_99_bonus": {
+  "ax": -0.6,
+  "ay": -0.6,
+  "frames": 2,
+  "h": 310,
+  "w": 410
+ },
+ "3051_chained_battle_pack": {
+  "ax": 0.0,
+  "ay": 4.64,
+  "frames": 2,
+  "h": 361,
+  "w": 433
+ },
+ "3052_chained_150_extra_cash": {
+  "ax": 0.1,
+  "ay": -0.05,
+  "frames": 2,
+  "h": 275,
+  "w": 342
+ },
+ "3053_chained_40_percent_off": {
+  "ax": 0.1,
+  "ay": -0.05,
+  "frames": 2,
+  "h": 275,
+  "w": 342
+ },
+ "3054_chained_power": {
+  "ax": 0.0,
+  "ay": 13.31,
+  "frames": 2,
+  "h": 361,
+  "w": 433
+ },
+ "3055_chained_evil_god": {
+  "ax": -0.85,
+  "ay": -0.8,
+  "frames": 2,
+  "h": 2174,
+  "w": 2265
+ },
+ "3056_chained_atlas": {
+  "ax": 78.2,
+  "ay": -7.46,
+  "frames": 2,
+  "h": 985,
+  "w": 1761
+ },
+ "3057_chained_watergc": {
+  "ax": 0.35,
+  "ay": 105.0,
+  "frames": 2,
+  "h": 4227,
+  "w": 10670
+ },
+ "3059_chained_100_frostfire": {
+  "ax": -0.1,
+  "ay": -8.12,
+  "frames": 2,
+  "h": 399,
+  "w": 410
+ },
+ "3060_chained_sixpm": {
+  "ax": 0.0,
+  "ay": -0.96,
+  "frames": 2,
+  "h": 376,
+  "w": 433
+ },
+ "3061_chained_sky_bahamut": {
+  "ax": -0.02,
+  "ay": -0.01,
+  "frames": 2,
+  "h": 1484,
+  "w": 1495
+ },
+ "3062_chained_100_draggy": {
+  "ax": -0.1,
+  "ay": -0.1,
+  "frames": 2,
+  "h": 383,
+  "w": 410
+ },
+ "3063_chained_hell": {
+  "ax": -28.15,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 1005,
+  "w": 1503
+ },
+ "3064_chained_newchest": {
+  "ax": 0.0,
+  "ay": 0.14,
+  "frames": 2,
+  "h": 372,
+  "w": 433
+ },
+ "3065_chained_queen_beast": {
+  "ax": 0.25,
+  "ay": -21.04,
+  "frames": 2,
+  "h": 603,
+  "w": 822
+ },
+ "3066_chained_95_brutal": {
+  "ax": 0.5,
+  "ay": 0.2,
+  "frames": 2,
+  "h": 1239,
+  "w": 1533
+ },
+ "3067_chained_3head_dragon": {
+  "ax": -0.5,
+  "ay": -0.05,
+  "frames": 2,
+  "h": 1467,
+  "w": 1823
+ },
+ "3068_chained_swamp": {
+  "ax": -0.4,
+  "ay": -0.45,
+  "frames": 2,
+  "h": 2122,
+  "w": 5641
+ },
+ "3069_chained_brutalmonsters": {
+  "ax": 0.0,
+  "ay": 0.05,
+  "frames": 2,
+  "h": 361,
+  "w": 433
+ },
+ "3070_chained_blacklizard": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 920,
+  "w": 1163
+ },
+ "3071_chained_60": {
+  "ax": 0.2,
+  "ay": 0.2,
+  "frames": 2,
+  "h": 310,
+  "w": 410
+ },
+ "3072_chained_4wings_dragon": {
+  "ax": 0.18,
+  "ay": -0.45,
+  "frames": 2,
+  "h": 2684,
+  "w": 1264
+ },
+ "3073_chained_ice_golem": {
+  "ax": 0.78,
+  "ay": -0.65,
+  "frames": 2,
+  "h": 1215,
+  "w": 787
+ },
+ "3074_chained_chest": {
+  "ax": -1.7,
+  "ay": -0.1,
+  "frames": 2,
+  "h": 286,
+  "w": 325
+ },
+ "3075_chained_100_small": {
+  "ax": -0.0,
+  "ay": 0.11,
+  "frames": 2,
+  "h": 416,
+  "w": 410
+ },
+ "3076_chained_60_star": {
+  "ax": -0.0,
+  "ay": -0.02,
+  "frames": 2,
+  "h": 396,
+  "w": 410
+ },
+ "3077_chained_earth_god": {
+  "ax": 0.9,
+  "ay": -0.3,
+  "frames": 2,
+  "h": 2425,
+  "w": 1348
+ },
+ "3078_chained_earth_colossus": {
+  "ax": -0.65,
+  "ay": -0.3,
+  "frames": 2,
+  "h": 1553,
+  "w": 1968
+ },
+ "3079_golden_slayer_cannon_mech": {
+  "ax": 0.0,
+  "ay": -0.77,
+  "frames": 2,
+  "h": 487,
+  "w": 433
+ },
+ "3080_chained_tiny_fire": {
+  "ax": -0.85,
+  "ay": -0.01,
+  "frames": 2,
+  "h": 990,
+  "w": 727
+ },
+ "3081_chained_125_extracash": {
+  "ax": -0.6,
+  "ay": -0.6,
+  "frames": 2,
+  "h": 310,
+  "w": 410
+ },
+ "3082_chained_tiny_water": {
+  "ax": -0.0,
+  "ay": 0.03,
+  "frames": 2,
+  "h": 2201,
+  "w": 5721
+ },
+ "3083_chained_wind_god": {
+  "ax": 0.55,
+  "ay": 0.45,
+  "frames": 2,
+  "h": 1408,
+  "w": 2053
+ },
+ "3084_chained_light_god_colossus": {
+  "ax": -1.8,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 2830,
+  "w": 3435
+ },
+ "3085_chained_pharaohs_chest": {
+  "ax": 0.0,
+  "ay": -0.2,
+  "frames": 2,
+  "h": 375,
+  "w": 433
+ },
+ "3086_chained_110Bonus": {
+  "ax": 0.05,
+  "ay": 0.05,
+  "frames": 2,
+  "h": 310,
+  "w": 410
+ },
+ "3087_chained_genesisShadowGod": {
+  "ax": -0.6,
+  "ay": 0.49,
+  "frames": 2,
+  "h": 1755,
+  "w": 1622
+ },
+ "3090_chained_soulGodColossus": {
+  "ax": -2.18,
+  "ay": 0.0,
+  "frames": 2,
+  "h": 2000,
+  "w": 2490
+ },
+ "3091_chained_genesisIceGod": {
+  "ax": -1.03,
+  "ay": 0.02,
+  "frames": 2,
+  "h": 2200,
+  "w": 1577
+ },
+ "3092_chained_creepyMonstersChest": {
+  "ax": 0.0,
+  "ay": -0.21,
+  "frames": 2,
+  "h": 361,
+  "w": 433
+ },
+ "3093_chained_mountedFuriousBullDragon": {
+  "ax": -1.9,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 2578,
+  "w": 923
+ },
+ "3094_chained_fireGodColossus": {
+  "ax": -0.02,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 1978,
+  "w": 1455
+ },
+ "3095_chained_golemsChest": {
+  "ax": 0.0,
+  "ay": -0.2,
+  "frames": 2,
+  "h": 361,
+  "w": 433
+ },
+ "3096_chained_red_goldenBahamutDragon": {
+  "ax": -8.8,
+  "ay": 80.54,
+  "frames": 2,
+  "h": 1504,
+  "w": 1885
+ },
+ "3097_chained_genesisIronGod": {
+  "ax": 0.01,
+  "ay": -0.03,
+  "frames": 2,
+  "h": 872,
+  "w": 922
+ },
+ "3098_chained_electricExtremeDragon": {
+  "ax": 11.66,
+  "ay": 10.01,
+  "frames": 2,
+  "h": 2520,
+  "w": 3375
+ },
+ "3099_chained_x2_5_cashOffer": {
+  "ax": 0.2,
+  "ay": 0.2,
+  "frames": 2,
+  "h": 310,
+  "w": 410
+ },
+ "3100_chained_goldenExtremeDragon": {
+  "ax": 11.45,
+  "ay": 5.18,
+  "frames": 2,
+  "h": 1503,
+  "w": 1601
+ },
+ "466_barraca_druida": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 299,
+  "w": 324
+ },
+ "467_barraca_arquero": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 324,
+  "w": 324
+ },
+ "468_barraca_ballista": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 293,
+  "w": 324
+ },
+ "469_fortaleza": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 537,
+  "w": 648
+ },
+ "470_maravilla": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 641,
+  "w": 540
+ },
+ "471_barraca_ent": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 226,
+  "w": 324
+ },
+ "472_castillo": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 352,
+  "w": 433
+ },
+ "485_barraca": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 305,
+  "w": 324
+ },
+ "486_cementerio": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 346,
+  "w": 432
+ },
+ "487_festivalchino": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 3,
+  "h": 751,
+  "w": 450
+ },
+ "488_fuegoartificial": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 105,
+  "w": 108
+ },
+ "490_festivalvikingo": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 3,
+  "h": 400,
+  "w": 550
+ },
+ "491_cerveza": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 95,
+  "w": 108
+ },
+ "492_cuevayeti": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 283,
+  "w": 325
+ },
+ "493_altar": {
+  "ax": -0.0,
+  "ay": 65.4,
+  "frames": 3,
+  "h": 470,
+  "w": 480
+ },
+ "494_ovejaazteca": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 53,
+  "w": 56
+ },
+ "495_nidoserpiente": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 178,
+  "w": 324
+ },
+ "496_demonic": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 159,
+  "w": 108
+ },
+ "497_arbol": {
+  "ax": 0.2,
+  "ay": 0.9,
+  "frames": 3,
+  "h": 819,
+  "w": 450
+ },
+ "499_sarcofago": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 3,
+  "h": 278,
+  "w": 324
  },
  "628_druida": {
   "ax": 48.2,
@@ -2550,6 +5336,90 @@
   "h": 139,
   "w": 130
  },
+ "ChichenItza": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 210,
+  "w": 325
+ },
+ "academiagimnasio": {
+  "ax": 0.05,
+  "ay": -0.45,
+  "frames": 2,
+  "h": 248,
+  "w": 325
+ },
+ "academialenador": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 254,
+  "w": 324
+ },
+ "academiamecanica": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 254,
+  "w": 324
+ },
+ "academiamina": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 242,
+  "w": 324
+ },
+ "adiestramientocaballos": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 224,
+  "w": 434
+ },
+ "aguila1": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 154,
+  "w": 216
+ },
+ "aguila2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 166,
+  "w": 216
+ },
+ "aguila3": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 242,
+  "w": 216
+ },
+ "aguilacasa1": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 157,
+  "w": 216
+ },
+ "aguilacasa2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 196,
+  "w": 217
+ },
+ "aguilacasa3": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 220,
+  "w": 216
+ },
  "aldeanamujer": {
   "ax": 20.95,
   "ay": 66.8,
@@ -2638,12 +5508,166 @@
    }
   }
  },
+ "aldeanosnube": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 154,
+  "w": 185
+ },
+ "aliados": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 1,
+  "h": 426,
+  "w": 433
+ },
+ "aliadosprisioneros": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 217,
+  "w": 324
+ },
+ "altarheroes": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 301,
+  "w": 324
+ },
+ "angkor": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 233,
+  "w": 324
+ },
+ "antorchainfernal": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 157,
+  "w": 108
+ },
+ "anubis": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 220,
+  "w": 108
+ },
  "arbol1": {
   "ax": -0.0,
   "ay": -0.0,
   "frames": 2,
   "h": 146,
   "w": 113
+ },
+ "arbol2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 132,
+  "w": 115
+ },
+ "arbol3": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 122,
+  "w": 113
+ },
+ "arbolAmarillo": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 107,
+  "w": 108
+ },
+ "arbolAzul": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 107,
+  "w": 108
+ },
+ "arbolCara": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 91,
+  "w": 108
+ },
+ "arbolChino": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 116,
+  "w": 108
+ },
+ "arbolLila": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 107,
+  "w": 108
+ },
+ "arbolNaranja": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 107,
+  "w": 108
+ },
+ "arbolRojo": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 107,
+  "w": 108
+ },
+ "arbolTerror": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 88,
+  "w": 108
+ },
+ "arbolVerde": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 91,
+  "w": 108
+ },
+ "arbolavatar": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 202,
+  "w": 216
+ },
+ "arboles_2x2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 154,
+  "w": 216
+ },
+ "arboles_3x3": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 205,
+  "w": 324
+ },
+ "arbolvidaelfo": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 261,
+  "w": 219
  },
  "ariete1": {
   "ax": 27.45,
@@ -2707,6 +5731,55 @@
   "frames": 25,
   "h": 111,
   "w": 133
+ },
+ "arqueria1": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 255,
+  "w": 324
+ },
+ "arqueria2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 318,
+  "w": 324
+ },
+ "arqueria3": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 349,
+  "w": 324
+ },
+ "arqueria4": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 318,
+  "w": 338
+ },
+ "arqueria5": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 311,
+  "w": 324
+ },
+ "arqueriachina": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 248,
+  "w": 324
+ },
+ "arqueriainferno": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 353,
+  "w": 324
  },
  "arquero1": {
   "ax": 22.45,
@@ -2799,11 +5872,144 @@
   "h": 115,
   "w": 112
  },
+ "aserradero1": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 156,
+  "w": 216
+ },
+ "aserradero2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 151,
+  "w": 216
+ },
+ "aserradero3": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 152,
+  "w": 216
+ },
+ "aserradero4": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 164,
+  "w": 216
+ },
+ "aserraderochino": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 173,
+  "w": 216
+ },
+ "aserraderoelfo": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 237,
+  "w": 216
+ },
+ "aserraderotrol1": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 148,
+  "w": 216
+ },
+ "aserraderotrol2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 169,
+  "w": 216
+ },
+ "aserraderotrol3": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 211,
+  "w": 216
+ },
  "ayuntamiento": {
   "ax": -0.0,
   "ay": -0.0,
   "frames": 2,
   "h": 513,
+  "w": 432
+ },
+ "ayuntamiento2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 494,
+  "w": 432
+ },
+ "ayuntamiento3": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 491,
+  "w": 432
+ },
+ "ayuntamiento4": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 486,
+  "w": 432
+ },
+ "bakery": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 159,
+  "w": 216
+ },
+ "banderaAzul": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 133,
+  "w": 108
+ },
+ "banderaNaranja": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 133,
+  "w": 108
+ },
+ "banderaRoja": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 133,
+  "w": 108
+ },
+ "banderaRoja2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 133,
+  "w": 108
+ },
+ "banderaVerde": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 133,
+  "w": 108
+ },
+ "banyos": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 308,
   "w": 432
  },
  "barca": {
@@ -2812,6 +6018,174 @@
   "frames": 25,
   "h": 201,
   "w": 186
+ },
+ "barcovikingo1": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 325,
+  "w": 324
+ },
+ "barcovikingo2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 326,
+  "w": 324
+ },
+ "barracaarqueroelfo": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 328,
+  "w": 324
+ },
+ "barracaelfaespada": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 305,
+  "w": 328
+ },
+ "barracaelfo2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 339,
+  "w": 324
+ },
+ "barracainfanteria5": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 325,
+  "w": 324
+ },
+ "barracalanzapiedras": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 252,
+  "w": 324
+ },
+ "barracamagoelfo": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 299,
+  "w": 324
+ },
+ "barracatigre": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 275,
+  "w": 324
+ },
+ "barracavikinga": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 255,
+  "w": 324
+ },
+ "barracavikingolanzahachas": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 234,
+  "w": 324
+ },
+ "barrakatrol1": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 252,
+  "w": 324
+ },
+ "barrakatrol2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 334,
+  "w": 324
+ },
+ "barrakatrol3": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 241,
+  "w": 324
+ },
+ "barrakatrol4": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 254,
+  "w": 324
+ },
+ "barrakatrol5": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 245,
+  "w": 324
+ },
+ "barrakatrol6": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 237,
+  "w": 324
+ },
+ "barrakatrol7": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 330,
+  "w": 324
+ },
+ "barrakatrol8": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 224,
+  "w": 324
+ },
+ "barrakatrol9": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 239,
+  "w": 324
+ },
+ "barrakatrolrino": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 291,
+  "w": 326
+ },
+ "barrilPerdido": {
+  "ax": -0.5,
+  "ay": 0.05,
+  "frames": 2,
+  "h": 67,
+  "w": 109
+ },
+ "bastet": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 140,
+  "w": 108
+ },
+ "bibliotecaalejandria": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 264,
+  "w": 324
  },
  "bigboss1": {
   "ax": 139.7,
@@ -2827,12 +6201,40 @@
   "h": 371,
   "w": 343
  },
+ "bolchino": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 119,
+  "w": 108
+ },
  "bongotrol": {
   "ax": 58.05,
   "ay": 119.1,
   "frames": 25,
   "h": 160,
   "w": 180
+ },
+ "bongotrolhouse": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 241,
+  "w": 324
+ },
+ "brasero": {
+  "ax": -0.0,
+  "ay": 0.4,
+  "frames": 2,
+  "h": 235,
+  "w": 325
+ },
+ "budaoro": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 171,
+  "w": 160
  },
  "caballeroaliado": {
   "ax": 38.0,
@@ -2883,6 +6285,13 @@
   "h": 160,
   "w": 196
  },
+ "caballoTroyano": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 111,
+  "w": 116
+ },
  "caballoarquero": {
   "ax": 21.0,
   "ay": 76.8,
@@ -2911,6 +6320,48 @@
   "h": 88,
   "w": 101
  },
+ "cactus1": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 107,
+  "w": 112
+ },
+ "cactus2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 104,
+  "w": 108
+ },
+ "cajaSorpresaPerdida": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 65,
+  "w": 108
+ },
+ "calaveraDesierto": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 75,
+  "w": 108
+ },
+ "calaverasFardo": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 75,
+  "w": 108
+ },
+ "camello": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 108,
+  "w": 216
+ },
  "camelloguerrero": {
   "ax": 29.5,
   "ay": 91.8,
@@ -2918,12 +6369,40 @@
   "h": 124,
   "w": 115
  },
+ "campoarroz": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 120,
+  "w": 217
+ },
+ "campoatlantis": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 125,
+  "w": 216
+ },
+ "campoazteca": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 172,
+  "w": 216
+ },
  "cangrejo": {
   "ax": 83.5,
   "ay": 123.95,
   "frames": 35,
   "h": 176,
   "w": 224
+ },
+ "carcel": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 176,
+  "w": 216
  },
  "carretacaballo": {
   "ax": 36.1,
@@ -2939,12 +6418,306 @@
   "h": 166,
   "w": 216
  },
+ "casa2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 168,
+  "w": 216
+ },
+ "casa3": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 156,
+  "w": 216
+ },
+ "casa4": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 155,
+  "w": 216
+ },
+ "casa5": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 163,
+  "w": 216
+ },
+ "casaazteca": {
+  "ax": 0.05,
+  "ay": 0.05,
+  "frames": 2,
+  "h": 191,
+  "w": 216
+ },
+ "casachina": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 200,
+  "w": 224
+ },
+ "casaegipcia": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 162,
+  "w": 216
+ },
+ "casaelfa": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 312,
+  "w": 324
+ },
+ "casalujosa": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 250,
+  "w": 324
+ },
+ "casamagia": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 287,
+  "w": 324
+ },
+ "casatrol1": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 152,
+  "w": 216
+ },
+ "casatrol2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 168,
+  "w": 216
+ },
+ "casatrol3": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 170,
+  "w": 216
+ },
+ "castillo1": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 336,
+  "w": 432
+ },
+ "castillo2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 425,
+  "w": 432
+ },
+ "castillo3": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 421,
+  "w": 432
+ },
+ "castillo333": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 406,
+  "w": 324
+ },
+ "castillooro": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 352,
+  "w": 433
+ },
+ "castillotrol1": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 399,
+  "w": 432
+ },
+ "castillotrol2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 450,
+  "w": 432
+ },
+ "catapultaspresas": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 166,
+  "w": 324
+ },
+ "cataratasIguazu": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 219,
+  "w": 325
+ },
+ "catedraltorres": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 295,
+  "w": 433
+ },
+ "chamanahouse": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 291,
+  "w": 334
+ },
  "chamanatrol": {
   "ax": 42.95,
   "ay": 98.05,
   "frames": 35,
   "h": 144,
   "w": 144
+ },
+ "chinocometa": {
+  "ax": -0.0,
+  "ay": 12.3,
+  "frames": 2,
+  "h": 344,
+  "w": 346
+ },
+ "cleopatra": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 104,
+  "w": 108
+ },
+ "cofre": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 70,
+  "w": 108
+ },
+ "coliseo": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 243,
+  "w": 326
+ },
+ "coliseumtrol": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 277,
+  "w": 432
+ },
+ "columna": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 171,
+  "w": 108
+ },
+ "columnaRomana": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 101,
+  "w": 108
+ },
+ "copaMundo": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 128,
+  "w": 108
+ },
+ "cuartelatlantida": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 271,
+  "w": 324
+ },
+ "cuartelatlantida2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 320,
+  "w": 325
+ },
+ "cuartelazteca": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 270,
+  "w": 324
+ },
+ "cuartelcaballito": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 273,
+  "w": 324
+ },
+ "cuartelcamellos": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 207,
+  "w": 324
+ },
+ "cuartelcangrejoatlantis": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 307,
+  "w": 324
+ },
+ "cuartelegipcio1": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 225,
+  "w": 324
+ },
+ "cuartelegipcio2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 253,
+  "w": 324
+ },
+ "cupulaverde": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 192,
+  "w": 216
+ },
+ "curacion": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 326,
+  "w": 282
  },
  "curandera": {
   "ax": 20.05,
@@ -2953,12 +6726,61 @@
   "h": 120,
   "w": 142
  },
+ "diosInca": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 171,
+  "w": 216
+ },
+ "diosre": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 220,
+  "w": 108
+ },
+ "dragondorado": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 138,
+  "w": 112
+ },
  "eagle": {
   "ax": 80.5,
   "ay": 145.5,
   "frames": 25,
   "h": 212,
   "w": 169
+ },
+ "eagle4": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 232,
+  "w": 216
+ },
+ "edificioalabardainferno": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 367,
+  "w": 324
+ },
+ "edificiohellhound": {
+  "ax": -0.0,
+  "ay": -1.3,
+  "frames": 2,
+  "h": 302,
+  "w": 334
+ },
+ "electorre": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 205,
+  "w": 108
  },
  "elefante": {
   "ax": 59.1,
@@ -2974,12 +6796,75 @@
   "h": 131,
   "w": 159
  },
+ "ermitanoatlantida": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 89,
+  "w": 108
+ },
  "escarabajo": {
   "ax": 22.4,
   "ay": 38.75,
   "frames": 25,
   "h": 67,
   "w": 69
+ },
+ "esculturacalavera": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 204,
+  "w": 108
+ },
+ "esculturacalendario": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 190,
+  "w": 216
+ },
+ "esculturaoro": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 188,
+  "w": 108
+ },
+ "esculturaserpiente": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 198,
+  "w": 108
+ },
+ "esculturasolar": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 160,
+  "w": 108
+ },
+ "esfinge": {
+  "ax": -1.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 207,
+  "w": 324
+ },
+ "esfingecabra": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 1,
+  "h": 225,
+  "w": 324
+ },
+ "esfingere": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 1,
+  "h": 225,
+  "w": 324
  },
  "esqueleto1": {
   "ax": 44.45,
@@ -2995,12 +6880,656 @@
   "h": 100,
   "w": 121
  },
+ "esqueletoDesierto": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 116,
+  "w": 216
+ },
+ "esqueletoRoca": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 172,
+  "w": 216
+ },
+ "establo1": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 209,
+  "w": 324
+ },
+ "establo2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 289,
+  "w": 324
+ },
+ "establo3": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 285,
+  "w": 324
+ },
+ "establo4": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 315,
+  "w": 327
+ },
+ "establo5": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 300,
+  "w": 324
+ },
+ "establoarquero": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 317,
+  "w": 324
+ },
+ "estatuaCalavera": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 110,
+  "w": 108
+ },
+ "estatuaCasco": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 122,
+  "w": 108
+ },
+ "estatuaCentauro": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 90,
+  "w": 58
+ },
+ "estatuaDragon": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 105,
+  "w": 108
+ },
+ "estatuaMongol": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 107,
+  "w": 108
+ },
+ "estatuaRey": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 122,
+  "w": 108
+ },
+ "estatuaSoldado1": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 101,
+  "w": 108
+ },
+ "estatuaSoldado2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 113,
+  "w": 108
+ },
+ "estatuaSoldado3": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 115,
+  "w": 108
+ },
+ "estatuaSoldado4": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 114,
+  "w": 108
+ },
+ "estatuaSoldado5": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 100,
+  "w": 108
+ },
+ "estatuaVikingo": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 113,
+  "w": 108
+ },
+ "estatuaataque": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 333,
+  "w": 324
+ },
+ "estatuaelfa": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 312,
+  "w": 324
+ },
+ "estatuaesqueleto": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 201,
+  "w": 216
+ },
+ "estatuaesqueleto2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 225,
+  "w": 324
+ },
+ "estatuanube": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 174,
+  "w": 185
+ },
+ "estatuatrol1": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 223,
+  "w": 108
+ },
+ "estatuatrol2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 186,
+  "w": 108
+ },
+ "estatuatrol3": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 210,
+  "w": 108
+ },
+ "estatuavikinga1": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 179,
+  "w": 108
+ },
+ "estatuavikinga2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 181,
+  "w": 108
+ },
+ "fabricaAriete1": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 208,
+  "w": 325
+ },
+ "fabricaAriete2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 248,
+  "w": 326
+ },
+ "fabricaAriete3": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 244,
+  "w": 324
+ },
+ "fabricaAriete4": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 253,
+  "w": 333
+ },
+ "fabricaarietetrol1": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 229,
+  "w": 324
+ },
+ "fabricaarietetrol2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 251,
+  "w": 324
+ },
+ "fabricaarietetrol3": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 264,
+  "w": 324
+ },
+ "fabricaarietetrol4": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 278,
+  "w": 324
+ },
+ "fabricakamikaze": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 247,
+  "w": 324
+ },
+ "fabricatorremovil": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 275,
+  "w": 324
+ },
+ "faunosangrante": {
+  "ax": -0.76,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 248,
+  "w": 227
+ },
+ "flagar": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 128,
+  "w": 108
+ },
+ "flagau": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 128,
+  "w": 108
+ },
+ "flagbe": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 128,
+  "w": 108
+ },
+ "flagbg": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 128,
+  "w": 108
+ },
+ "flagca": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 128,
+  "w": 108
+ },
+ "flagcat": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 128,
+  "w": 108
+ },
+ "flagch": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 128,
+  "w": 108
+ },
+ "flagcl": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 128,
+  "w": 108
+ },
+ "flagco": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 128,
+  "w": 108
+ },
+ "flagde": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 128,
+  "w": 108
+ },
+ "flages": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 128,
+  "w": 108
+ },
+ "flagfcb": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 128,
+  "w": 108
+ },
+ "flagfr": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 128,
+  "w": 108
+ },
+ "flaggb": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 128,
+  "w": 108
+ },
+ "flagil": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 128,
+  "w": 108
+ },
+ "flagit": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 128,
+  "w": 108
+ },
+ "flagmx": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 128,
+  "w": 108
+ },
+ "flagnl": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 128,
+  "w": 108
+ },
+ "flagph": {
+  "ax": 0.55,
+  "ay": 0.05,
+  "frames": 2,
+  "h": 128,
+  "w": 111
+ },
+ "flagpt": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 128,
+  "w": 108
+ },
+ "flagse": {
+  "ax": 0.05,
+  "ay": 0.05,
+  "frames": 2,
+  "h": 128,
+  "w": 109
+ },
+ "flagtr": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 128,
+  "w": 108
+ },
+ "flagus": {
+  "ax": 0.05,
+  "ay": 0.05,
+  "frames": 2,
+  "h": 128,
+  "w": 109
+ },
+ "floresAmarillas2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 55,
+  "w": 108
+ },
+ "floresBlancas": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 55,
+  "w": 108
+ },
+ "floresLilas": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 55,
+  "w": 108
+ },
+ "floresRojas": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 55,
+  "w": 108
+ },
+ "floresRosas": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 55,
+  "w": 108
+ },
+ "floresVerdes": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 55,
+  "w": 108
+ },
  "fly": {
   "ax": 20.7,
   "ay": 58.05,
   "frames": 25,
   "h": 85,
   "w": 68
+ },
+ "foso": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 162,
+  "w": 324
+ },
+ "fuegoMaya": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 90,
+  "w": 108
+ },
+ "fuenteChica": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 126,
+  "w": 108
+ },
+ "fuentedelfinesatlantida": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 149,
+  "w": 216
+ },
+ "fuentedorada": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 192,
+  "w": 216
+ },
+ "fuenteelfica": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 253,
+  "w": 324
+ },
+ "fuentemagma": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 262,
+  "w": 324
+ },
+ "gatochino": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 123,
+  "w": 111
+ },
+ "geisha": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 158,
+  "w": 108
+ },
+ "golemstatue": {
+  "ax": -0.45,
+  "ay": -0.45,
+  "frames": 2,
+  "h": 260,
+  "w": 433
+ },
+ "granja1": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 121,
+  "w": 216
+ },
+ "granja2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 112,
+  "w": 216
+ },
+ "granja3": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 112,
+  "w": 216
+ },
+ "granja4": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 120,
+  "w": 217
+ },
+ "granja5": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 112,
+  "w": 217
+ },
+ "granjaazteca": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 135,
+  "w": 216
+ },
+ "granjaegipcia": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 115,
+  "w": 216
+ },
+ "granjaelfa": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 127,
+  "w": 216
+ },
+ "granjatrol1": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 157,
+  "w": 218
+ },
+ "granjatrol2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 157,
+  "w": 217
+ },
+ "granjatrol3": {
+  "ax": -0.0,
+  "ay": -3.0,
+  "frames": 2,
+  "h": 157,
+  "w": 218
+ },
+ "granjavikinga": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 148,
+  "w": 216
  },
  "guerreroatlantis": {
   "ax": 21.85,
@@ -3037,12 +7566,89 @@
   "h": 97,
   "w": 117
  },
+ "guillotina": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 225,
+  "w": 216
+ },
  "gusanito": {
   "ax": 18.2,
   "ay": 32.3,
   "frames": 25,
   "h": 57,
   "w": 67
+ },
+ "healersprisioneras": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 218,
+  "w": 324
+ },
+ "herreria": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 226,
+  "w": 324
+ },
+ "huertoinfernal": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 143,
+  "w": 216
+ },
+ "huevogrande": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 263,
+  "w": 328
+ },
+ "huevogrande2": {
+  "ax": -0.6,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 242,
+  "w": 366
+ },
+ "icemontain4x4": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 254,
+  "w": 432
+ },
+ "infanteria1": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 1,
+  "h": 249,
+  "w": 324
+ },
+ "infanteria2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 308,
+  "w": 324
+ },
+ "infanteria3": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 322,
+  "w": 324
+ },
+ "infanteria4": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 302,
+  "w": 333
  },
  "infanteria5": {
   "ax": 40.6,
@@ -3057,6 +7663,20 @@
   "frames": 35,
   "h": 394,
   "w": 392
+ },
+ "infanteriainferno": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 337,
+  "w": 324
+ },
+ "infanteriainferno2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 352,
+  "w": 324
  },
  "infanteriaunidad1": {
   "ax": 30.45,
@@ -3093,6 +7713,307 @@
   "h": 183,
   "w": 169
  },
+ "isglesia": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 279,
+  "w": 332
+ },
+ "isla1": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 274,
+  "w": 433
+ },
+ "isla2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 165,
+  "w": 324
+ },
+ "islaasian": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 285,
+  "w": 433
+ },
+ "islaaztec": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 316,
+  "w": 433
+ },
+ "islacalavera": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 226,
+  "w": 216
+ },
+ "islacivilizated": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 317,
+  "w": 433
+ },
+ "isladangerous": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 272,
+  "w": 433
+ },
+ "isladesierto": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 259,
+  "w": 433
+ },
+ "isladune": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 314,
+  "w": 433
+ },
+ "islaemergent": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 261,
+  "w": 433
+ },
+ "islagrande": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 647,
+  "w": 1296
+ },
+ "islahero": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 327,
+  "w": 433
+ },
+ "islahielo2x2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 131,
+  "w": 216
+ },
+ "islahielo4x4": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 226,
+  "w": 432
+ },
+ "islamineral2x2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 153,
+  "w": 216
+ },
+ "islamineral2x2b": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 114,
+  "w": 216
+ },
+ "islamineral3x3": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 193,
+  "w": 324
+ },
+ "islamineral4x4": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 232,
+  "w": 433
+ },
+ "islamisty": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 287,
+  "w": 433
+ },
+ "islamysterious": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 240,
+  "w": 433
+ },
+ "islamythical": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 364,
+  "w": 433
+ },
+ "islandbigboss3": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 304,
+  "w": 433
+ },
+ "islanest": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 241,
+  "w": 433
+ },
+ "islanieve": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 224,
+  "w": 433
+ },
+ "islapinguino": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 176,
+  "w": 216
+ },
+ "islaroca2x2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 140,
+  "w": 216
+ },
+ "islaselva2x2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 146,
+  "w": 216
+ },
+ "islaselva2x2b": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 203,
+  "w": 216
+ },
+ "islaselva2x2c": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 160,
+  "w": 216
+ },
+ "islaselva3x3": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 196,
+  "w": 324
+ },
+ "islaselva4x4": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 274,
+  "w": 432
+ },
+ "islaselvagrande": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 703,
+  "w": 1297
+ },
+ "islaundiscovered": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 226,
+  "w": 433
+ },
+ "islaunknown": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 226,
+  "w": 433
+ },
+ "islavegetacion2x2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 143,
+  "w": 216
+ },
+ "islavegetacion3x3": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 163,
+  "w": 324
+ },
+ "islawild": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 320,
+  "w": 433
+ },
+ "islaxonquered": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 280,
+  "w": 433
+ },
+ "islitas2x2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 108,
+  "w": 216
+ },
+ "islitas4x4": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 222,
+  "w": 432
+ },
+ "islitas4x4b": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 220,
+  "w": 432
+ },
+ "islitas4x4c": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 216,
+  "w": 432
+ },
  "jabali": {
   "ax": 25.95,
   "ay": 64.8,
@@ -3100,12 +8021,75 @@
   "h": 99,
   "w": 106
  },
+ "jardin": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 198,
+  "w": 329
+ },
+ "jardinbabilonia": {
+  "ax": -0.1,
+  "ay": 0.1,
+  "frames": 2,
+  "h": 339,
+  "w": 541
+ },
+ "jardinchino": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 219,
+  "w": 216
+ },
+ "jardininferno": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 256,
+  "w": 228
+ },
+ "jaulaanimal": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 223,
+  "w": 324
+ },
+ "jefeazteca": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 189,
+  "w": 108
+ },
+ "jinetePerdido": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 81,
+  "w": 108
+ },
  "kamikaze": {
   "ax": 50.6,
   "ay": 68.1,
   "frames": 25,
   "h": 106,
   "w": 155
+ },
+ "key": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 400,
+  "w": 324
+ },
+ "kidnapped": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 229,
+  "w": 324
  },
  "kraken": {
   "ax": 54.45,
@@ -3121,12 +8105,40 @@
   "h": 55,
   "w": 60
  },
+ "lake2x2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 108,
+  "w": 216
+ },
+ "lake4x4": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 216,
+  "w": 432
+ },
  "lanzapiedras": {
   "ax": 48.5,
   "ay": 110.9,
   "frames": 25,
   "h": 157,
   "w": 153
+ },
+ "leviatanatlantida": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 152,
+  "w": 216
+ },
+ "machuPichu": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 274,
+  "w": 324
  },
  "mago": {
   "ax": 30.9,
@@ -3135,12 +8147,292 @@
   "h": 141,
   "w": 145
  },
+ "mamut": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 288,
+  "w": 432
+ },
+ "maquinatiempo": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 380,
+  "w": 324
+ },
+ "mascaraTutankamon": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 69,
+  "w": 108
+ },
  "mecanico": {
   "ax": 21.65,
   "ay": 67.05,
   "frames": 35,
   "h": 79,
   "w": 91
+ },
+ "mercado_1": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 249,
+  "w": 432
+ },
+ "mercado_2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 284,
+  "w": 432
+ },
+ "mercado_3": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 304,
+  "w": 433
+ },
+ "mercadoaliados": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 407,
+  "w": 432
+ },
+ "mercadoaliadostrol": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 431,
+  "w": 432
+ },
+ "mercadotrol1": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 241,
+  "w": 432
+ },
+ "mercadotrol2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 245,
+  "w": 432
+ },
+ "mercadotrol3": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 264,
+  "w": 432
+ },
+ "mesaredonda": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 215,
+  "w": 324
+ },
+ "minaoro1": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 140,
+  "w": 216
+ },
+ "minaoro2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 140,
+  "w": 216
+ },
+ "minaoro3": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 146,
+  "w": 216
+ },
+ "minaoro4": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 186,
+  "w": 216
+ },
+ "minaorotrol1": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 149,
+  "w": 216
+ },
+ "minaorotrol2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 149,
+  "w": 216
+ },
+ "minaorotrol3": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 171,
+  "w": 216
+ },
+ "minapiedra1": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 157,
+  "w": 216
+ },
+ "minapiedra2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 140,
+  "w": 216
+ },
+ "minapiedra3": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 156,
+  "w": 217
+ },
+ "minapiedra4": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 185,
+  "w": 216
+ },
+ "minapiedracandado": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 138,
+  "w": 216
+ },
+ "minapiedraegipcia": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 161,
+  "w": 217
+ },
+ "minapiedratrol1": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 138,
+  "w": 216
+ },
+ "minapiedratrol2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 135,
+  "w": 216
+ },
+ "minapiedratrol3": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 198,
+  "w": 216
+ },
+ "minatesoro": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 198,
+  "w": 216
+ },
+ "minavikinga": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 168,
+  "w": 216
+ },
+ "molino1": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 178,
+  "w": 216
+ },
+ "molino2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 236,
+  "w": 218
+ },
+ "molino3": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 252,
+  "w": 216
+ },
+ "molino4": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 263,
+  "w": 217
+ },
+ "molinoatlantida": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 216,
+  "w": 210
+ },
+ "molinoazteca": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 250,
+  "w": 216
+ },
+ "molinollamas": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 294,
+  "w": 246
+ },
+ "molinotrol1": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 169,
+  "w": 217
+ },
+ "molinotrol2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 199,
+  "w": 217
+ },
+ "molinotrol3": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 251,
+  "w": 216
  },
  "momia": {
   "ax": 32.3,
@@ -3149,12 +8441,138 @@
   "h": 119,
   "w": 117
  },
+ "muelle": {
+  "ax": -0.0,
+  "ay": 33.0,
+  "frames": 2,
+  "h": 394,
+  "w": 432
+ },
+ "muralla1": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 95,
+  "w": 108
+ },
+ "muralla2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 125,
+  "w": 108
+ },
+ "muralla3": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 135,
+  "w": 108
+ },
+ "muralla4": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 151,
+  "w": 108
+ },
+ "muralla5": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 154,
+  "w": 109
+ },
+ "murallaChina": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 219,
+  "w": 326
+ },
+ "murallaatlantis": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 146,
+  "w": 108
+ },
+ "murallaazteca": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 128,
+  "w": 108
+ },
+ "murallachina2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 163,
+  "w": 108
+ },
+ "murallaegipcia": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 129,
+  "w": 108
+ },
+ "murallaelfa": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 139,
+  "w": 108
+ },
+ "murallatrol1": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 84,
+  "w": 108
+ },
+ "murallatrol2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 135,
+  "w": 108
+ },
+ "murallatrol3": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 137,
+  "w": 108
+ },
+ "murallavikinga": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 146,
+  "w": 108
+ },
+ "muroinfernal": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 154,
+  "w": 108
+ },
  "neptunoatlante": {
   "ax": 47.8,
   "ay": 140.9,
   "frames": 32,
   "h": 255,
   "w": 225
+ },
+ "oasis": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 302,
+  "w": 433
  },
  "obispo": {
   "ax": 21.25,
@@ -3163,12 +8581,187 @@
   "h": 103,
   "w": 128
  },
+ "oiltower": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 4,
+  "h": 201,
+  "w": 155
+ },
+ "oro1": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 57,
+  "w": 109
+ },
+ "oro2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 61,
+  "w": 109
+ },
+ "oro3": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 58,
+  "w": 109
+ },
+ "oro4": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 58,
+  "w": 109
+ },
+ "osopanda": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 191,
+  "w": 109
+ },
  "oveja1": {
   "ax": 18.95,
   "ay": 42.8,
   "frames": 25,
   "h": 60,
   "w": 61
+ },
+ "ovejaPerdida": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 60,
+  "w": 62
+ },
+ "pagoda": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 312,
+  "w": 216
+ },
+ "pajaroelfo": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 239,
+  "w": 216
+ },
+ "palacioneptuno": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 321,
+  "w": 324
+ },
+ "palmera2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 202,
+  "w": 240
+ },
+ "palmera4": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 263,
+  "w": 443
+ },
+ "palmera8": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 477,
+  "w": 865
+ },
+ "paredgrabado": {
+  "ax": 0.05,
+  "ay": 0.05,
+  "frames": 2,
+  "h": 181,
+  "w": 216
+ },
+ "partenon": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 240,
+  "w": 324
+ },
+ "peceraatlante": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 184,
+  "w": 216
+ },
+ "perrodorado": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 1,
+  "h": 225,
+  "w": 324
+ },
+ "perronegro": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 1,
+  "h": 225,
+  "w": 324
+ },
+ "petra": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 218,
+  "w": 324
+ },
+ "pharaoh": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 1,
+  "h": 280,
+  "w": 216
+ },
+ "picaderoanimal": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 192,
+  "w": 217
+ },
+ "piedras1": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 55,
+  "w": 109
+ },
+ "piedras2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 63,
+  "w": 109
+ },
+ "piedras3": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 55,
+  "w": 109
+ },
+ "piedras4": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 59,
+  "w": 109
  },
  "pinguino": {
   "ax": 30.0,
@@ -3177,12 +8770,138 @@
   "h": 99,
   "w": 98
  },
+ "pinosnevados2x2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 211,
+  "w": 216
+ },
+ "pinosnevados4x4": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 343,
+  "w": 432
+ },
+ "pinosnevados8x8": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 560,
+  "w": 864
+ },
+ "piramide1": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 265,
+  "w": 324
+ },
+ "piramide2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 147,
+  "w": 216
+ },
+ "piramide3": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 83,
+  "w": 108
+ },
+ "piramidemomia": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 223,
+  "w": 324
+ },
+ "placashielo": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 108,
+  "w": 216
+ },
+ "portonhielo": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 373,
+  "w": 432
+ },
+ "powergem": {
+  "ax": 1.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 325,
+  "w": 334
+ },
+ "pozoAgua": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 95,
+  "w": 108
+ },
+ "pozogrande": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 155,
+  "w": 216
+ },
  "princearthur": {
   "ax": 27.5,
   "ay": 79.3,
   "frames": 37,
   "h": 137,
   "w": 144
+ },
+ "princess2": {
+  "ax": 1.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 182,
+  "w": 219
+ },
+ "prisonarchers": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 205,
+  "w": 324
+ },
+ "prisonarthur": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 269,
+  "w": 324
+ },
+ "prisoners": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 218,
+  "w": 324
+ },
+ "prisontroll": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 173,
+  "w": 324
+ },
+ "puertamuralla": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 4,
+  "h": 284,
+  "w": 324
  },
  "pulpo": {
   "ax": 29.95,
@@ -3191,12 +8910,138 @@
   "h": 66,
   "w": 78
  },
+ "quetzacoatl": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 292,
+  "w": 324
+ },
+ "rancho1_1": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 229,
+  "w": 432
+ },
+ "rancho1_2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 281,
+  "w": 432
+ },
+ "rancho1_3": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 290,
+  "w": 432
+ },
+ "rancho2_1": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 230,
+  "w": 432
+ },
+ "rancho2_2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 281,
+  "w": 432
+ },
+ "rancho2_3": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 290,
+  "w": 432
+ },
+ "ranchoelefantes": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 303,
+  "w": 432
+ },
+ "ranchojabali": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 254,
+  "w": 433
+ },
+ "ranchojabali2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 296,
+  "w": 433
+ },
+ "ranchojabali3": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 303,
+  "w": 433
+ },
  "ranger": {
   "ax": 22.45,
   "ay": 66.8,
   "frames": 25,
   "h": 83,
   "w": 82
+ },
+ "refugio1": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 164,
+  "w": 216
+ },
+ "refugio2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 213,
+  "w": 324
+ },
+ "regOro": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 54,
+  "w": 108
+ },
+ "regPiedras": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 54,
+  "w": 108
+ },
+ "remolino": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 162,
+  "w": 324
+ },
+ "restaurante": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 183,
+  "w": 216
+ },
+ "retretetrol": {
+  "ax": -0.0,
+  "ay": -0.2,
+  "frames": 2,
+  "h": 253,
+  "w": 216
  },
  "rinocerontejinete": {
   "ax": 43.55,
@@ -3205,12 +9050,54 @@
   "h": 193,
   "w": 180
  },
+ "rocacalavera": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 257,
+  "w": 216
+ },
+ "rocaminerales2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 139,
+  "w": 216
+ },
+ "rocaminerales3": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 232,
+  "w": 324
+ },
+ "rocaminerales3b": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 248,
+  "w": 324
+ },
+ "rocaminerales4": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 234,
+  "w": 432
+ },
  "rockdriller": {
   "ax": 57.85,
   "ay": 234.75,
   "frames": 45,
   "h": 325,
   "w": 306
+ },
+ "sacrificio": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 393,
+  "w": 324
  },
  "ship": {
   "ax": 62.15,
@@ -3219,12 +9106,124 @@
   "h": 261,
   "w": 302
  },
+ "sorpresa2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 203,
+  "w": 324
+ },
+ "stbasil": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 345,
+  "w": 324
+ },
  "stonegolem": {
   "ax": 41.6,
   "ay": 64.65,
   "frames": 36,
   "h": 99,
   "w": 123
+ },
+ "stonehenge": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 185,
+  "w": 324
+ },
+ "taberna": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 184,
+  "w": 216
+ },
+ "tajMahal": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 1,
+  "h": 224,
+  "w": 324
+ },
+ "tamborchino": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 97,
+  "w": 108
+ },
+ "templooro": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 216,
+  "w": 324
+ },
+ "temploresureccion": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 301,
+  "w": 324
+ },
+ "templosacrificio": {
+  "ax": 0.05,
+  "ay": 0.05,
+  "frames": 2,
+  "h": 193,
+  "w": 216
+ },
+ "terreno": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 4,
+  "h": 1080,
+  "w": 2160
+ },
+ "terrenodesierto": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 14,
+  "h": 1095,
+  "w": 2205
+ },
+ "terrenohielo": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 14,
+  "h": 1094,
+  "w": 2171
+ },
+ "terrenomar2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 14,
+  "h": 1082,
+  "w": 2164
+ },
+ "terrenomineral": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 20,
+  "h": 1083,
+  "w": 2164
+ },
+ "terrenonubes": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 5,
+  "h": 1080,
+  "w": 2160
+ },
+ "terrenoselva": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 14,
+  "h": 1085,
+  "w": 2164
  },
  "thor": {
   "ax": 48.1,
@@ -3254,11 +9253,88 @@
   "h": 238,
   "w": 225
  },
+ "torreagua": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 4,
+  "h": 209,
+  "w": 202
+ },
  "torredefensa1": {
   "ax": -0.0,
   "ay": -0.0,
   "frames": 2,
   "h": 172,
+  "w": 108
+ },
+ "torredefensa2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 188,
+  "w": 108
+ },
+ "torredefensa3": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 185,
+  "w": 108
+ },
+ "torredefensa4": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 181,
+  "w": 108
+ },
+ "torredefensa5": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 181,
+  "w": 108
+ },
+ "torredefensa6": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 187,
+  "w": 100
+ },
+ "torredefensaatlantis": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 182,
+  "w": 108
+ },
+ "torredefensaazteca": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 190,
+  "w": 108
+ },
+ "torredefensachina": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 203,
+  "w": 108
+ },
+ "torredefensaegipcia": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 229,
+  "w": 108
+ },
+ "torredefensainferno": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 218,
   "w": 108
  },
  "torredefensamovil": {
@@ -3267,6 +9343,125 @@
   "frames": 25,
   "h": 219,
   "w": 192
+ },
+ "torredefensatrol1": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 204,
+  "w": 109
+ },
+ "torredefensatrol2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 190,
+  "w": 109
+ },
+ "torredefensatrol3": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 209,
+  "w": 108
+ },
+ "torredefensatrol4": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 213,
+  "w": 108
+ },
+ "torredefensatrol5": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 187,
+  "w": 108
+ },
+ "torredefensavikinga": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 195,
+  "w": 108
+ },
+ "torreelfa": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 212,
+  "w": 108
+ },
+ "torrehielo": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 210,
+  "w": 108
+ },
+ "torreoro": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 183,
+  "w": 108
+ },
+ "torrezepelin": {
+  "ax": -0.45,
+  "ay": 0.55,
+  "frames": 2,
+  "h": 342,
+  "w": 433
+ },
+ "totemOro": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 97,
+  "w": 108
+ },
+ "townhalloro": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 486,
+  "w": 432
+ },
+ "townhalltrol1": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 447,
+  "w": 433
+ },
+ "townhalltrol2": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 438,
+  "w": 432
+ },
+ "townhalltrol3": {
+  "ax": -0.25,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 439,
+  "w": 433
+ },
+ "treasure": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 168,
+  "w": 218
+ },
+ "trofeogusano": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 151,
+  "w": 216
  },
  "trol1": {
   "ax": 20.95,
@@ -3331,6 +9526,13 @@
   "h": 219,
   "w": 189
  },
+ "trolPerdido": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 84,
+  "w": 108
+ },
  "trolaaldeana": {
   "ax": 41.05,
   "ay": 88.8,
@@ -3344,6 +9546,20 @@
   "frames": 30,
   "h": 115,
   "w": 158
+ },
+ "trollcave": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 139,
+  "w": 216
+ },
+ "trollhut": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 187,
+  "w": 216
  },
  "unidadcastillo1": {
   "ax": 24.85,
@@ -3387,6 +9603,13 @@
   "h": 300,
   "w": 330
  },
+ "universidad": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 202,
+  "w": 325
+ },
  "vaca1": {
   "ax": 21.45,
   "ay": 53.8,
@@ -3394,12 +9617,33 @@
   "h": 71,
   "w": 83
  },
+ "vacaPerdida": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 66,
+  "w": 73
+ },
  "valkiria": {
   "ax": 32.1,
   "ay": 77.1,
   "frames": 35,
   "h": 454,
   "w": 477
+ },
+ "vasijaBarro": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 59,
+  "w": 108
+ },
+ "vikingagordita": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 236,
+  "w": 109
  },
  "vikingo": {
   "ax": 35.45,
@@ -3415,12 +9659,26 @@
   "h": 107,
   "w": 103
  },
+ "vinedo": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 204,
+  "w": 324
+ },
  "wallace": {
   "ax": 30.1,
   "ay": 104.1,
   "frames": 35,
   "h": 453,
   "w": 477
+ },
+ "workshop5": {
+  "ax": -0.0,
+  "ay": -0.0,
+  "frames": 2,
+  "h": 280,
+  "w": 324
  },
  "xena": {
   "ax": 23.05,
