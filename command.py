@@ -4,6 +4,7 @@ from sessions import session, save_session
 from get_game_config import get_game_config, get_level_from_xp, get_name_from_item_id, get_attribute_from_mission_id, get_xp_from_level, get_attribute_from_item_id, get_item_from_subcat_functional
 from constants import Constant
 from engine import apply_cost, apply_collect, apply_collect_xp, timestamp_now
+from quests import complete_mission, reward_mission, end_quest
 
 def get_strategy_type(id):
     if id == 8:
@@ -131,20 +132,15 @@ def do_command(USERID, cmd, args):
     
     elif cmd == Constant.CMD_COMPLETE_MISSION:
         mission_id = args[0]
-        skipped_with_cash = bool(args[1])
+        skipped_with_cash = bool(args[1]) if len(args) > 1 else False # the admin console sends only the id
         print("Complete mission", mission_id, ":", str(get_attribute_from_mission_id(mission_id, "title")))
-        if skipped_with_cash:
-            cash_to_substract = 0 # TODO 
-            save["playerInfo"]["cash"] = max(save["playerInfo"]["cash"] - cash_to_substract, 0)
-        save["privateState"]["completedMissions"] += [mission_id]
+        complete_mission(save, mission_id, skipped_with_cash)
     
     elif cmd == Constant.CMD_REWARD_MISSION:
         town_id = args[0]
         mission_id = args[1]
         print("Reward mission", mission_id, ":", str(get_attribute_from_mission_id(mission_id, "title")))
-        reward = int(get_attribute_from_mission_id(mission_id, "reward")) # gold
-        save["maps"][town_id]["coins"] += reward   
-        save["privateState"]["rewardedMissions"] += [mission_id]
+        reward_mission(save, town_id, mission_id)
     
     elif cmd == Constant.CMD_PUSH_UNIT:
         unit_x = args[0]
@@ -506,30 +502,8 @@ def do_command(USERID, cmd, args):
         print(f"Start quest {quest_id}")
 
     elif cmd == Constant.CMD_END_QUEST:
-        data = json.loads(args[0])
-        town_id = data["map"]
-        gold_gained = data["resources"]["g"]
-        xp_gained = data["resources"]["x"]
-        units = data["units"]
-        win = data["win"] == 1
-        duration_sec = data["duration"]
-        voluntary_end = data["voluntary_end"] == 1
-        quest_id = int(data["quest_id"])
-        item_rewards = data["item_rewards"] if "item_rewards" in data else None
-        activators_left = data["activators_left"] if "activators_left" in data else None
-        difficulty = data["difficulty"]
-
-        # Resources
-        save["maps"][town_id]["coins"] += int(gold_gained)
-        save["maps"][town_id]["xp"] += int(xp_gained)
-
-        # Update quests data
-        save["privateState"]["unlockedQuestIndex"] = max(quest_id + 1, save["privateState"]["unlockedQuestIndex"], 0)
-        # save["privateState"]["questsRank"] = TODO 
-        # save["maps"]["questTimes"] [quest_id] = TODO min (... , duration_sec)
-        # save["maps"]["lastQuestTimes"] [quest_id] = TODO min (... , duration_sec)
-
-        print(f"Ended quest {quest_id}.")
+        result = end_quest(save, json.loads(args[0]))
+        print(f"Ended quest {result['quest_id']} ({'won' if result['win'] else 'not won'}, difficulty {result['difficulty']}): +{result['gold']} gold, +{result['xp']} xp.")
 
     elif cmd == Constant.CMD_ADD_COLLECTABLE:
         collection_id = args[0]
