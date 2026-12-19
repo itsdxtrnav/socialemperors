@@ -42,7 +42,7 @@ INITIAL = os.path.join(ROOT, "villages", "initial.json")
 TWIPS = 20.0
 
 
-def run_ffdec(ffdec, args, timeout=900):
+def run_ffdec(ffdec, args, timeout=3000):
     # Official FFDec release ZIPs include the launcher JAR and dependency JARs.
     # Running only the launcher with -jar omits those dependencies (for example
     # com.jpexs.decompiler.flash.helpers.Freed), so use the full distribution
@@ -160,7 +160,7 @@ def sprite_bounds(root, class_name, frame=1):
 # Export
 # ---------------------------------------------------------------------------
 
-def export_one(ffdec, name, out_dir, timeout=900):
+def export_one(ffdec, name, out_dir, timeout=3000):
     src = os.path.join(SPRITES_SRC, name + ".swf")
     if not os.path.exists(src):
         return name, None, "no swf"
@@ -176,7 +176,11 @@ def export_one(ffdec, name, out_dir, timeout=900):
             if d.endswith("_" + name):
                 class_dir = os.path.join(tmp, d)
         if class_dir is None:
-            return name, None, "class sprite not exported: " + (r.stderr or r.stdout)[-200:]
+            output = (r.stderr or "") + (r.stdout or "")
+            if "OutOfMemoryError" in output:
+                return name, None, ("FFDec ran out of memory rendering the class sprite (FFDec bug, "
+                                    "not fixed by a bigger heap or zoom; known for 2099_medieval_slayer)")
+            return name, None, "class sprite not exported: " + output[-200:]
         frames = sorted((int(f[:-4]), f) for f in os.listdir(class_dir) if re.fullmatch(r"\d+\.png", f))
         if not frames:
             return name, None, "no frames"
@@ -232,8 +236,9 @@ def main():
     group.add_argument("--all", action="store_true", help="every sprite in the game config")
     group.add_argument("--names", help="comma separated img_names, e.g. casa1,arbol1")
     ap.add_argument("--workers", type=int, default=3)
-    ap.add_argument("--timeout", type=int, default=900,
-                    help="maximum FFDec runtime per sprite in seconds (default: 900)")
+    ap.add_argument("--timeout", type=int, default=3000,
+                    help="maximum FFDec runtime per sprite in seconds (default: 3000; the biggest "
+                         "dragons have ~150-frame timelines and need ~15 min on a busy 2-core machine)")
     ap.add_argument("--force", action="store_true", help="re-export sprites that already exist")
     args = ap.parse_args()
 

@@ -75,13 +75,13 @@ jobs:
         id: export_units
         if: inputs.scope == 'units'
         continue-on-error: true
-        run: python tools/export_sprites.py --ffdec "$(cat ffdec-home.txt)" --units --workers 4 --timeout 900
+        run: python tools/export_sprites.py --ffdec "$(cat ffdec-home.txt)" --units --workers 4 --timeout 3000
 
       - name: Export every configured building, unit, and decoration sprite
         id: export_all
         if: inputs.scope == 'all'
         continue-on-error: true
-        run: python tools/export_sprites.py --ffdec "$(cat ffdec-home.txt)" --all --workers 4 --timeout 900
+        run: python tools/export_sprites.py --ffdec "$(cat ffdec-home.txt)" --all --workers 4 --timeout 3000
 
       - name: Commit exported sprites
         shell: bash
