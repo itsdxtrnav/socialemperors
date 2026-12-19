@@ -2,6 +2,15 @@ name: Export all HTML5 sprites
 
 on:
   workflow_dispatch:
+    inputs:
+      scope:
+        description: "Which sprites to export"
+        required: true
+        type: choice
+        default: units
+        options:
+          - units
+          - all
 
 permissions:
   contents: write
@@ -57,7 +66,12 @@ jobs:
           print("Downloaded FFDec")
           PY
 
+      - name: Export configured unit sprites
+        if: inputs.scope == 'units'
+        run: python tools/export_sprites.py --ffdec ffdec.jar --units --workers 4
+
       - name: Export every configured building, unit, and decoration sprite
+        if: inputs.scope == 'all'
         run: python tools/export_sprites.py --ffdec ffdec.jar --all --workers 4
 
       - name: Commit exported sprites
@@ -67,7 +81,7 @@ jobs:
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add client/assets/sprites
-            git commit -m "Export complete HTML5 unit sprite set"
+            git commit -m "Export HTML5 ${{{ inputs.scope }}} sprite set"
             git push origin "HEAD:${{ github.ref_name }}"
           else
             echo "Unit sprite export is already up to date."
