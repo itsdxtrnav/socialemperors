@@ -519,7 +519,7 @@ async function addTerrainTexture(world, skin = 0) {
     const terrainFiles = ["CESPED.jpg", "DESIERTO.jpg", "MINERAL.jpg", "NIEVE.jpg", "SELVA.jpg"];
     const file = terrainFiles[Number(skin)] || terrainFiles[0];
     try {
-        const texture = await PIXI.Assets.load("/assets/images_new/" + file);
+        const texture = await PIXI.Assets.load("/default01.static.socialpointgames.com/static/socialempires/assets/images_new/" + file);
         const width = MAP_SIZE * TILE_W;
         const height = MAP_SIZE * TILE_H;
         const tiling = new PIXI.TilingSprite({ texture, width, height });
