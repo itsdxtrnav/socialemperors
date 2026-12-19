@@ -290,7 +290,10 @@ async function main() {
                 const item = movingItem;
                 item.node.alpha = 1;
                 movingItem = null;
-                await runCommand("Moving " + item.def.name + "…", [["move", item.x, item.y, Number(item.item[0]), x, y, 0, townId, "MouseUsed"]]);
+                const walkAnimation = item.def.type === "u"
+                    ? () => animateUnitMove(item, x, y)
+                    : null;
+                await runCommand("Moving " + item.def.name + "…", [["move", item.x, item.y, Number(item.item[0]), x, y, 0, townId, "MouseUsed"]], walkAnimation);
                 return;
             }
             setStatus("Choose a unit or building, then tap an empty destination tile.");
@@ -519,11 +522,47 @@ async function main() {
     categorySelect.onchange = renderStore;
     store.querySelector("#store-close").onclick = () => { store.hidden = true; buildChoice = null; setModeButtons(); };
 
-    async function runCommand(message, commands) {
+    async function animateUnitMove(item, targetX, targetY) {
+        const from = tileCenter(item.x, item.y);
+        const to = tileCenter(targetX, targetY);
+        const dx = to.x - from.x;
+        const dy = to.y - from.y;
+        const node = item.node;
+        const startX = node.x;
+        const startY = node.y;
+        const startZ = node.zIndex;
+        const endZ = (targetX + targetY) * 10 + 7;
+
+        // Animate the existing Pixi node in world space. This also works for
+        // placeholder containers because their drawing moves with the node.
+        const duration = 420;
+        const started = performance.now();
+        await new Promise(resolve => {
+            const tick = now => {
+                const progress = Math.min(1, (now - started) / duration);
+                const eased = 1 - Math.pow(1 - progress, 3);
+                node.x = startX + dx * eased;
+                node.y = startY + dy * eased;
+                node.zIndex = startZ + (endZ - startZ) * eased;
+                if (progress < 1) requestAnimationFrame(tick);
+                else resolve();
+            };
+            requestAnimationFrame(tick);
+        });
+        node.x = startX + dx;
+        node.y = startY + dy;
+        node.zIndex = endZ;
+    }
+
+    async function runCommand(message, commands, afterSave = null) {
         busy = true;
         setStatus(message);
         try {
             await api.sendCommands(commands);
+            if (afterSave) {
+                setStatus("Walking…");
+                await afterSave();
+            }
             setStatus("Saving changes…");
             await refreshVillage();
             buildChoice = null;
