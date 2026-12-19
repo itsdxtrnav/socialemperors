@@ -190,13 +190,16 @@ def export_one(ffdec, name, out_dir):
     return name, entry, None
 
 
-def names_for_items(item_ids=None, only_initial=False):
+def names_for_items(item_ids=None, only_initial=False, only_units=False):
     config = json.load(open(CONFIG, encoding="utf-8"))
     by_id = {int(i["id"]): i for i in config["items"]}
     if only_initial:
         village = json.load(open(INITIAL))
         wanted = {it[0] for m in village["maps"] for it in m["items"]}
         return sorted({by_id[i]["img_name"] for i in wanted if i in by_id})
+    if only_units:
+        return sorted({i["img_name"] for i in by_id.values()
+                       if i.get("type") == "u" and i.get("img_name")})
     return sorted({i["img_name"] for i in by_id.values() if i.get("img_name")})
 
 
@@ -206,6 +209,7 @@ def main():
     ap.add_argument("--out", default=os.path.join(ROOT, "client", "assets", "sprites"))
     group = ap.add_mutually_exclusive_group(required=True)
     group.add_argument("--initial", action="store_true", help="only sprites used by the starting village")
+    group.add_argument("--units", action="store_true", help="all unit sprites, including every exported animation frame")
     group.add_argument("--all", action="store_true", help="every sprite in the game config")
     group.add_argument("--names", help="comma separated img_names, e.g. casa1,arbol1")
     ap.add_argument("--workers", type=int, default=3)
@@ -215,7 +219,7 @@ def main():
     if args.names:
         names = [n.strip() for n in args.names.split(",") if n.strip()]
     else:
-        names = names_for_items(only_initial=args.initial)
+        names = names_for_items(only_initial=args.initial, only_units=args.units)
 
     os.makedirs(args.out, exist_ok=True)
     manifest_path = os.path.join(args.out, "manifest.json")
