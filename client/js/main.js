@@ -485,15 +485,21 @@ function findFreeTile(x, y, w, h, placed) {
         tx < p.x + p.w && tx + 1 > p.x && ty < p.y + p.h && ty + 1 > p.y
     );
     for (let radius = 1; radius <= 8; radius++) {
+        const candidates = [];
         for (let dx = -radius; dx <= w + radius; dx++) {
             for (let dy = -radius; dy <= h + radius; dy++) {
                 if (Math.max(Math.abs(dx), Math.abs(dy)) !== radius) continue;
                 const tx = x + dx, ty = y + dy;
                 if (tx >= 0 && ty >= 0 && tx < MAP_SIZE && ty < MAP_SIZE && !occupied(tx, ty)) {
-                    return { x: tx, y: ty };
+                    // In this isometric projection, larger x+y values are farther down-screen.
+                    // Prefer the front/south side of the building so newly trained units
+                    // are not hidden behind its sprite.
+                    candidates.push({ x: tx, y: ty, front: tx + ty, centered: -Math.abs(dx - dy) });
                 }
             }
         }
+        candidates.sort((a, b) => b.front - a.front || b.centered - a.centered);
+        if (candidates.length) return { x: candidates[0].x, y: candidates[0].y };
     }
     return null;
 }
