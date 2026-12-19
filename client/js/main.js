@@ -484,26 +484,34 @@ function findFreeTile(x, y, w, h, placed) {
     const occupied = (tx, ty) => placed.some(p =>
         tx < p.x + p.w && tx + 1 > p.x && ty < p.y + p.h && ty + 1 > p.y
     );
+    // Search rings around the complete building footprint, not around only
+    // its top-left tile. The previous loop could skip the nearest front edge
+    // and made the chosen tile depend on the building's dimensions.
     for (let radius = 1; radius <= 8; radius++) {
         const candidates = [];
-        for (let dx = -radius; dx <= w + radius; dx++) {
-            for (let dy = -radius; dy <= h + radius; dy++) {
-                if (Math.max(Math.abs(dx), Math.abs(dy)) !== radius) continue;
-                const tx = x + dx, ty = y + dy;
-                if (tx >= 0 && ty >= 0 && tx < MAP_SIZE && ty < MAP_SIZE && !occupied(tx, ty)) {
-                    // In this isometric projection, larger x+y values are farther down-screen.
-                    // Prefer the front/south side of the building so newly trained units
-                    // are not hidden behind its sprite.
-                    candidates.push({ x: tx, y: ty, front: tx + ty, centered: -Math.abs(dx - dy) });
-                }
+        for (let tx = x - radius; tx < x + w + radius; tx++) {
+            for (let ty = y - radius; ty < y + h + radius; ty++) {
+                const dx = tx < x ? x - tx : tx >= x + w ? tx - (x + w - 1) : 0;
+                const dy = ty < y ? y - ty : ty >= y + h ? ty - (y + h - 1) : 0;
+                if (Math.max(dx, dy) !== radius) continue;
+                if (tx < 0 || ty < 0 || tx >= MAP_SIZE || ty >= MAP_SIZE || occupied(tx, ty)) continue;
+                const screen = tileTop(tx, ty);
+                const centerX = (x + w / 2 - (y + h / 2)) * TILE_W / 2;
+                candidates.push({
+                    x: tx,
+                    y: ty,
+                    screenY: screen.y,
+                    centered: -Math.abs(screen.x - centerX),
+                });
             }
         }
-        candidates.sort((a, b) => b.front - a.front || b.centered - a.centered);
+        // In this projection tileTop.y increases toward the bottom of the
+        // screen. Prefer the most visible front edge, centered on the hall.
+        candidates.sort((a, b) => b.screenY - a.screenY || b.centered - a.centered);
         if (candidates.length) return { x: candidates[0].x, y: candidates[0].y };
     }
     return null;
 }
-
 function makeButton(label, id) {
     const button = document.createElement("button");
     button.type = "button";
