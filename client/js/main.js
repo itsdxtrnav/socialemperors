@@ -51,6 +51,7 @@ async function main() {
     world.addChild(ground, footprints, objects);
 
     drawGround(ground);
+    await addTerrainTexture(world, map.skin);
 
     // ---- Items ----------------------------------------------------------
     const textures = new Map(); // "img/frame" -> Texture | null
@@ -221,12 +222,8 @@ async function main() {
 
         if (interactionMode === "move") {
             if (hit && !movingItem) {
-                if (hit.def.type === "u") {
-                    setStatus("Moving units is not available in this stage.", true);
-                    return;
-                }
                 movingItem = hit;
-                setStatus("Selected " + hit.def.name + ". Tap an empty destination.");
+                setStatus("Selected " + hit.def.name + ". Tap an empty tile to move it.");
                 return;
             }
             if (!hit && movingItem) {
@@ -245,7 +242,7 @@ async function main() {
                 await runCommand("Moving " + item.def.name + "…", [["move", item.x, item.y, Number(item.item[0]), x, y, 0, townId, "MouseUsed"]]);
                 return;
             }
-            setStatus("Choose a building, then tap an empty destination.");
+            setStatus("Choose a unit or building, then tap an empty destination tile.");
             return;
         }
 
@@ -441,7 +438,7 @@ async function main() {
         selectedWorker = null;
         interactionMode = interactionMode === "move" ? "inspect" : "move";
         setModeButtons();
-        setStatus(interactionMode === "move" ? "Tap a building, then tap an empty destination." : "");
+        setStatus(interactionMode === "move" ? "Tap a unit or building, then tap an empty destination tile." : "");
     };
     workersBtn.onclick = () => {
         buildChoice = null;
@@ -512,15 +509,33 @@ function makeButton(label, id) {
 function drawGround(g) {
     const n = MAP_SIZE;
     const corners = [tileTop(0, 0), tileTop(n, 0), tileTop(n, n), tileTop(0, n)];
+    // Keep a plain fallback underneath the textured terrain in case the image cannot load.
     g.poly(corners.flatMap(c => [c.x, c.y])).fill(0x77b24a);
-    // Subtle checker so movement and zoom are readable even without sprites.
-    for (let x = 0; x < n; x++) {
-        for (let y = (x % 2); y < n; y += 2) {
-            const t = tileTop(x, y);
-            g.poly([t.x, t.y, t.x + TILE_W / 2, t.y + TILE_H / 2, t.x, t.y + TILE_H, t.x - TILE_W / 2, t.y + TILE_H / 2]).fill({ color: 0x6fa844 });
-        }
-    }
     g.poly(corners.flatMap(c => [c.x, c.y])).stroke({ width: 6, color: 0x3d6b25 });
+}
+
+async function addTerrainTexture(world, skin = 0) {
+    // The original asset pack includes terrain textures; skin 0 is the default grass map.
+    const terrainFiles = ["CESPED.jpg", "DESIERTO.jpg", "MINERAL.jpg", "NIEVE.jpg", "SELVA.jpg"];
+    const file = terrainFiles[Number(skin)] || terrainFiles[0];
+    try {
+        const texture = await PIXI.Assets.load("/assets/images_new/" + file);
+        const width = MAP_SIZE * TILE_W;
+        const height = MAP_SIZE * TILE_H;
+        const tiling = new PIXI.TilingSprite({ texture, width, height });
+        tiling.position.set(-width / 2, 0);
+        const corners = [tileTop(0, 0), tileTop(MAP_SIZE, 0), tileTop(MAP_SIZE, MAP_SIZE), tileTop(0, MAP_SIZE)];
+        const mask = new PIXI.Graphics();
+        mask.poly(corners.flatMap(c => [c.x, c.y])).fill(0xffffff);
+        world.addChildAt(tiling, 0);
+        world.addChild(mask);
+        tiling.mask = mask;
+        mask.renderable = false;
+        return true;
+    } catch (error) {
+        console.warn("Could not load terrain texture; using flat fallback.", error);
+        return false;
+    }
 }
 
 function placeholder(def, x, y, w, h, isUnit) {
