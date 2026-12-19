@@ -109,7 +109,11 @@ def ruffle():
     GAMEVERSION = session['GAMEVERSION']
     print("[RUFFLE] USERID:", USERID)
     print("[RUFFLE] GAMEVERSION:", GAMEVERSION)
-    return render_template("ruffle.html", save_info=save_info(USERID), serverTime=timestamp_now(), version=version_name, GAMEVERSION=GAMEVERSION, SERVERIP=host)
+    # Render quality (/ruffle.html?quality=low). Lower = less lag with many units on screen.
+    quality = request.args.get('quality', 'high').lower()
+    if quality not in ("low", "medium", "high"):
+        quality = "high"
+    return render_template("ruffle.html", quality=quality, save_info=save_info(USERID), serverTime=timestamp_now(), version=version_name, GAMEVERSION=GAMEVERSION, SERVERIP=host)
 
 
 @app.route("/new.html")

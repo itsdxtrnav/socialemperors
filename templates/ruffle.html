@@ -37,6 +37,12 @@
                 <a class="gameBarButton" href="#"><div><img src="img/cash.png">Get Cash</div></a>
                 <a class="gameBarButton" href="https://discord.gg/zW5gSbQJBw" target="_blank"><div><img src="img/discord.png">Discord</div></a>
                 <a class="gameBarButton" href="https://github.com/AcidCaos/socialemperors#readme" target="_blank"><div><img src="img/github.png">GitHub</div></a>
+                <span style="float: right; margin-right: 6px; font-size: 10pt;">
+                    Graphics:
+                    <a class="gameBarButton {% if quality == 'high' %}gameBarButtonSelected{% endif %}" href="/ruffle.html?quality=high">High</a>
+                    <a class="gameBarButton {% if quality == 'medium' %}gameBarButtonSelected{% endif %}" href="/ruffle.html?quality=medium">Medium</a>
+                    <a class="gameBarButton {% if quality == 'low' %}gameBarButtonSelected{% endif %}" href="/ruffle.html?quality=low">Low</a>
+                </span>
             </div>
             <style>
                 #gameBar {
@@ -99,6 +105,7 @@
                 player.load({ // https://ruffle.rs/js-docs/master/interfaces/URLLoadOptions.html
                     url: "http://{{SERVERIP}}:5050/default01.static.socialpointgames.com/static/socialempires/flash/SELoader.swf?swftoload=http://{{SERVERIP}}:5050/default01.static.socialpointgames.com/static/socialempires/flash/{{GAMEVERSION}}",
                     backgroundColor: "#669C2C",
+                    quality: "{{quality}}",
                     allowScriptAccess: false,
                     autoplay: true,
                     parameters: '\
