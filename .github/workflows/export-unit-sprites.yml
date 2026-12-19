@@ -1,0 +1,74 @@
+name: Export HTML5 unit sprites
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  export-unit-sprites:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Check out selected branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install image dependency
+        run: python -m pip install --upgrade Pillow
+
+      - name: Download FFDec
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json, urllib.request, zipfile, io, os
+          url = "https://api.github.com/repos/jindrapetrik/jpexs-decompiler/releases/latest"
+          req = urllib.request.Request(url, headers={"User-Agent": "social-empires-sprite-export"})
+          release = json.load(urllib.request.urlopen(req))
+          assets = release.get("assets", [])
+          jar = next((a for a in assets if a["name"].lower().endswith(".jar")), None)
+          if jar:
+              urllib.request.urlretrieve(jar["browser_download_url"], "ffdec.jar")
+          else:
+              archive = next((a for a in assets if a["name"].lower().endswith(".zip")), None)
+              if not archive:
+                  raise SystemExit("No FFDec jar or zip asset found in latest release")
+              data = urllib.request.urlopen(archive["browser_download_url"]).read()
+              with zipfile.ZipFile(io.BytesIO(data)) as z:
+                  names = [n for n in z.namelist() if n.lower().endswith("ffdec.jar")]
+                  if not names:
+                      raise SystemExit("FFDec archive did not contain ffdec.jar")
+                  with z.open(names[0]) as src, open("ffdec.jar", "wb") as dst:
+                      dst.write(src.read())
+          print("Downloaded FFDec")
+          PY
+
+      - name: Export every unit sprite and its frames
+        run: python tools/export_sprites.py --ffdec ffdec.jar --units --workers 4
+
+      - name: Commit exported sprites
+        shell: bash
+        run: |
+          if git status --short client/assets/sprites | grep -q .; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add client/assets/sprites
+            git commit -m "Export complete HTML5 unit sprite set"
+            git push origin "HEAD:${{ github.ref_name }}"
+          else
+            echo "Unit sprite export is already up to date."
+          fi
