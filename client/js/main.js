@@ -251,7 +251,7 @@ async function main() {
 
         if (interactionMode === "workers") {
             const isWorker = item => item?.def?.type === "u" &&
-                String(item.def.groups || "").split(/\\s+/).includes("worker");
+                String(item.def.groups || "").split(/\s+/).includes("worker");
             const isWorkplace = item => item?.def?.type === "b" &&
                 Number(item.def.unit_capacity || 0) > 0 &&
                 [121, 122, 123, 124, 125, 126, 127, 128].includes(Number(item.def.subcat_functional));
@@ -284,7 +284,7 @@ async function main() {
                 const assigned = storedWorkers(hit);
                 const workerId = assigned.find(id => {
                     const def = itemDefs.get(Number(id));
-                    return def?.type === "u" && String(def.groups || "").split(/\\s+/).includes("worker");
+                    return def?.type === "u" && String(def.groups || "").split(/\s+/).includes("worker");
                 });
                 if (workerId === undefined) {
                     setStatus(hit.def.name + " has no assigned villagers.");
