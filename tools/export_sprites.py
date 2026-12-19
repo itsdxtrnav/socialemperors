@@ -42,7 +42,7 @@ INITIAL = os.path.join(ROOT, "villages", "initial.json")
 TWIPS = 20.0
 
 
-def run_ffdec(ffdec, args, timeout=300):
+def run_ffdec(ffdec, args, timeout=900):
     # Official FFDec release ZIPs include the launcher JAR and dependency JARs.
     # Running only the launcher with -jar omits those dependencies (for example
     # com.jpexs.decompiler.flash.helpers.Freed), so use the full distribution
@@ -160,14 +160,17 @@ def sprite_bounds(root, class_name, frame=1):
 # Export
 # ---------------------------------------------------------------------------
 
-def export_one(ffdec, name, out_dir):
+def export_one(ffdec, name, out_dir, timeout=900):
     src = os.path.join(SPRITES_SRC, name + ".swf")
     if not os.path.exists(src):
         return name, None, "no swf"
     final = os.path.join(out_dir, name)
     with tempfile.TemporaryDirectory(prefix="se_sprite_") as tmp:
-        r = run_ffdec(ffdec, ["-selectclass", name, "-format", "sprite:png",
-                              "-export", "sprite", tmp, src])
+        try:
+            r = run_ffdec(ffdec, ["-selectclass", name, "-format", "sprite:png",
+                                  "-export", "sprite", tmp, src], timeout=timeout)
+        except subprocess.TimeoutExpired:
+            return name, None, f"FFDec sprite export timed out after {timeout} seconds"
         class_dir = None
         for d in os.listdir(tmp) if os.path.isdir(tmp) else []:
             if d.endswith("_" + name):
@@ -181,13 +184,16 @@ def export_one(ffdec, name, out_dir):
         # Origin of the sprite inside the PNG: PNGs start at the top-left of the
         # sprite's content bounds, so the origin is at (-xmin, -ymin).
         xml_path = os.path.join(tmp, "swf.xml")
-        run_ffdec(ffdec, ["-swf2xml", src, xml_path])
         ax = ay = None
         try:
+            # Origin metadata is optional; do not let a slow XML dump block
+            # an otherwise successful sprite export for another 15 minutes.
+            run_ffdec(ffdec, ["-swf2xml", src, xml_path],
+                      timeout=min(timeout, 120))
             bounds = sprite_bounds(ET.parse(xml_path).getroot(), name, 1)
             if bounds:
                 ax, ay = -bounds[0], -bounds[1]
-        except Exception:
+        except (Exception, subprocess.TimeoutExpired):
             pass
 
         os.makedirs(final, exist_ok=True)
@@ -226,6 +232,8 @@ def main():
     group.add_argument("--all", action="store_true", help="every sprite in the game config")
     group.add_argument("--names", help="comma separated img_names, e.g. casa1,arbol1")
     ap.add_argument("--workers", type=int, default=3)
+    ap.add_argument("--timeout", type=int, default=900,
+                    help="maximum FFDec runtime per sprite in seconds (default: 900)")
     ap.add_argument("--force", action="store_true", help="re-export sprites that already exist")
     args = ap.parse_args()
 
@@ -241,19 +249,36 @@ def main():
     print(f"{len(names)} sprites requested, {len(todo)} to export")
 
     failed = []
+    def save_manifest():
+        # Atomic replacement prevents an interrupted runner from leaving a
+        # truncated manifest. Save after every completed sprite so progress
+        # survives even if a later export fails or the job is cancelled.
+        temp_path = manifest_path + ".tmp"
+        with open(temp_path, "w", encoding="utf-8") as handle:
+            json.dump(manifest, handle, indent=1, sort_keys=True)
+            handle.write("\\n")
+        os.replace(temp_path, manifest_path)
+
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
-        futures = [pool.submit(export_one, args.ffdec, n, args.out) for n in todo]
+        futures = {
+            pool.submit(export_one, args.ffdec, name, args.out, args.timeout): name
+            for name in todo
+        }
         for i, fut in enumerate(as_completed(futures), 1):
-            name, entry, err = fut.result()
+            name = futures[fut]
+            try:
+                result_name, entry, err = fut.result()
+                name = result_name
+            except Exception as exc:
+                entry = None
+                err = f"unexpected exporter error: {type(exc).__name__}: {exc}"
             if entry:
                 manifest[name] = entry
             else:
                 failed.append((name, err))
+            save_manifest()
             if i % 25 == 0 or i == len(todo):
-                print(f"  {i}/{len(todo)}", flush=True)
-                json.dump(manifest, open(manifest_path, "w"), indent=1, sort_keys=True)
-
-    json.dump(manifest, open(manifest_path, "w"), indent=1, sort_keys=True)
+                print(f"  {i}/{len(todo)}", flush=True) 
     print(f"Done: {len(todo) - len(failed)} exported, {len(failed)} failed.")
     for name, err in failed[:20]:
         print(f"  - {name}: {err}")
