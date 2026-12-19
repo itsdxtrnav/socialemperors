@@ -148,50 +148,65 @@ def do_command(USERID, cmd, args):
         save["privateState"]["rewardedMissions"] += [mission_id]
     
     elif cmd == Constant.CMD_PUSH_UNIT:
-        unit_x = args[0]
-        unit_y = args[1]
-        unit_id = args[2]
-        b_x = args[3]
-        b_y = args[4]
-        town_id = args[5]
+        unit_x, unit_y, unit_id, b_x, b_y, town_id = args[:6]
+        unit_x, unit_y, unit_id = int(unit_x), int(unit_y), int(unit_id)
+        b_x, b_y, town_id = int(b_x), int(b_y), int(town_id)
         print("Push", str(get_name_from_item_id(unit_id)), "to", f"({b_x},{b_y}).")
         map = save["maps"][town_id]
-        # Unit into building
-        for item in map["items"]:
-            if item[1] == b_x and item[2] == b_y:
-                if len(item) < 7:
-                    item += [[]]
-                item[6] += [unit_id]
-                break
-        # Remove unit
-        for item in map["items"]:
-            if item[0] == unit_id and item[1] == unit_x and item[2] == unit_y:
-                map["items"].remove(item)
-                break
-    
+
+        # Resolve both sides before mutating anything. Older saves can contain
+        # numeric IDs/coordinates represented as strings, so compare numerically.
+        worker = next((entry for entry in map["items"]
+                       if len(entry) >= 3 and int(entry[0]) == unit_id
+                       and int(entry[1]) == unit_x and int(entry[2]) == unit_y), None)
+        workplace = next((entry for entry in map["items"]
+                          if len(entry) >= 3 and int(entry[1]) == b_x
+                          and int(entry[2]) == b_y), None)
+        if worker is None or workplace is None:
+            print("Push rejected: worker or workplace was not found.")
+            return
+        worker_def = get_attribute_from_item_id(unit_id, "groups")
+        capacity = int(get_attribute_from_item_id(workplace[0], "unit_capacity") or 0)
+        if "worker" not in str(worker_def or "").split() or capacity <= 0:
+            print("Push rejected: item is not a worker or valid workplace.")
+            return
+        if len(workplace) < 7 or not isinstance(workplace[6], list):
+            workplace[6] = []
+        if len(workplace[6]) >= capacity:
+            print("Push rejected: workplace is at capacity.")
+            return
+        if any(int(stored_id) == unit_id for stored_id in workplace[6]):
+            print("Push rejected: worker is already assigned here.")
+            return
+
+        workplace[6].append(unit_id)
+        map["items"].remove(worker)
+
     elif cmd == Constant.CMD_POP_UNIT:
-        b_x = args[0]
-        b_y = args[1]
-        town_id = args[2]
-        unit_id = args[3]
+        b_x, b_y, town_id, unit_id = map(int, args[:4])
         place_popped_unit = len(args) > 4
         if place_popped_unit:
-            unit_x = args[4]
-            unit_y = args[5]
+            unit_x, unit_y = int(args[4]), int(args[5])
             unit_frame = args[6] # unknown use
         print("Pop", str(get_name_from_item_id(unit_id)), "from", f"({b_x},{b_y}).")
         map = save["maps"][town_id]
-        # Remove unit from building
-        for item in map["items"]:
-            if item[1] == b_x and item[2] == b_y:
-                if len(item) < 7:
-                    break
-                item[6].remove(unit_id)
-                break
+        workplace = next((entry for entry in map["items"]
+                          if len(entry) >= 3 and int(entry[1]) == b_x
+                          and int(entry[2]) == b_y), None)
+        if workplace is None or len(workplace) < 7 or not isinstance(workplace[6], list):
+            print("Pop rejected: workplace or assigned-worker list was not found.")
+            return
+        worker_index = next((i for i, stored_id in enumerate(workplace[6])
+                             if int(stored_id) == unit_id), None)
+        if worker_index is None:
+            print("Pop rejected: requested worker is not assigned here.")
+            return
+
+        # Remove only after confirming the requested worker is assigned.
+        workplace[6].pop(worker_index)
         if place_popped_unit:
-            # Spawn unit outside
             collected_at_timestamp = timestamp_now()
-            level = 0 # TODO 
+            level = 0 # TODO
             orientation = 0
             map["items"] += [[unit_id, unit_x, unit_y, orientation, collected_at_timestamp, level]]
     
