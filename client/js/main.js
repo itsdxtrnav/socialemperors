@@ -3,6 +3,10 @@ import { TILE_W, TILE_H, MAP_SIZE, tileTop, tileCenter, worldToTile, footprintAn
 
 const SPRITES = "assets/sprites/";
 const UNIT_IDLE_FRAME = 5;
+const WALK_FPS = 30;                // the original client ran at 30 fps
+const PX_PER_VELOCITY_SECOND = 30;  // UNVERIFIED: px/s per point of the `velocity` stat
+const MIN_WALK_MS = 400;
+const MAX_WALK_MS = 5000;
 const statusEl = document.getElementById("status");
 
 function setStatus(text, isError = false) {
@@ -60,6 +64,14 @@ async function main() {
         const key = `${img}/${frame}`;
         if (!textures.has(key)) {
             textures.set(key, PIXI.Assets.load(`${SPRITES}${img}/${frame}.png`).catch(() => null));
+        }
+        return textures.get(key);
+    }
+
+    function walkTexture(img, facing, frame) {
+        const key = `${img}/walk/${facing}/${frame}`;
+        if (!textures.has(key)) {
+            textures.set(key, PIXI.Assets.load(`${SPRITES}${img}/walk/${facing}/${frame}.png`).catch(() => null));
         }
         return textures.get(key);
     }
@@ -136,7 +148,7 @@ async function main() {
             name.textContent =
                 `${info.playerInfo.map_names?.[info.playerInfo.default_map] ?? session.name} · Lv ${map.level}`;
         }
-        window.__se = { app, world, view, placed, centerOn, missing };
+        window.__se = { app, world, view, placed, centerOn, missing, animateUnitMove };
     }
 
     // ---- HUD ------------------------------------------------------------
@@ -525,35 +537,81 @@ async function main() {
     categorySelect.onchange = renderStore;
     store.querySelector("#store-close").onclick = () => { store.hidden = true; buildChoice = null; setModeButtons(); };
 
+    // Screen direction -> [sprite facing, mirrored]. Unit sheets only draw facings
+    // 1 (up), 2 (up-right), 3 (right), 4 (down-right) and 5 (down); the left-hand
+    // directions are the right-hand ones flipped horizontally.
+    const FACING_BY_SECTOR = {
+        0: [3, false], 1: [4, false], 2: [5, false], 3: [4, true],
+        4: [3, true], "-4": [3, true], "-3": [2, true], "-2": [1, false], "-1": [2, false],
+    };
+    function facingFor(dx, dy) {
+        const sector = Math.round(Math.atan2(dy, dx) / (Math.PI / 4));
+        return FACING_BY_SECTOR[sector] || [5, false];
+    }
+
     async function animateUnitMove(item, targetX, targetY) {
         const from = tileCenter(item.x, item.y);
         const to = tileCenter(targetX, targetY);
         const dx = to.x - from.x;
         const dy = to.y - from.y;
+        const dist = Math.hypot(dx, dy);
         const node = item.node;
-        const startX = node.x;
-        const startY = node.y;
         const startZ = node.zIndex;
         const endZ = (targetX + targetY) * 10 + 7;
+        const entry = manifest[item.def.img_name];
+        const [facing, mirrored] = dist > 0 ? facingFor(dx, dy) : [UNIT_IDLE_FRAME, false];
 
-        // Animate the existing Pixi node in world space. This also works for
-        // placeholder containers because their drawing moves with the node.
-        const duration = 420;
+        // Units with exported walk cycles play them; others slide in their idle pose.
+        const walk = entry?.walk?.[String(facing)];
+        let frames = null;
+        if (walk && node instanceof PIXI.Sprite) {
+            const loaded = await Promise.all(Array.from({ length: walk.frames }, (_, n) => walkTexture(item.def.img_name, facing, n + 1)));
+            if (loaded.every(Boolean)) frames = loaded;
+        }
+        let ax = 0, ay = 0;
+        if (frames) {
+            ax = walk.ax; ay = walk.ay;
+        } else if (entry && node instanceof PIXI.Sprite) {
+            const idle = await frameTexture(item.def.img_name, facing);
+            if (idle) {
+                node.texture = idle;
+                ax = entry.ax ?? entry.w / 2; ay = entry.ay ?? entry.h - 8;
+            }
+        }
+        const sprite = node instanceof PIXI.Sprite && (frames || ax || ay);
+        const place = (cx, cy) => {
+            if (sprite) {
+                node.scale.x = mirrored ? -1 : 1;
+                node.x = mirrored ? cx + ax : cx - ax;
+                node.y = cy - ay;
+            } else {
+                // Placeholder containers draw around the tile centre, so move them by the offset.
+                node.x = cx - from.x;
+                node.y = cy - from.y;
+            }
+        };
+
+        // Duration comes from the unit's speed stat. UNVERIFIED conversion: the
+        // client moves `velocity` * 30 px per second (30 fps client); clamped so a
+        // wrong guess is never unusable.
+        const velocity = Number(item.def.velocity) || 3;
+        const duration = frames || sprite
+            ? Math.min(MAX_WALK_MS, Math.max(MIN_WALK_MS, (dist / (velocity * PX_PER_VELOCITY_SECOND)) * 1000))
+            : 420;
         const started = performance.now();
         await new Promise(resolve => {
             const tick = now => {
                 const progress = Math.min(1, (now - started) / duration);
-                const eased = 1 - Math.pow(1 - progress, 3);
-                node.x = startX + dx * eased;
-                node.y = startY + dy * eased;
-                node.zIndex = startZ + (endZ - startZ) * eased;
+                const t = frames ? progress : 1 - Math.pow(1 - progress, 3);
+                place(from.x + dx * t, from.y + dy * t);
+                if (frames) node.texture = frames[Math.floor((now - started) / (1000 / WALK_FPS)) % frames.length];
+                node.zIndex = startZ + (endZ - startZ) * t;
                 if (progress < 1) requestAnimationFrame(tick);
                 else resolve();
             };
             requestAnimationFrame(tick);
         });
-        node.x = startX + dx;
-        node.y = startY + dy;
+        place(to.x, to.y);
         node.zIndex = endZ;
     }
 
@@ -585,7 +643,7 @@ async function main() {
     }
 
     app.renderer.on("resize", applyView);
-    window.__se = { app, world, view, placed, centerOn, missing }; // handy for debugging in the console
+    window.__se = { app, world, view, placed, centerOn, missing, animateUnitMove }; // handy for debugging in the console
 
     if (missing) console.info(`${missing} item(s) drawn as placeholders (sprite not exported yet — see tools/export_sprites.py)`);
 }

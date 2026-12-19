@@ -10,7 +10,8 @@ the client can place it exactly where Flash did.
 
 Output (default client/assets/sprites/):
     <img_name>/1.png, 2.png, ...      one PNG per frame of the class sprite
-    manifest.json                     {img_name: {frames, w, h, ax, ay}}
+    <img_name>/walk/<facing>/<n>.png  walk cycle per facing 1-5 (--walk, units only)
+    manifest.json                     {img_name: {frames, w, h, ax, ay, walk: {facing: {frames, w, h, ax, ay}}}}
                                       ax/ay = origin position inside the PNG, in pixels
 
 Usage:
@@ -150,7 +151,7 @@ def sprite_bounds(root, class_name, frame=1):
             return bounds
         return None
 
-    sid = symbols.get(class_name)
+    sid = class_name[1:] if class_name.startswith("#") else symbols.get(class_name)
     if sid is None:
         return None
     return char_bounds(sid, (1, 0, 0, 1, 0, 0), frame)
@@ -213,6 +214,146 @@ def export_one(ffdec, name, out_dir, timeout=3000):
     return name, entry, None
 
 
+def walk_children(root, class_name):
+    """Find the walk cycle of a unit sprite.
+
+    A unit's class sprite has one frame per (animation, facing), numbered
+    animation * 5 + facing. The idle frames are plain shapes, but the walk
+    ("ANDAR" frame label) frames each hold a nested sprite with the actual
+    walk cycle. Returns ({facing: (characterId, matrix)}, None) for facings
+    1-5, or (None, reason) when the unit has no usable walk cycle.
+    """
+    tags = root.find("tags")
+    sprites, symbols = {}, {}
+    for t in tags:
+        ty = t.get("type", "")
+        if ty == "DefineSpriteTag":
+            sprites[t.get("spriteId")] = t
+        elif ty == "SymbolClassTag":
+            symbols.update(zip([i.text for i in t.find("names")], [i.text for i in t.find("tags")]))
+    cls = sprites.get(symbols.get(class_name))
+    if cls is None:
+        return None, "class sprite not found"
+
+    display, frames, labels, frame_no = {}, {}, {}, 1
+    for item in cls.find("subTags"):
+        ty = item.get("type", "")
+        if ty == "FrameLabelTag":
+            labels.setdefault(item.get("name"), frame_no)
+        elif ty.startswith("PlaceObject"):
+            depth = item.get("depth")
+            if item.get("placeFlagHasCharacter") == "true":
+                display[depth] = (item.get("characterId"), _matrix(item))
+            elif item.get("placeFlagMove") == "true" and depth in display:
+                char, old = display[depth]
+                display[depth] = (char, _matrix(item) if item.get("placeFlagHasMatrix") == "true" else old)
+        elif ty in ("RemoveObject2Tag", "RemoveObjectTag"):
+            display.pop(item.get("depth"), None)
+        elif ty == "ShowFrameTag":
+            frames[frame_no] = dict(display)
+            frame_no += 1
+
+    start = labels.get("ANDAR")
+    if start is None:
+        return None, "no ANDAR (walk) frame label"
+    result = {}
+    for facing in range(1, 6):
+        shown = [(c, m) for c, m in frames.get(start + facing - 1, {}).values() if c in sprites]
+        if len(shown) != 1:
+            return None, f"walk facing {facing} shows {len(shown)} nested sprites (expected 1)"
+        char, m = shown[0]
+        # Some facings are stored mirrored (scaleX = -1); other scales/rotations are unsupported.
+        if abs(abs(m[0]) - 1) > 0.01 or abs(m[3] - 1) > 0.01 or abs(m[1]) > 0.01 or abs(m[2]) > 0.01:
+            return None, f"walk facing {facing} is scaled or rotated"
+        result[facing] = (char, m)
+    return result, None
+
+
+def export_walk(ffdec, name, out_dir, timeout=3000, max_px=100000):
+    """Export the 5 walk cycles (one per facing) of a unit sprite.
+
+    Only the nested walk sprites are exported (-selectid), which is much
+    faster than the full class export. Frames are cropped to the visible
+    area, which is shared by all frames of a facing so the feet never jitter.
+    """
+    from PIL import Image
+    src = os.path.join(SPRITES_SRC, name + ".swf")
+    if not os.path.exists(src):
+        return name, None, "no swf"
+    with tempfile.TemporaryDirectory(prefix="se_walk_") as tmp:
+        xml_path = os.path.join(tmp, "swf.xml")
+        try:
+            run_ffdec(ffdec, ["-swf2xml", src, xml_path], timeout=min(timeout, 600))
+            root = ET.parse(xml_path).getroot()
+        except Exception as exc:
+            return name, None, f"could not read SWF structure: {type(exc).__name__}"
+        kids, reason = walk_children(root, name)
+        if not kids:
+            return name, None, reason
+        ids = sorted({c for c, _ in kids.values()}, key=int)
+        png_dir = os.path.join(tmp, "png")
+        try:
+            r = run_ffdec(ffdec, ["-selectid", ",".join(ids), "-format", "sprite:png",
+                                  "-export", "sprite", png_dir, src], timeout=timeout)
+        except subprocess.TimeoutExpired:
+            return name, None, f"FFDec walk export timed out after {timeout} seconds"
+        by_id = {}
+        for d in os.listdir(png_dir) if os.path.isdir(png_dir) else []:
+            m = re.match(r"DefineSprite_(\d+)(?:_|$)", d)
+            if m:
+                by_id[m.group(1)] = os.path.join(png_dir, d)
+
+        staged = {}
+        for facing, (char, matrix) in kids.items():
+            folder = by_id.get(char)
+            if folder is None:
+                output = (r.stderr or "") + (r.stdout or "")
+                why = "FFDec ran out of memory" if "OutOfMemoryError" in output else "walk frames not exported"
+                return name, None, f"{why} (facing {facing})"
+            files = sorted((int(f[:-4]), f) for f in os.listdir(folder) if re.fullmatch(r"\d+\.png", f))
+            if not files:
+                return name, None, f"no walk frames (facing {facing})"
+            # Where the PNG's top-left corner lies in the nested sprite's own space.
+            bounds = None
+            for n, _ in files:
+                bounds = _union(bounds, sprite_bounds(root, "#" + char, n))
+            if bounds is None:
+                return name, None, f"no bounds for walk facing {facing}"
+            flip = matrix[0] < 0
+            # Origin inside the PNG. A mirrored placement flips the PNG, so its
+            # left edge then lies at class-space x = tx - xmax.
+            ax = (bounds[2] - matrix[4]) if flip else -(matrix[4] + bounds[0])
+            ay = -(matrix[5] + bounds[1])
+            images = [Image.open(os.path.join(folder, f)).convert("RGBA") for _, f in files]
+            if flip:
+                images = [im.transpose(Image.FLIP_LEFT_RIGHT) for im in images]
+            box = None
+            for im in images:
+                b = im.getchannel("A").getbbox()
+                if b:
+                    box = b if box is None else (min(box[0], b[0]), min(box[1], b[1]),
+                                                 max(box[2], b[2]), max(box[3], b[3]))
+            if box is None:
+                return name, None, f"walk facing {facing} is empty"
+            w, h = box[2] - box[0], box[3] - box[1]
+            if w * h > max_px:
+                return name, None, f"walk frames too large ({w}x{h}); raise --walk-max-px to keep them"
+            staged[facing] = ([im.crop(box) for im in images], round(ax - box[0], 2), round(ay - box[1], 2), w, h)
+
+        walk = {}
+        final = os.path.join(out_dir, name, "walk")
+        shutil.rmtree(final, ignore_errors=True)
+        for facing, (images, ax, ay, w, h) in staged.items():
+            os.makedirs(os.path.join(final, str(facing)), exist_ok=True)
+            for n, im in enumerate(images, 1):
+                # 256-colour palette PNG: visually the same for this art, ~2.5x smaller,
+                # which matters with ~500 units x 5 facings x ~12 frames in git.
+                im.quantize(256, method=Image.FASTOCTREE).save(
+                    os.path.join(final, str(facing), f"{n}.png"), optimize=True)
+            walk[str(facing)] = {"frames": len(images), "w": w, "h": h, "ax": ax, "ay": ay}
+    return name, walk, None
+
+
 def names_for_items(item_ids=None, only_initial=False, only_units=False):
     config = json.load(open(CONFIG, encoding="utf-8"))
     by_id = {int(i["id"]): i for i in config["items"]}
@@ -240,6 +381,11 @@ def main():
                     help="maximum FFDec runtime per sprite in seconds (default: 3000; the biggest "
                          "dragons have ~150-frame timelines and need ~15 min on a busy 2-core machine)")
     ap.add_argument("--force", action="store_true", help="re-export sprites that already exist")
+    ap.add_argument("--walk", action="store_true",
+                    help="export the walk cycles (5 facings) of units that are already in the manifest, "
+                         "instead of the idle frames; use with --units or --names")
+    ap.add_argument("--walk-max-px", type=int, default=100000,
+                    help="skip walk cycles whose cropped frames exceed this many pixels (default: 100000, about 316x316; bigger walk cycles cost several MB per unit)")
     args = ap.parse_args()
 
     if args.names:
@@ -250,7 +396,10 @@ def main():
     os.makedirs(args.out, exist_ok=True)
     manifest_path = os.path.join(args.out, "manifest.json")
     manifest = json.load(open(manifest_path)) if os.path.exists(manifest_path) else {}
-    todo = [n for n in names if args.force or n not in manifest]
+    if args.walk:
+        todo = [n for n in names if n in manifest and (args.force or "walk" not in manifest[n])]
+    else:
+        todo = [n for n in names if args.force or n not in manifest]
     print(f"{len(names)} sprites requested, {len(todo)} to export")
 
     failed = []
@@ -265,8 +414,13 @@ def main():
         os.replace(temp_path, manifest_path)
 
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
+        def submit(name):
+            if args.walk:
+                return pool.submit(export_walk, args.ffdec, name, args.out, args.timeout, args.walk_max_px)
+            return pool.submit(export_one, args.ffdec, name, args.out, args.timeout)
+
         futures = {
-            pool.submit(export_one, args.ffdec, name, args.out, args.timeout): name
+            submit(name): name
             for name in todo
         }
         for i, fut in enumerate(as_completed(futures), 1):
@@ -277,7 +431,9 @@ def main():
             except Exception as exc:
                 entry = None
                 err = f"unexpected exporter error: {type(exc).__name__}: {exc}"
-            if entry:
+            if entry and args.walk:
+                manifest[name]["walk"] = entry
+            elif entry:
                 manifest[name] = entry
             else:
                 failed.append((name, err))
