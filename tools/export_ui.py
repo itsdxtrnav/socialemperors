@@ -183,7 +183,7 @@ def main():
                 manifest["images"][name] = {"width": im.width, "height": im.height, "cropped": True}
     with open(os.path.join(OUT, "manifest.json"), "w", encoding="utf-8") as out:
         json.dump(manifest, out, indent=2)
-        out.write("\\n")
+        out.write("\n")
 
     print(f"Exported {len(SPRITES) + len(CROPS) - len(failed)} UI images to {os.path.relpath(OUT, ROOT)}")
     if failed:
