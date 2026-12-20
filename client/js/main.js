@@ -568,7 +568,7 @@ async function main() {
     const moveBtn = makeButton("Move", "btn-move", "tool");
     const workersBtn = makeButton("Workers", "btn-workers");
     const collectBtn = makeButton("Collect", "btn-collect", "tool");
-    toolbar.append(buildBtn, moveBtn, collectBtn, workersBtn);
+    toolbar.append(buildBtn, moveBtn, collectBtn, workersBtn, gridBtn);
 
     const store = document.createElement("section");
     store.id = "store-panel";
