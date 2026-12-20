@@ -55,6 +55,18 @@ SPRITES = {
     "btn_glove": (54, 1),             # white glove: collect all
     "btn_move": (419, 10),            # four yellow arrows from the cursor sprite
     "daily_bonus": (831, 1),
+    # Original stage-level GUI movieclips and bottom-dock content slots.
+    "hud_base": (284, 1),                 # GuiMC: root HUD composition
+    "bottom_dock": (154, 1),              # Symbol1: bottom dock + right toolbar
+    "friends_window": (430, 1),           # MenuTabFriendsMC: carousel frame/arrows
+    "friend_card": (3382, 1),             # FriendButtonMC: original ally card
+    "detail_panel_base": (146, 1),         # RecuadroInfoMC: contextual panel backing
+    # Exact original object-specific contextual panel movieclips.
+    "panel_house": (3514, 1),             # EP_House_MC
+    "panel_farm": (3528, 1),              # EP_Farm_MC
+    "panel_townhall": (3559, 1),          # EP_TOWNHALL_MC
+    "panel_barracks": (3593, 1),          # EP_BARRACKS_MC
+    "panel_dragon_nest": (3594, 1),       # EP_DragonNest_MC
 }
 
 # output name -> (source sprite id, (left, top, right, bottom) in that sprite's PNG)
@@ -78,8 +90,14 @@ CROPS = {
 
 
 def run_ffdec(ffdec, ids, out_dir):
-    cmd = ["java", "-Xmx3g", "-jar", ffdec, "-onerror", "ignore", "-selectid", ",".join(str(i) for i in ids),
-           "-format", "sprite:png", "-export", "sprite", out_dir, SWF]
+    args = ["-onerror", "ignore", "-selectid", ",".join(str(i) for i in ids),
+            "-format", "sprite:png", "-export", "sprite", out_dir, SWF]
+    if os.path.isdir(ffdec):
+        classpath = os.pathsep.join([os.path.join(ffdec, "*"), os.path.join(ffdec, "lib", "*")])
+        cmd = ["java", "-Djava.awt.headless=true", "-Xmx3g", "-cp", classpath,
+               "com.jpexs.decompiler.flash.gui.Main"] + args
+    else:
+        cmd = ["java", "-Djava.awt.headless=true", "-Xmx3g", "-jar", ffdec] + args
     subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=900)
 
 
@@ -95,7 +113,7 @@ def frame_path(out_dir, sprite_id, frame):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--ffdec", required=True, help="path to ffdec.jar")
+    ap.add_argument("--ffdec", required=True, help="path to ffdec.jar or extracted FFDec distribution directory")
     args = ap.parse_args()
     ids = sorted({i for i, _ in SPRITES.values()} | {i for i, _ in CROPS.values()})
     os.makedirs(OUT, exist_ok=True)
