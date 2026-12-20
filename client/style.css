@@ -413,3 +413,15 @@ button, a { font-family: inherit; -webkit-tap-highlight-color: transparent; }
     #zoombar { right: 7px; top: 48%; }
     #toolbar { bottom: calc(var(--safe-bottom) + 8px); }
 }
+
+/* On wide screens the classic BUILD/tools cluster sits opposite the ally cards. */
+@media (min-width: 641px) {
+    #toolbar {
+        top: 4px;
+        bottom: auto;
+        right: 8px;
+        max-width: 410px;
+        justify-content: flex-end;
+        align-items: flex-start;
+    }
+}
