@@ -24,3 +24,5 @@ This note is a working implementation reference. The authoritative evidence is t
 - Existing curated art export table: tools/export_ui.py.
 - The ANALYZE workflow exports ActionScript, symbol linkage, UI text, AS2/AS3 dumps, and a searchable index as the original-flash-ui-source artifact.
 - After inspecting that artifact, document exact script/class names, display object instance names, symbol IDs, source coordinates/depth, and state changes here before implementing the final dock.
+
+Decompilation workflow setup commit: 3bb4dc821954b78526959ce5bf22392be13adb2b. This reference update intentionally retriggers the analysis workflow.
