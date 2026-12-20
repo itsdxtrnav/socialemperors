@@ -95,6 +95,29 @@ async function main() {
     const placed = []; // { item, def, node }
     // Direction each unit last walked in, so it keeps facing that way after a refresh: "id:x,y" -> [facing, mirrored]
     const unitFacing = new Map();
+    // Persist sub-tile unit offsets locally; the server continues storing integer tile anchors.
+    const UNIT_OFFSET_KEY = "social-empires-unit-subtile-offsets-v1";
+    let unitOffsets = {};
+    try { unitOffsets = JSON.parse(localStorage.getItem(UNIT_OFFSET_KEY) || "{}") || {}; } catch { unitOffsets = {}; }
+    const unitOffsetId = (id, x, y) => `${townId}:${Number(id)}:${Number(x)},${Number(y)}`;
+    const clampSubTile = n => Math.max(-0.49, Math.min(0.49, Number(n) || 0));
+    function readUnitOffset(id, x, y) {
+        const value = unitOffsets[unitOffsetId(id, x, y)] || {};
+        return { x: clampSubTile(value.x), y: clampSubTile(value.y) };
+    }
+    function writeUnitOffset(id, fromX, fromY, toX, toY, offsetX, offsetY) {
+        delete unitOffsets[unitOffsetId(id, fromX, fromY)];
+        const x = clampSubTile(offsetX), y = clampSubTile(offsetY);
+        const key = unitOffsetId(id, toX, toY);
+        if (Math.abs(x) < 0.0001 && Math.abs(y) < 0.0001) delete unitOffsets[key];
+        else unitOffsets[key] = { x, y };
+        try { localStorage.setItem(UNIT_OFFSET_KEY, JSON.stringify(unitOffsets)); } catch { /* storage may be unavailable */ }
+    }
+    function tileTargetAt(wx, wy) {
+        const point = worldToTile(wx, wy);
+        const x = Math.round(point.x), y = Math.round(point.y);
+        return { x, y, offsetX: clampSubTile(point.x - x), offsetY: clampSubTile(point.y - y) };
+    }
     let missing = 0;
 
     async function addItem(item) {
@@ -105,6 +128,7 @@ async function main() {
         const w = isUnit ? 1 : Number(def.width) || 1;
         const h = isUnit ? 1 : Number(def.height) || 1;
         const entry = manifest[def.img_name];
+        const subTile = isUnit ? readUnitOffset(item[0], x, y) : { x: 0, y: 0 };
         let node;
 
         if (entry) {
@@ -118,7 +142,7 @@ async function main() {
             if (tex) {
                 node = new PIXI.Sprite(tex);
                 if (isUnit) {
-                    const c = tileCenter(x, y);
+                    const c = tileCenter(x + subTile.x, y + subTile.y);
                     const ax = entry.ax ?? entry.w / 2;
                     node.position.set(c.x - ax, c.y - (entry.ay ?? entry.h - 8));
                     if (kept?.[1]) { node.scale.x = -1; node.x = c.x + ax; }   // mirrored facings are drawn flipped
@@ -129,12 +153,12 @@ async function main() {
             }
         }
         if (!node) {
-            node = placeholder(def, x, y, w, h, isUnit);
+            node = placeholder(def, x, y, w, h, isUnit, subTile.x, subTile.y);
             missing++;
         }
         node.zIndex = (x + y) * 10 + (isUnit ? w + h + 5 : w + h);
         objects.addChild(node);
-        placed.push({ item, def, node, x, y, w, h });
+        placed.push({ item, def, node, x, y, w, h, offsetX: subTile.x, offsetY: subTile.y });
 
         const poly = footprintPolygon(x, y, w, h);
         footprints.poly(poly).stroke({ width: 2, color: 0xffffff, alpha: 0.55 });
@@ -366,7 +390,7 @@ async function main() {
     function drawRings() {
         selectRings.clear();
         for (const u of selection) {
-            const c = tileCenter(u.x, u.y);
+            const c = tileCenter(u.x + (u.offsetX || 0), u.y + (u.offsetY || 0));
             selectRings.ellipse(c.x, c.y, TILE_W * 0.3, TILE_H * 0.3).fill({ color: 0xffffff, alpha: 0.18 }).stroke({ width: 2, color: 0xffffff, alpha: 0.95 });
         }
     }
@@ -416,7 +440,7 @@ async function main() {
     });
 
     // Send every selected unit to the clicked tile, spread over nearby free tiles.
-    async function moveSelection(tx, ty) {
+    async function moveSelection(tx, ty, offsetX = 0, offsetY = 0) {
         const units = selection.slice();
         const taken = new Set();
         const isFree = (x, y) => x >= 0 && y >= 0 && x < MAP_SIZE && y < MAP_SIZE && !taken.has(x + "," + y) &&
@@ -432,7 +456,7 @@ async function main() {
             if (i < 0) break;
             const c = cands.splice(i, 1)[0];
             taken.add(c.x + "," + c.y);
-            jobs.push({ u, x: c.x, y: c.y });
+            jobs.push({ u, x: c.x, y: c.y, offsetX, offsetY });
         }
         if (!jobs.length) { setStatus("No free tile for these units.", true); return; }
         selection = [];
@@ -441,7 +465,7 @@ async function main() {
         const ids = jobs.map(j => ({ id: Number(j.u.item[0]), x: j.x, y: j.y }));
         await runCommand(jobs.length > 1 ? "Moving " + jobs.length + " units…" : "Moving " + jobs[0].u.def.name + "…",
             jobs.map(j => ["move", j.u.x, j.u.y, Number(j.u.item[0]), j.x, j.y, 0, townId, "MouseUsed"]),
-            () => Promise.all(jobs.map(j => animateUnitMove(j.u, j.x, j.y))));
+            () => Promise.all(jobs.map(j => animateUnitMove(j.u, j.x, j.y, j.offsetX, j.offsetY))));
         // Units stay selected after moving, as in the original.
         setSelection(ids.map(d => placed.find(p => p.def.type === "u" && p.x === d.x && p.y === d.y && Number(p.item[0]) === d.id)).filter(Boolean));
     }
@@ -467,7 +491,7 @@ async function main() {
 
         if (buildChoice) {
             const tile = worldToTile(wx, wy);
-            const x = Math.floor(tile.x), y = Math.floor(tile.y);
+            const x = Math.round(tile.x), y = Math.round(tile.y);
             const w = Math.max(1, Number(buildChoice.width) || 1);
             const h = Math.max(1, Number(buildChoice.height) || 1);
             if (x < 0 || y < 0 || x + w > MAP_SIZE || y + h > MAP_SIZE) {
@@ -500,8 +524,8 @@ async function main() {
                 return;
             }
             if (movingItem) {
-                const tile = worldToTile(wx, wy);
-                const x = Math.floor(tile.x), y = Math.floor(tile.y);
+                const target = tileTargetAt(wx, wy);
+                const x = target.x, y = target.y;
                 if (x < 0 || y < 0 || x + movingItem.w > MAP_SIZE || y + movingItem.h > MAP_SIZE) {
                     setStatus("That destination is outside the village.", true);
                     return;
@@ -514,7 +538,7 @@ async function main() {
                 item.node.alpha = 1;
                 movingItem = null;
                 const walkAnimation = item.def.type === "u"
-                    ? () => animateUnitMove(item, x, y)
+                    ? () => animateUnitMove(item, x, y, target.offsetX, target.offsetY)
                     : null;
                 await runCommand("Moving " + item.def.name + "…", [["move", item.x, item.y, Number(item.item[0]), x, y, 0, townId, "MouseUsed"]], walkAnimation);
                 return;
@@ -613,8 +637,8 @@ async function main() {
         if (squareMode) return;
         if (hit?.def?.type === "u") { setSelection([hit]); showBottomPanel(hit); return; }
         if (!hit && selection.length) {
-            const tile = worldToTile(wx, wy);
-            await moveSelection(Math.floor(tile.x), Math.floor(tile.y));
+            const target = tileTargetAt(wx, wy);
+            await moveSelection(target.x, target.y, target.offsetX, target.offsetY);
             return;
         }
         setSelection([]);
@@ -1176,9 +1200,9 @@ async function main() {
         return FACING_BY_SECTOR[sector] || [5, false];
     }
 
-    async function animateUnitMove(item, targetX, targetY) {
-        const from = tileCenter(item.x, item.y);
-        const to = tileCenter(targetX, targetY);
+    async function animateUnitMove(item, targetX, targetY, targetOffsetX = 0, targetOffsetY = 0) {
+        const from = tileCenter(item.x + (item.offsetX || 0), item.y + (item.offsetY || 0));
+        const to = tileCenter(targetX + targetOffsetX, targetY + targetOffsetY);
         const dx = to.x - from.x;
         const dy = to.y - from.y;
         const dist = Math.hypot(dx, dy);
@@ -1243,6 +1267,9 @@ async function main() {
         // Remember the walking direction: the unit stands still facing that way afterwards.
         unitFacing.delete(`${item.item[0]}:${item.x},${item.y}`);
         if (dist > 0) unitFacing.set(`${item.item[0]}:${targetX},${targetY}`, [facing, mirrored]);
+        writeUnitOffset(item.item[0], item.x, item.y, targetX, targetY, targetOffsetX, targetOffsetY);
+        item.offsetX = clampSubTile(targetOffsetX);
+        item.offsetY = clampSubTile(targetOffsetY);
     }
 
     async function runCommand(message, commands, afterSave = null) {
@@ -1345,8 +1372,8 @@ function unitPlaceholder(def, x, y) {
     return c;
 }
 
-function placeholder(def, x, y, w, h, isUnit) {
-    if (isUnit) return unitPlaceholder(def, x, y);
+function placeholder(def, x, y, w, h, isUnit, offsetX = 0, offsetY = 0) {
+    if (isUnit) return unitPlaceholder(def, x + offsetX, y + offsetY);
     const c = new PIXI.Container();
     const g = new PIXI.Graphics();
     const color = isUnit ? 0xc0392b : 0x8e6b3e;
