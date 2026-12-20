@@ -1,0 +1,90 @@
+name: Analyze original Social Empires Flash UI
+
+on:
+  push:
+    branches:
+      - feature/html5-stage2
+    paths:
+      - "client/ORIGINAL_UI_REFERENCE.md"
+      - "client/index.html"
+      - "client/style.css"
+      - "client/js/main.js"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  decompile-original-ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out HTML5 work branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/html5-stage2
+          fetch-depth: 1
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Download full FFDec distribution
+        shell: bash
+        run: |
+          python - <<'PY'
+          import io, json, os, urllib.request, zipfile
+          url = "https://api.github.com/repos/jindrapetrik/jpexs-decompiler/releases/latest"
+          req = urllib.request.Request(url, headers={"User-Agent": "social-empires-ui-analysis"})
+          release = json.load(urllib.request.urlopen(req))
+          asset = next((a for a in release.get("assets", [])
+                        if a["name"].startswith("ffdec_")
+                        and a["name"].endswith(".zip")
+                        and "macosx" not in a["name"].lower()), None)
+          if not asset:
+              raise SystemExit("No full FFDec distribution ZIP found")
+          data = urllib.request.urlopen(asset["browser_download_url"]).read()
+          os.makedirs("ffdec-dist", exist_ok=True)
+          with zipfile.ZipFile(io.BytesIO(data)) as z:
+              z.extractall("ffdec-dist")
+          jars = []
+          for root, _, files in os.walk("ffdec-dist"):
+              if "ffdec.jar" in files:
+                  jars.append(os.path.join(root, "ffdec.jar"))
+          if not jars:
+              raise SystemExit("ffdec.jar not found in distribution")
+          with open("ffdec-jar-path.txt", "w") as f:
+              f.write(jars[0])
+          print("Using", jars[0])
+          PY
+
+      - name: Export ActionScript source, symbol linkage, and UI text
+        shell: bash
+        run: |
+          set -euo pipefail
+          SWF="assets/flash/SocialEmpires0926bsec.swf"
+          FFDEC="$(cat ffdec-jar-path.txt)"
+          mkdir -p flash-ui-analysis/scripts flash-ui-analysis/symbols flash-ui-analysis/texts
+          java -Xmx4g -jar "$FFDEC" -onerror ignore -export script flash-ui-analysis/scripts "$SWF"
+          java -Xmx4g -jar "$FFDEC" -onerror ignore -export symbolClass flash-ui-analysis/symbols "$SWF"
+          java -Xmx4g -jar "$FFDEC" -onerror ignore -export text flash-ui-analysis/texts "$SWF"
+          java -Xmx4g -jar "$FFDEC" -onerror ignore -dumpas2 "$SWF" > flash-ui-analysis/dumpas2.txt
+          java -Xmx4g -jar "$FFDEC" -onerror ignore -dumpas3 "$SWF" > flash-ui-analysis/dumpas3.txt
+          {
+            echo "SWF: $SWF"
+            echo "SWF SHA: $(sha256sum "$SWF" | cut -d' ' -f1)"
+            echo
+            echo "Relevant source matches:"
+            grep -RniE "friend|ally|neighbor|neighbour|town.?hall|criadero|dragon|queue|upgrade|rotate|store|collect|GuiMC|FriendButton|GoalLink" flash-ui-analysis/scripts flash-ui-analysis/symbols flash-ui-analysis/texts || true
+          } > flash-ui-analysis/INDEX.txt
+          find flash-ui-analysis -type f -printf '%p %s bytes\n' | sort >> flash-ui-analysis/INDEX.txt
+
+      - name: Upload decompiled original UI source
+        uses: actions/upload-artifact@v4
+        with:
+          name: original-flash-ui-source
+          path: flash-ui-analysis/
+          if-no-files-found: error
+          retention-days: 7
