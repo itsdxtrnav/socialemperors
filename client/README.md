@@ -31,9 +31,20 @@ Anything without an exported sprite is drawn as a labelled placeholder box.
 
 ## Layout
 
-- `index.html`, `style.css` – page and HUD
+- `index.html`, `style.css` – page and HUD, styled after the original Flash UI (original art from `assets/ui/`)
 - `js/api.js` – server calls (`get_game_config`, `get_player_info`, `command`)
 - `js/iso.js` – isometric projection (108×54 tiles)
+- `js/terrain.js` – land blocks (the original 5×5 grid of 20×20-tile "Expandable Land"), ground variation, ambient flowers and stones
 - `js/main.js` – PixiJS scene, camera and input
 - `vendor/pixi.min.js` – PixiJS 8 (MIT license in `vendor/PIXI-LICENSE.txt`)
 - `assets/sprites/` – exported PNG frames + `manifest.json`
+- `assets/terrain/` – land textures (`<skin>_locked.webp`, `<skin>_owned.webp`), built by `tools/build_terrain.py`
+- `assets/ui/` – HUD, buttons, resource icons and parchment panels exported from the original client by `tools/export_ui.py`
+
+### Regenerating the terrain and UI art
+
+```
+python tools/export_ui.py --ffdec path/to/ffdec.jar
+python tools/export_sprites.py --ffdec path/to/ffdec.jar --names terreno,terrenodesierto,terrenohielo,terrenomar2,terrenomineral,terrenoselva,terrenonubes
+python tools/build_terrain.py
+```

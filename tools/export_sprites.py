@@ -354,7 +354,18 @@ def export_walk(ffdec, name, out_dir, timeout=3000, max_px=100000):
     return name, walk, None
 
 
+# The 20x20-tile land blocks (items 1000-1006) have 4-20 frames of 2160x1080 px each, so they are
+# not exported as sprites: tools/build_terrain.py turns the two frames the game uses into WebP
+# textures in client/assets/terrain/. Export them explicitly with --names if you need them.
+LAND_SPRITES = {"terreno", "terrenodesierto", "terrenohielo", "terrenomar2", "terrenomineral",
+                "terrenonubes", "terrenoselva"}
+
+
 def names_for_items(item_ids=None, only_initial=False, only_units=False):
+    return sorted(n for n in _all_names(item_ids, only_initial, only_units) if n not in LAND_SPRITES)
+
+
+def _all_names(item_ids=None, only_initial=False, only_units=False):
     config = json.load(open(CONFIG, encoding="utf-8"))
     by_id = {int(i["id"]): i for i in config["items"]}
     if only_initial:

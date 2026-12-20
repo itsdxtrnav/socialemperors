@@ -4,24 +4,38 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
     <meta name="mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-capable" content="yes">\n    <meta name="theme-color" content="#352116">\n    <meta name="description" content="Social Empires HTML5 mobile client">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#669c2c">
+    <meta name="description" content="Social Empires HTML5 mobile client">
     <title>Social Empires HTML5</title>
     <link rel="icon" type="image/png" href="/img/icon.gif">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
+    <!-- Top HUD: player rank, level star and experience bar on the left, resources on the right.
+         All icons are the original game's art (assets/ui, exported by tools/export_ui.py). -->
     <div id="hud" hidden>
-        <div id="hud-name"></div>
+        <div id="hud-player">
+            <div id="hud-level" title="Level"><b id="hud-level-num">1</b></div>
+            <div id="hud-info">
+                <div id="hud-name"></div>
+                <div id="hud-xpbar" title="Experience">
+                    <i id="hud-xp-fill"></i>
+                    <span id="hud-xp-text"></span>
+                </div>
+            </div>
+        </div>
         <div id="hud-res">
-            <span title="Coins">🪙 <b id="res-coins">0</b></span>
-            <span title="Wood">🪵 <b id="res-wood">0</b></span>
-            <span title="Stone">🪨 <b id="res-stone">0</b></span>
-            <span title="Food">🍖 <b id="res-food">0</b></span>
+            <span class="res" title="Coins"><img src="assets/ui/ico_gold.png" alt=""><b id="res-coins">0</b></span>
+            <span class="res" title="Wood"><img src="assets/ui/ico_wood.png" alt=""><b id="res-wood">0</b></span>
+            <span class="res" title="Food"><img src="assets/ui/ico_food.png" alt=""><b id="res-food">0</b></span>
+            <span class="res" title="Stone"><img src="assets/ui/ico_stone.png" alt=""><b id="res-stone">0</b></span>
+            <span class="res" title="Cash"><img src="assets/ui/ico_cash.png" alt=""><b id="res-cash">0</b></span>
         </div>
     </div>
     <div id="toolbar" hidden>
-        <button id="btn-center" type="button" title="Center on town hall" aria-label="Center on town hall">⌖</button>
-        <button id="btn-grid" type="button" title="Show grid and footprints" aria-label="Show grid and footprints">▦</button>
+        <button id="btn-center" type="button" title="Center on town hall" aria-label="Center on town hall"></button>
+        <button id="btn-grid" type="button" title="Show grid and footprints" aria-label="Show grid and footprints"></button>
         <a id="btn-flash" href="/play.html" title="Play the Flash version">Flash</a>
     </div>
     <div id="status">Loading…</div>

@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""Export the original Social Empires UI art for the HTML5 client.
+
+The HUD, buttons, resource icons and parchment panels live inside the client
+SWF (assets/flash/SocialEmpires0926bsec.swf) as sprites. This script exports
+them with JPEXS FFDec and writes plain PNGs to client/assets/ui/, so the
+HTML5 client can use the original art instead of drawing its own.
+
+    python tools/export_ui.py --ffdec /path/to/ffdec.jar
+
+Only static art is exported. Text baked into a few sprites (for example the
+"Save" and "Cancel" buttons) is avoided; the client draws labels in HTML.
+"""
+import argparse
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+
+from PIL import Image
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SWF = os.path.join(ROOT, "assets", "flash", "SocialEmpires0926bsec.swf")
+OUT = os.path.join(ROOT, "client", "assets", "ui")
+
+# output name -> (sprite character id in the SWF, frame number)
+SPRITES = {
+    "ico_gold": (4064, 1),
+    "ico_wood": (4062, 1),
+    "ico_stone": (4066, 1),
+    "ico_food": (4069, 1),
+    "ico_mana": (4067, 1),
+    "ico_cash": (506, 1),
+    "btn_blue": (1901, 1),            # blank blue pill button
+    "btn_blue_over": (1901, 2),
+    "btn_blue_wide": (755, 1),
+    "btn_blue_wide_over": (755, 2),
+    "btn_add_cash": (222, 1),
+    "btn_build": (35, 1),             # the red and white BUILD stall sign
+    "panel_frame": (1340, 1),         # wood border + parchment, stretches as a 9-slice
+    "panel_info": (146, 1),           # parchment plaque with the sword emblem
+    "panel_collection": (170, 1),
+    "icon_gift": (41, 1),
+    "icon_achievements": (49, 1),
+    "icon_collections": (104, 1),
+    "icon_collect": (54, 1),          # the white glove used for collect all
+    "icon_news": (110, 1),
+    "tooltip_arrow": (473, 1),
+    "green_tick": (485, 1),
+    "for_sale": (1279, 1),
+    "zoom_slider": (778, 1),
+    "star_off": (3411, 1),
+    "star_on": (3411, 4),
+}
+
+# output name -> (source sprite id, (left, top, right, bottom) in that sprite's PNG)
+CROPS = {
+    "gui_settings": (284, (745, 149, 774, 178)),
+    "gui_music": (284, (774, 149, 803, 178)),
+    "gui_sound": (284, (803, 149, 832, 178)),
+    "gui_shrink": (284, (774, 178, 803, 207)),
+    "gui_pause": (284, (803, 178, 832, 207)),
+    "btn_close": (794, (653, 76, 697, 120)),
+}
+
+
+def run_ffdec(ffdec, ids, out_dir):
+    cmd = ["java", "-Xmx3g", "-jar", ffdec, "-onerror", "ignore", "-selectid", ",".join(str(i) for i in ids),
+           "-format", "sprite:png", "-export", "sprite", out_dir, SWF]
+    subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=900)
+
+
+def frame_path(out_dir, sprite_id, frame):
+    prefix = f"DefineSprite_{sprite_id}_"
+    for name in os.listdir(out_dir):
+        if name == f"DefineSprite_{sprite_id}" or name.startswith(prefix):
+            path = os.path.join(out_dir, name, f"{frame}.png")
+            if os.path.exists(path):
+                return path
+    return None
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--ffdec", required=True, help="path to ffdec.jar")
+    args = ap.parse_args()
+    ids = sorted({i for i, _ in SPRITES.values()} | {i for i, _ in CROPS.values()})
+    os.makedirs(OUT, exist_ok=True)
+    failed = []
+    with tempfile.TemporaryDirectory(prefix="se_ui_") as tmp:
+        run_ffdec(args.ffdec, ids, tmp)
+        for name, (sid, frame) in SPRITES.items():
+            src = frame_path(tmp, sid, frame)
+            if not src:
+                failed.append(name)
+                continue
+            im = Image.open(src).convert("RGBA")
+            box = im.getchannel("A").getbbox()
+            if box:
+                im = im.crop(box)
+            im.save(os.path.join(OUT, name + ".png"), optimize=True)
+        for name, (sid, box) in CROPS.items():
+            src = frame_path(tmp, sid, 1)
+            if not src:
+                failed.append(name)
+                continue
+            Image.open(src).convert("RGBA").crop(box).save(os.path.join(OUT, name + ".png"), optimize=True)
+    print(f"Exported {len(SPRITES) + len(CROPS) - len(failed)} UI images to {os.path.relpath(OUT, ROOT)}")
+    if failed:
+        print("Missing:", ", ".join(failed))
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

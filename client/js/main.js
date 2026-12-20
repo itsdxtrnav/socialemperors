@@ -1,5 +1,6 @@
 import * as api from "./api.js";
 import { TILE_W, TILE_H, MAP_SIZE, tileTop, tileCenter, worldToTile, footprintAnchor, footprintPolygon } from "./iso.js";
+import { SKIN_COLORS, buildTerrain, planDecor } from "./terrain.js";
 
 const SPRITES = "assets/sprites/";
 const UNIT_IDLE_FRAME = 5;
@@ -37,7 +38,7 @@ async function main() {
     const app = new PIXI.Application();
     await app.init({
         resizeTo: window,
-        background: 0x5f9640,
+        background: SKIN_COLORS[Number(map.skin) || 0] ?? SKIN_COLORS[0],
         antialias: false,
         resolution: Math.min(window.devicePixelRatio || 1, 2),
         autoDensity: true,
@@ -53,12 +54,18 @@ async function main() {
     footprints.visible = false;
     const objects = new PIXI.Container();
     objects.sortableChildren = true;
-    world.addChild(ground, footprints, objects);
+    const ambient = new PIXI.Container();   // flowers and stones, hidden under anything built on top
+    ambient.sortableChildren = true;
+    world.addChild(ground, ambient, footprints, objects);
 
     drawGround(ground);
-    const terrainLoaded = await addTerrainTexture(world, map.skin);
-    // drawGround is only a fallback; leaving it visible would cover the exported terrain.
-    ground.visible = !terrainLoaded;
+    // The original land blocks plus soft ground variation. Falls back to the flat diamond.
+    const terrain = await buildTerrain(Number(map.skin) || 0, map.expansions);
+    if (terrain) {
+        world.addChildAt(terrain.land, 0);
+        world.addChildAt(terrain.patches, 1);
+        ground.visible = false;
+    }
 
     // ---- Items ----------------------------------------------------------
     const textures = new Map(); // "img/frame" -> Texture | null
@@ -121,8 +128,35 @@ async function main() {
         footprints.poly(poly).stroke({ width: 2, color: 0xffffff, alpha: 0.55 });
     }
 
+    // ---- Ambient decoration (original flower and stone sprites) -------------
+    const decor = [];
+    async function addAmbient() {
+        if (!terrain) return;
+        for (const spot of planDecor(terrain.blocks)) {
+            const entry = manifest[spot.img];
+            const tex = entry && await frameTexture(spot.img, 1);
+            if (!tex) continue;
+            const node = new PIXI.Sprite(tex);
+            const a = footprintAnchor(spot.x, spot.y, 1, 1);
+            node.position.set(a.left, a.bottom - entry.h);
+            node.zIndex = spot.x + spot.y;
+            ambient.addChild(node);
+            decor.push({ ...spot, node });
+        }
+    }
+    function updateAmbient() {
+        const taken = new Set();
+        for (const p of placed) {
+            if (p.def.type === "u") continue;
+            for (let dx = 0; dx < p.w; dx++) for (let dy = 0; dy < p.h; dy++) taken.add((p.x + dx) + "," + (p.y + dy));
+        }
+        for (const d of decor) d.node.visible = !taken.has(d.x + "," + d.y);
+    }
+
     setStatus("Drawing village…");
     await Promise.all(map.items.map(addItem));
+    await addAmbient();
+    updateAmbient();
     setStatus("");
 
     async function refreshVillage() {
@@ -140,28 +174,36 @@ async function main() {
         placed.length = 0;
         missing = 0;
         await Promise.all(map.items.map(addItem));
+        updateAmbient();
 
-        for (const resource of ["coins", "wood", "stone", "food"]) {
-            const el = document.getElementById("res-" + resource);
-            if (el) el.textContent = Number(map[resource] || 0).toLocaleString();
-        }
-        const name = document.getElementById("hud-name");
-        if (name) {
-            name.textContent =
-                `${info.playerInfo.map_names?.[info.playerInfo.default_map] ?? session.name} · Lv ${map.level}`;
-        }
+        updateHud();
         window.__se = { app, world, view, placed, centerOn, missing, animateUnitMove };
     }
 
     // ---- HUD ------------------------------------------------------------
-    const hud = document.getElementById("hud");
-    hud.hidden = false;
-    document.getElementById("toolbar").hidden = false;
-    document.getElementById("hud-name").textContent =
-        `${info.playerInfo.map_names?.[info.playerInfo.default_map] ?? session.name} · Lv ${map.level}`;
-    for (const r of ["coins", "wood", "stone", "food"]) {
-        document.getElementById("res-" + r).textContent = Number(map[r]).toLocaleString();
+    function updateHud() {
+        const levels = config.levels || [];
+        const level = Number(map.level) || 1;
+        const rank = levels[level - 1]?.name;
+        const town = info.playerInfo.map_names?.[info.playerInfo.default_map] ?? session.name;
+        document.getElementById("hud-name").textContent = rank ? `${town} · ${rank}` : String(town);
+        document.getElementById("hud-level-num").textContent = level;
+        // Experience bar: progress between this level's requirement and the next one.
+        const xp = Number(map.xp) || 0;
+        const from = Number(levels[level - 1]?.exp_required) || 0;
+        const to = levels[level] ? Number(levels[level].exp_required) : null;
+        const pct = to ? Math.max(0, Math.min(1, (xp - from) / (to - from))) : 1;
+        document.getElementById("hud-xp-fill").style.width = (pct * 100).toFixed(1) + "%";
+        document.getElementById("hud-xp-text").textContent = to ? `${xp.toLocaleString()} / ${to.toLocaleString()}` : xp.toLocaleString();
+        const amounts = { coins: map.coins, wood: map.wood, stone: map.stone, food: map.food, cash: info.playerInfo.cash };
+        for (const [name, value] of Object.entries(amounts)) {
+            const el = document.getElementById("res-" + name);
+            if (el) el.textContent = (Number(value) || 0).toLocaleString();
+        }
     }
+    document.getElementById("hud").hidden = false;
+    document.getElementById("toolbar").hidden = false;
+    updateHud();
 
     // ---- Camera: drag to pan, wheel / pinch to zoom -----------------------
     const view = { x: 0, y: 0, scale: 0.5 };
@@ -405,11 +447,53 @@ async function main() {
         }
 
         if (!hit) return;
-        tip.textContent = hit.def.name + (hit.w > 1 || hit.h > 1 ? ` (${hit.w}×${hit.h})` : "") + ` — tile ${hit.x},${hit.y}`;
+        showInfo(hit);
         tip.style.display = "block";
-        tip.style.left = Math.min(e.clientX + 12, window.innerWidth - 230) + "px";
-        tip.style.top = e.clientY + 12 + "px";
+        const width = tip.offsetWidth, height = tip.offsetHeight;
+        tip.style.left = Math.max(8, Math.min(e.clientX + 12, window.innerWidth - width - 8)) + "px";
+        tip.style.top = Math.max(8, Math.min(e.clientY + 12, window.innerHeight - height - 8)) + "px";
     });
+
+    // Parchment info plaque, like the original unit and building tooltips.
+    function showInfo(hit) {
+        const def = hit.def;
+        const isUnit = def.type === "u";
+        const main = document.createElement("div");
+        main.className = "info-main";
+        const thumb = document.createElement("img");
+        thumb.className = "info-thumb";
+        thumb.alt = "";
+        thumb.src = thumbUrl(def);
+        thumb.onerror = () => thumb.remove();
+        const text = document.createElement("div");
+        const title = document.createElement("div");
+        title.className = "info-title";
+        title.textContent = def.name;
+        const sub = document.createElement("div");
+        sub.className = "info-sub";
+        sub.textContent = isUnit ? `Unit · tile ${hit.x},${hit.y}` : `Building · ${hit.w}×${hit.h} · tile ${hit.x},${hit.y}`;
+        text.append(title, sub);
+        main.append(thumb, text);
+        const stats = document.createElement("div");
+        stats.className = "info-stats";
+        for (const [label, key] of [["HP", "life"], ["ATTACK", "attack"], ["DEFENSE", "defense"]]) {
+            const value = Number(def[key]);
+            if (!value) continue;
+            const box = document.createElement("span");
+            const b = document.createElement("b");
+            b.textContent = value.toLocaleString();
+            const small = document.createElement("small");
+            small.textContent = label;
+            box.append(b, small);
+            stats.appendChild(box);
+        }
+        tip.replaceChildren(main);
+        if (stats.childElementCount) tip.appendChild(stats);
+    }
+
+    function thumbUrl(def) {
+        return `/default01.static.socialpointgames.com/static/socialempires/buildingthumbs/${encodeURIComponent(def.img_name)}.jpg`;
+    }
 
     function pickItem(wx, wy) {
         const t = worldToTile(wx, wy);
@@ -451,16 +535,24 @@ async function main() {
     const store = document.createElement("section");
     store.id = "store-panel";
     store.hidden = true;
-    store.innerHTML = '<header><strong>Build</strong><button type="button" id="store-close" aria-label="Close">×</button></header><label for="store-category">Category</label><select id="store-category"></select><div id="store-items"></div><p id="store-hint">Choose a building, then tap an empty tile to place it.</p>';
+    store.innerHTML = '<div class="store-sign" aria-hidden="true"></div><button type="button" id="store-close" aria-label="Close"></button><nav id="store-tabs"></nav><select id="store-category" aria-label="Category"></select><div id="store-items"></div><p id="store-hint">Choose a building, then tap an empty tile to place it.</p>';
     document.body.appendChild(store);
     const categorySelect = store.querySelector("#store-category");
     const storeItems = store.querySelector("#store-items");
     const categories = Object.values(config.categories || {}).filter(c => c && c.id && Array.isArray(c.sub));
+    const tabs = store.querySelector("#store-tabs");
     for (const category of categories) {
         const option = document.createElement("option");
         option.value = String(category.id);
         option.textContent = category.name;
         categorySelect.appendChild(option);
+        const tab = document.createElement("button");
+        tab.type = "button";
+        tab.className = "store-tab";
+        tab.dataset.category = String(category.id);
+        tab.textContent = category.name;
+        tab.onclick = () => { categorySelect.value = tab.dataset.category; renderStore(); };
+        tabs.appendChild(tab);
     }
     function renderStore() {
         const categoryId = Number(categorySelect.value || 1);
@@ -476,7 +568,32 @@ async function main() {
             row.type = "button";
             row.className = "store-item";
             const resource = ({ w: "Wood", s: "Stone", g: "Coins", f: "Food", c: "Cash" })[def.cost_type] || "Resources";
-            row.textContent = `${def.name} · ${Number(def.cost || 0).toLocaleString()} ${resource} · Lv ${Number(def.min_level || 1)}`;
+            const icon = ({ w: "ico_wood", s: "ico_stone", g: "ico_gold", f: "ico_food", c: "ico_cash" })[def.cost_type];
+            const thumb = document.createElement("img");
+            thumb.className = "thumb";
+            thumb.alt = "";
+            thumb.loading = "lazy";
+            thumb.src = thumbUrl(def);
+            thumb.onerror = () => { thumb.style.visibility = "hidden"; };
+            const name = document.createElement("span");
+            name.className = "name";
+            name.textContent = def.name;
+            const cost = document.createElement("span");
+            cost.className = "cost";
+            if (icon) {
+                const img = document.createElement("img");
+                img.src = `assets/ui/${icon}.png`;
+                img.alt = resource;
+                cost.appendChild(img);
+            }
+            const amount = document.createElement("b");
+            amount.textContent = Number(def.cost || 0).toLocaleString();
+            cost.appendChild(amount);
+            const lvl = document.createElement("span");
+            lvl.className = "lvl";
+            lvl.textContent = `Level ${Number(def.min_level || 1)}`;
+            row.title = `${def.name} · ${amount.textContent} ${resource}`;
+            row.append(thumb, name, cost, lvl);
             row.disabled = Number(def.cost || 0) > (def.cost_type === "w" ? Number(map.wood) : def.cost_type === "s" ? Number(map.stone) : def.cost_type === "g" ? Number(map.coins) : def.cost_type === "f" ? Number(map.food) : Number(info.playerInfo.cash));
             row.onclick = () => {
                 buildChoice = def;
@@ -488,7 +605,13 @@ async function main() {
             };
             storeItems.appendChild(row);
         }
-        if (!available.length) storeItems.textContent = "No buildings available in this category at your level.";
+        if (!available.length) {
+            const empty = document.createElement("p");
+            empty.className = "store-empty";
+            empty.textContent = "No buildings available in this category at your level.";
+            storeItems.appendChild(empty);
+        }
+        for (const tab of tabs.children) tab.classList.toggle("on", tab.dataset.category === categorySelect.value);
     }
     function setModeButtons() {
         moveBtn.classList.toggle("on", interactionMode === "move");
@@ -685,7 +808,9 @@ function makeButton(label, id) {
     const button = document.createElement("button");
     button.type = "button";
     button.id = id;
+    button.className = "pill";
     button.textContent = label;
+    button.setAttribute("aria-label", label);
     return button;
 }
 
@@ -695,42 +820,6 @@ function drawGround(g) {
     // Keep a plain fallback underneath the textured terrain in case the image cannot load.
     g.poly(corners.flatMap(c => [c.x, c.y])).fill(0x77b24a);
     g.poly(corners.flatMap(c => [c.x, c.y])).stroke({ width: 6, color: 0x3d6b25 });
-}
-
-async function addTerrainTexture(world, skin = 0) {
-    // The all-sprite export includes the original isometric terrain textures.
-    // Each is a repeatable 20x20-tile patch, so tile it across the 100x100 map.
-    const terrainSprites = ["terreno", "terrenodesierto", "terrenomineral", "terrenohielo", "terrenoselva"];
-    const terrainFiles = ["CESPED.jpg", "DESIERTO.jpg", "MINERAL.jpg", "NIEVE.jpg", "SELVA.jpg"];
-    const index = Number(skin);
-    const spriteName = terrainSprites[index] || terrainSprites[0];
-    const fallbackFile = terrainFiles[index] || terrainFiles[0];
-    let texture = null;
-
-    try {
-        texture = await PIXI.Assets.load(SPRITES + spriteName + "/1.png");
-    } catch (error) {
-        console.warn("Exported terrain unavailable; trying original terrain texture.", spriteName, error);
-        try {
-            texture = await PIXI.Assets.load("/default01.static.socialpointgames.com/static/socialempires/assets/images_new/" + fallbackFile);
-        } catch (fallbackError) {
-            console.warn("Could not load terrain texture; using flat fallback.", fallbackError);
-            return false;
-        }
-    }
-
-    const width = MAP_SIZE * TILE_W;
-    const height = MAP_SIZE * TILE_H;
-    const tiling = new PIXI.TilingSprite({ texture, width, height });
-    tiling.position.set(-width / 2, 0);
-    const corners = [tileTop(0, 0), tileTop(MAP_SIZE, 0), tileTop(MAP_SIZE, MAP_SIZE), tileTop(0, MAP_SIZE)];
-    const mask = new PIXI.Graphics();
-    mask.poly(corners.flatMap(c => [c.x, c.y])).fill(0xffffff);
-    world.addChildAt(tiling, 0);
-    world.addChild(mask);
-    tiling.mask = mask;
-    mask.renderable = false;
-    return true;
 }
 
 function unitPlaceholder(def, x, y) {

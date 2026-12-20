@@ -9176,55 +9176,6 @@
   "h": 193,
   "w": 216
  },
- "terreno": {
-  "ax": -0.0,
-  "ay": -0.0,
-  "frames": 4,
-  "h": 1080,
-  "w": 2160
- },
- "terrenodesierto": {
-  "ax": -0.0,
-  "ay": -0.0,
-  "frames": 14,
-  "h": 1095,
-  "w": 2205
- },
- "terrenohielo": {
-  "ax": -0.0,
-  "ay": -0.0,
-  "frames": 14,
-  "h": 1094,
-  "w": 2171
- },
- "terrenomar2": {
-  "ax": -0.0,
-  "ay": -0.0,
-  "frames": 14,
-  "h": 1082,
-  "w": 2164
- },
- "terrenomineral": {
-  "ax": -0.0,
-  "ay": -0.0,
-  "frames": 20,
-  "h": 1083,
-  "w": 2164
- },
- "terrenonubes": {
-  "ax": -0.0,
-  "ay": -0.0,
-  "frames": 5,
-  "h": 1080,
-  "w": 2160
- },
- "terrenoselva": {
-  "ax": -0.0,
-  "ay": -0.0,
-  "frames": 14,
-  "h": 1085,
-  "w": 2164
- },
  "thor": {
   "ax": 48.1,
   "ay": 85.1,
