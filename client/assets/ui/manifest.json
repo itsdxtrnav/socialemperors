@@ -1,0 +1,395 @@
+{
+  "source": "assets/flash/SocialEmpires0926bsec.swf",
+  "coordinate_unit": "px",
+  "images": {
+    "ico_gold": {
+      "symbol_id": 4064,
+      "frame": 1,
+      "width": 31,
+      "height": 19
+    },
+    "ico_wood": {
+      "symbol_id": 4062,
+      "frame": 1,
+      "width": 29,
+      "height": 25
+    },
+    "ico_stone": {
+      "symbol_id": 4066,
+      "frame": 1,
+      "width": 39,
+      "height": 20
+    },
+    "ico_food": {
+      "symbol_id": 4069,
+      "frame": 1,
+      "width": 33,
+      "height": 17
+    },
+    "ico_mana": {
+      "symbol_id": 4067,
+      "frame": 1,
+      "width": 21,
+      "height": 20
+    },
+    "ico_cash": {
+      "symbol_id": 506,
+      "frame": 1,
+      "width": 47,
+      "height": 28
+    },
+    "btn_blue": {
+      "symbol_id": 1901,
+      "frame": 1,
+      "width": 116,
+      "height": 40
+    },
+    "btn_blue_over": {
+      "symbol_id": 1901,
+      "frame": 2,
+      "width": 116,
+      "height": 40
+    },
+    "btn_blue_wide": {
+      "symbol_id": 755,
+      "frame": 1,
+      "width": 160,
+      "height": 40
+    },
+    "btn_blue_wide_over": {
+      "symbol_id": 755,
+      "frame": 2,
+      "width": 160,
+      "height": 40
+    },
+    "btn_add_cash": {
+      "symbol_id": 222,
+      "frame": 1,
+      "width": 118,
+      "height": 33
+    },
+    "btn_build": {
+      "symbol_id": 35,
+      "frame": 1,
+      "width": 63,
+      "height": 68
+    },
+    "panel_frame": {
+      "symbol_id": 1340,
+      "frame": 1,
+      "width": 735,
+      "height": 563
+    },
+    "panel_info": {
+      "symbol_id": 146,
+      "frame": 1,
+      "width": 580,
+      "height": 146
+    },
+    "panel_collection": {
+      "symbol_id": 170,
+      "frame": 1,
+      "width": 310,
+      "height": 63
+    },
+    "icon_gift": {
+      "symbol_id": 41,
+      "frame": 1,
+      "width": 44,
+      "height": 40
+    },
+    "icon_achievements": {
+      "symbol_id": 49,
+      "frame": 1,
+      "width": 43,
+      "height": 46
+    },
+    "icon_collections": {
+      "symbol_id": 104,
+      "frame": 1,
+      "width": 46,
+      "height": 44
+    },
+    "icon_collect": {
+      "symbol_id": 54,
+      "frame": 1,
+      "width": 45,
+      "height": 41
+    },
+    "icon_news": {
+      "symbol_id": 110,
+      "frame": 1,
+      "width": 49,
+      "height": 48
+    },
+    "tooltip_arrow": {
+      "symbol_id": 473,
+      "frame": 1,
+      "width": 133,
+      "height": 24
+    },
+    "green_tick": {
+      "symbol_id": 485,
+      "frame": 1,
+      "width": 88,
+      "height": 100
+    },
+    "for_sale": {
+      "symbol_id": 1279,
+      "frame": 1,
+      "width": 148,
+      "height": 146
+    },
+    "zoom_slider": {
+      "symbol_id": 778,
+      "frame": 1,
+      "width": 30,
+      "height": 171
+    },
+    "star_off": {
+      "symbol_id": 3411,
+      "frame": 1,
+      "width": 176,
+      "height": 53
+    },
+    "star_on": {
+      "symbol_id": 3411,
+      "frame": 4,
+      "width": 170,
+      "height": 47
+    },
+    "btn_glove": {
+      "symbol_id": 54,
+      "frame": 1,
+      "width": 45,
+      "height": 41
+    },
+    "btn_move": {
+      "symbol_id": 419,
+      "frame": 10,
+      "width": 48,
+      "height": 36
+    },
+    "daily_bonus": {
+      "symbol_id": 831,
+      "frame": 1,
+      "width": 78,
+      "height": 72
+    },
+    "hud_base": {
+      "symbol_id": 284,
+      "frame": 1,
+      "width": 822,
+      "height": 654,
+      "class_name": "GuiMC",
+      "bounds": [
+        -3.05,
+        -523.95,
+        765.95,
+        80.45
+      ],
+      "ax": 3.05,
+      "ay": 523.95
+    },
+    "bottom_dock": {
+      "symbol_id": 154,
+      "frame": 1,
+      "width": 769,
+      "height": 410,
+      "class_name": "Symbol1",
+      "bounds": [
+        -2.05,
+        -238.85,
+        766.95,
+        127.45
+      ],
+      "ax": 2.05,
+      "ay": 238.85
+    },
+    "friends_window": {
+      "symbol_id": 430,
+      "frame": 1,
+      "width": 579,
+      "height": 49,
+      "class_name": "MenuTabFriendsMC",
+      "bounds": [
+        0.96,
+        42.97,
+        587.04,
+        95.25
+      ],
+      "ax": -0.96,
+      "ay": -42.97
+    },
+    "friend_card": {
+      "symbol_id": 3382,
+      "frame": 1,
+      "width": 88,
+      "height": 120,
+      "class_name": "FriendButtonMC",
+      "bounds": [
+        -0.13,
+        -2.15,
+        90.75,
+        121.0
+      ],
+      "ax": 0.13,
+      "ay": 2.15
+    },
+    "detail_panel_base": {
+      "symbol_id": 146,
+      "frame": 1,
+      "width": 580,
+      "height": 146,
+      "class_name": "RecuadroInfoMC",
+      "bounds": [
+        -24.05,
+        2.0,
+        555.95,
+        148.0
+      ],
+      "ax": 24.05,
+      "ay": -2.0
+    },
+    "panel_house": {
+      "symbol_id": 3514,
+      "frame": 1,
+      "width": 576,
+      "height": 240,
+      "class_name": "EP_House_MC",
+      "bounds": [
+        0.0,
+        -112.69,
+        575.5,
+        125.0
+      ],
+      "ax": -0.0,
+      "ay": 112.69
+    },
+    "panel_farm": {
+      "symbol_id": 3528,
+      "frame": 1,
+      "width": 578,
+      "height": 245,
+      "class_name": "EP_Farm_MC",
+      "bounds": [
+        0.0,
+        -115.39,
+        577.5,
+        125.0
+      ],
+      "ax": -0.0,
+      "ay": 115.39
+    },
+    "panel_townhall": {
+      "symbol_id": 3559,
+      "frame": 1,
+      "width": 579,
+      "height": 262,
+      "class_name": "EP_TOWNHALL_MC",
+      "bounds": [
+        0.0,
+        -131.52,
+        579.0,
+        123.5
+      ],
+      "ax": -0.0,
+      "ay": 131.52
+    },
+    "panel_barracks": {
+      "symbol_id": 3593,
+      "frame": 1,
+      "width": 578,
+      "height": 257,
+      "class_name": "EP_BARRACKS_MC",
+      "bounds": [
+        0.0,
+        -126.42,
+        577.5,
+        126.0
+      ],
+      "ax": -0.0,
+      "ay": 126.42
+    },
+    "panel_dragon_nest": {
+      "symbol_id": 3594,
+      "frame": 1,
+      "width": 531,
+      "height": 112,
+      "class_name": "EP_DragonNest_MC",
+      "bounds": [
+        0.0,
+        16.0,
+        187.6,
+        113.89
+      ],
+      "ax": -0.0,
+      "ay": -16.0
+    },
+    "gui_settings": {
+      "width": 29,
+      "height": 29,
+      "cropped": true
+    },
+    "gui_music": {
+      "width": 29,
+      "height": 29,
+      "cropped": true
+    },
+    "gui_sound": {
+      "width": 29,
+      "height": 29,
+      "cropped": true
+    },
+    "gui_shrink": {
+      "width": 29,
+      "height": 29,
+      "cropped": true
+    },
+    "gui_pause": {
+      "width": 29,
+      "height": 29,
+      "cropped": true
+    },
+    "btn_close": {
+      "width": 44,
+      "height": 44,
+      "cropped": true
+    },
+    "gui_tools": {
+      "width": 29,
+      "height": 29,
+      "cropped": true
+    },
+    "hud_resources": {
+      "width": 263,
+      "height": 88,
+      "cropped": true
+    },
+    "hud_empire": {
+      "width": 264,
+      "height": 90,
+      "cropped": true
+    },
+    "zoom_plus": {
+      "width": 30,
+      "height": 26,
+      "cropped": true
+    },
+    "zoom_thumb": {
+      "width": 30,
+      "height": 13,
+      "cropped": true
+    },
+    "zoom_track": {
+      "width": 14,
+      "height": 114,
+      "cropped": true
+    },
+    "zoom_minus": {
+      "width": 30,
+      "height": 12,
+      "cropped": true
+    }
+  }
+}
