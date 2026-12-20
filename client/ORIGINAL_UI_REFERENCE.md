@@ -46,3 +46,5 @@ Decompiled from the SWF on 2026-12-20 using JPEXS FFDec. Symbol IDs were cross-c
 
 `tools/export_ui.py` now includes exports for `GuiMC`, `Symbol1`, the FriendsWindow and FriendButton symbols, RecuadroInfo, and the five panel classes above. `.github/workflows/analyze-original-flash-ui.yml` now also exports these images using the full FFDec distribution and commits them to `feature/html5-stage2`. The first export run will confirm whether all selected movieclips render through FFDec; dimensions and child placement will be recorded after inspecting the PNGs.
 
+
+FFDec download retry: the first artwork-export action run hit the unauthenticated GitHub API rate limit; the workflow now authenticates release metadata lookup with its built-in Actions token. No personal token is stored in the repository. This doc touch reruns the source-art export.
