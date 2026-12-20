@@ -32,6 +32,8 @@ async function main() {
     let interactionMode = "inspect";
     let movingItem = null;
     let selectedWorker = null;
+    let selectedPanelItem = null;
+    let bottomPanelState = "closed"; // closed | building | friends
     let busy = false;
 
     // ---- Pixi app -------------------------------------------------------
@@ -177,7 +179,7 @@ async function main() {
         updateAmbient();
 
         updateHud();
-        window.__se = { app, world, view, placed, centerOn, missing, animateUnitMove };
+        window.__se = { app, world, view, placed, centerOn, missing, animateUnitMove, openFriendsPanel: () => { bottomPanelState = "friends"; bottomPanel.hidden = false; bottomPanel.dataset.state = "friends"; bottomPanelContent.replaceChildren(); const message = document.createElement("div"); message.className = "bottom-panel-empty"; message.textContent = "Friends panel is ready; connect accepted-friends data to populate it."; bottomPanelContent.appendChild(message); }, closeBottomPanel };
     }
 
     // ---- HUD ------------------------------------------------------------
@@ -481,11 +483,8 @@ async function main() {
         }
 
         if (!hit) return;
-        showInfo(hit);
-        tip.style.display = "block";
-        const width = tip.offsetWidth, height = tip.offsetHeight;
-        tip.style.left = Math.max(8, Math.min(e.clientX + 12, window.innerWidth - width - 8)) + "px";
-        tip.style.top = Math.max(8, Math.min(e.clientY + 12, window.innerHeight - height - 8)) + "px";
+        if (!hit) { closeBottomPanel(); return; }
+        showBottomPanel(hit);
     });
 
     // Parchment info plaque, like the original unit and building tooltips.
@@ -526,9 +525,154 @@ async function main() {
     }
 
     function thumbUrl(def) {
-        return `/default01.static.socialpointgames.com/static/socialempires/buildingthumbs/${encodeURIComponent(def.img_name)}.jpg`;
+        // Use the PNG exported from the original SWF, never a CDN thumbnail or CSS substitute.
+        return SPRITES + encodeURIComponent(def.img_name) + "/1.png";
     }
 
+    const bottomPanel = document.getElementById("bottom-panel");
+    const bottomPanelContent = document.getElementById("bottom-panel-content");
+    function closeBottomPanel() {
+        selectedPanelItem = null;
+        bottomPanelState = "closed";
+        bottomPanel.hidden = true;
+        bottomPanelContent.replaceChildren();
+    }
+    document.getElementById("bottom-panel-close").onclick = closeBottomPanel;
+
+    function panelAction(label, onClick, icon = null) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "bottom-action";
+        if (icon) {
+            const image = document.createElement("img");
+            image.src = "assets/ui/" + icon + ".png";
+            image.alt = "";
+            button.appendChild(image);
+        }
+        const text = document.createElement("span");
+        text.textContent = label;
+        button.appendChild(text);
+        if (onClick) button.onclick = onClick;
+        return button;
+    }
+
+    function showBottomPanel(hit) {
+        selectedPanelItem = hit;
+        bottomPanelState = "building";
+        bottomPanel.hidden = false;
+        bottomPanel.dataset.state = bottomPanelState;
+        bottomPanelContent.replaceChildren();
+
+        const def = hit.def;
+        const isUnit = def.type === "u";
+        const visual = document.createElement("div");
+        visual.className = "bottom-item-visual";
+        const art = document.createElement("img");
+        art.alt = def.name;
+        const frameCount = manifest[def.img_name]?.frames || 1;
+        const frame = isUnit ? Math.min(UNIT_IDLE_FRAME, frameCount)
+            : (Number(hit.item[3] || 0) % 2 === 1 && frameCount > 1 ? 2 : 1);
+        art.src = SPRITES + encodeURIComponent(def.img_name) + "/" + frame + ".png";
+        art.onerror = () => art.remove();
+        visual.appendChild(art);
+        if (!isUnit && Number(def.life) > 0) {
+            const hp = document.createElement("div");
+            hp.className = "bottom-item-hp";
+            hp.textContent = Number(def.life).toLocaleString() + "/" + Number(def.life).toLocaleString();
+            visual.appendChild(hp);
+        }
+        bottomPanelContent.appendChild(visual);
+
+        const main = document.createElement("div");
+        main.className = "bottom-panel-main";
+        const title = document.createElement("div");
+        title.className = "bottom-panel-title";
+        title.textContent = def.name;
+        const subtitle = document.createElement("div");
+        subtitle.className = "bottom-panel-subtitle";
+        subtitle.textContent = isUnit ? "Unit details" : "Building";
+        main.append(title, subtitle);
+
+        const actions = document.createElement("div");
+        actions.className = "bottom-panel-actions";
+        if (isUnit) {
+            for (const pair of [["Attack", "attack"], ["Defense", "defense"], ["Speed", "velocity"]]) {
+                const value = Number(def[pair[1]]);
+                if (!value) continue;
+                const stat = document.createElement("span");
+                stat.className = "bottom-panel-stat";
+                stat.textContent = pair[0] + ": " + value;
+                actions.appendChild(stat);
+            }
+        } else {
+            const trainIds = String(def.trains || "").split(/[;,\s]+/).map(Number).filter(Boolean);
+            const trainDefs = trainIds.map(id => itemDefs.get(id)).filter(Boolean);
+            for (const unitDef of trainDefs) {
+                const choice = document.createElement("button");
+                choice.type = "button";
+                choice.className = "bottom-unit-choice";
+                const portrait = document.createElement("img");
+                portrait.alt = "";
+                portrait.src = SPRITES + encodeURIComponent(unitDef.img_name) + "/" + Math.min(UNIT_IDLE_FRAME, manifest[unitDef.img_name]?.frames || 1) + ".png";
+                portrait.onerror = () => portrait.remove();
+                const name = document.createElement("span");
+                name.textContent = unitDef.name;
+                const cost = document.createElement("span");
+                const costType = unitDef.cost_type || "f";
+                const iconName = ({w:"ico_wood",s:"ico_stone",g:"ico_gold",f:"ico_food",c:"ico_cash"})[costType] || "ico_food";
+                const costIcon = document.createElement("img");
+                costIcon.src = "assets/ui/" + iconName + ".png";
+                costIcon.alt = "";
+                cost.append(costIcon, document.createTextNode(Number(unitDef.cost || 0).toLocaleString()));
+                choice.append(portrait, name, cost);
+                const resource = costType === "w" ? map.wood : costType === "s" ? map.stone : costType === "g" ? map.coins : costType === "c" ? info.playerInfo.cash : map.food;
+                choice.disabled = Number(resource || 0) < Number(unitDef.cost || 0);
+                choice.onclick = async () => {
+                    const free = findFreeTile(hit.x, hit.y, hit.w, hit.h, placed);
+                    if (!free) { setStatus("No free tile near this building.", true); return; }
+                    await runCommand("Training " + unitDef.name + "…", [["buy", Number(unitDef.id), free.x, free.y, 0, townId, 0, 1, unitDef.type]]);
+                };
+                actions.appendChild(choice);
+            }
+
+            const workplace = Number(def.unit_capacity || 0) > 0 &&
+                [121,122,123,124,125,126,127,128].includes(Number(def.subcat_functional));
+            const assigned = Array.isArray(hit.item?.[6]) ? hit.item[6] : [];
+            if (workplace) {
+                const count = document.createElement("span");
+                count.className = "bottom-panel-stat";
+                count.textContent = "Workers " + assigned.length + "/" + Number(def.unit_capacity);
+                actions.appendChild(count);
+                actions.appendChild(panelAction("Assign worker", () => {
+                    interactionMode = "workers";
+                    selectedWorker = null;
+                    setModeButtons();
+                    setStatus("Select a Villager, then this workplace to assign it.");
+                }, "ico_food"));
+                const workerId = assigned.find(id => itemDefs.get(Number(id))?.type === "u");
+                if (workerId !== undefined) {
+                    actions.appendChild(panelAction("Remove worker", async () => {
+                        const free = findFreeTile(hit.x, hit.y, hit.w, hit.h, placed);
+                        if (!free) { setStatus("No free tile nearby.", true); return; }
+                        await runCommand("Removing villager from " + def.name + "…", [["pop_unit", hit.x, hit.y, townId, Number(workerId), free.x, free.y, 0]]);
+                    }));
+                }
+            }
+            if (Number(def.collect) > 0) {
+                actions.appendChild(panelAction("Collect", async () => {
+                    await runCommand("Collecting from " + def.name + "…", [["collect_new", hit.x, hit.y, townId, Number(hit.item[0]), 0, 1, 0]]);
+                }, "icon_collect"));
+            }
+            if (!actions.childElementCount) {
+                const note = document.createElement("span");
+                note.className = "bottom-panel-empty";
+                note.textContent = Number(def.life) > 0 ? "Durability " + Number(def.life).toLocaleString() : "No available actions";
+                actions.appendChild(note);
+            }
+        }
+        main.appendChild(actions);
+        bottomPanelContent.appendChild(main);
+    }
     function pickItem(wx, wy) {
         const t = worldToTile(wx, wy);
         let best = null;
