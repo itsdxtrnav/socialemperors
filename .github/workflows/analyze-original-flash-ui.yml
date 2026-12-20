@@ -25,6 +25,12 @@ jobs:
         with:
           ref: feature/html5-stage2
           fetch-depth: 1
+          filter: blob:none
+          sparse-checkout: |
+            /assets/flash/SocialEmpires0926bsec.swf
+            /tools/export_ui.py
+            /client/assets/ui/
+          sparse-checkout-cone-mode: false
 
       - name: Set up Java
         uses: actions/setup-java@v4
