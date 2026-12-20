@@ -260,7 +260,7 @@ button, a { font-family: inherit; -webkit-tap-highlight-color: transparent; }
 #friends-window-art{position:absolute;left:4px;top:31px;width:579px;height:49px;object-fit:contain;pointer-events:auto}
 #friends-window-art[hidden]{display:none}
 /* GuiManager attaches RecuadroInfo at (27.5,-26.5), then tweens y 123 -> -9.5 in 0.7s. */
-#bottom-panel{left:27.5px;top:-26.5px;width:580px;height:146px;z-index:2;transform:translateY(123px);transition:transform .7s linear;will-change:transform}
+#bottom-panel{left:27.5px;top:-26.5px;width:580px;height:146px;z-index:2;transform:translateY(152px);transition:transform .7s linear;will-change:transform}
 #bottom-panel.is-active{transform:translateY(-9.5px)}
 #bottom-panel>.bottom-panel-base{left:-24.05px;top:2px}
 #bottom-panel-art{position:absolute;left:0;top:-131.52px;display:block;max-width:none;max-height:none;width:auto;height:auto;object-fit:contain;pointer-events:none}
