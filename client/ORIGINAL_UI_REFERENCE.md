@@ -50,3 +50,5 @@ Decompiled from the SWF on 2026-12-20 using JPEXS FFDec. Symbol IDs were cross-c
 FFDec download retry: the first artwork-export action run hit the unauthenticated GitHub API rate limit; the workflow now authenticates release metadata lookup with its built-in Actions token. No personal token is stored in the repository. This doc touch reruns the source-art export.
 
 Workflow retry note: the first authenticated retry had a YAML indentation error in the Python header block. The workflow syntax has been corrected; this doc touch triggers a clean run.
+
+Workflow dependency note: authenticated FFDec export succeeded; the export script then required Pillow. The workflow now installs Pillow before running tools/export_ui.py. This doc touch triggers the updated export.
