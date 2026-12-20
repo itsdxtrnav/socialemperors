@@ -161,10 +161,10 @@ def main():
     # these on roll-over, so clear the popover regions while preserving the
     # actual TRAIN / STORE / UPGRADE controls underneath.
     tooltip_regions = {
-        "panel_townhall": [(281, 0, 415, 166), (429, 0, 579, 205)],
-        "panel_barracks": [(235, 0, 416, 164), (428, 0, 578, 205)],
+        "panel_townhall": [(281, 0, 415, 166), (429, 0, 579, 209)],
+        "panel_barracks": [(235, 0, 416, 164), (428, 0, 578, 209)],
         "panel_farm": [(428, 0, 578, 190)],
-        "panel_house": [(428, 0, 576, 205)],
+        "panel_house": [(428, 0, 576, 209)],
     }
     from PIL import ImageDraw
     for panel, regions in tooltip_regions.items():
