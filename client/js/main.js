@@ -533,7 +533,9 @@ async function main() {
     const bottomPanelContent = document.getElementById("bottom-panel-content");
     const bottomPanelArt = document.getElementById("bottom-panel-art");
     function syncBottomUiScale() {
-        document.getElementById("bottom-ui-lane").style.setProperty("--ui-scale", String(Math.min(1, window.innerWidth / 760)));
+        const scale = Math.min(1, window.innerWidth / 760);
+        document.documentElement.style.setProperty("--ui-scale", String(scale));
+        document.getElementById("bottom-ui-lane").style.setProperty("--ui-scale", String(scale));
     }
     syncBottomUiScale();
     window.addEventListener("resize", syncBottomUiScale);
