@@ -10,10 +10,14 @@ const MIN_WALK_MS = 400;
 const MAX_WALK_MS = 5000;
 const statusEl = document.getElementById("status");
 
+let statusTimer = 0;
 function setStatus(text, isError = false) {
     statusEl.textContent = text;
     statusEl.className = isError ? "error" : "";
     statusEl.hidden = !text;
+    // Hints and errors fade by themselves; only "Loading…" stays until cleared.
+    clearTimeout(statusTimer);
+    if (text && text !== "Loading…") statusTimer = setTimeout(() => { statusEl.hidden = true; }, isError ? 3500 : 2200);
 }
 
 async function main() {
@@ -1228,24 +1232,16 @@ async function main() {
 
     async function runCommand(message, commands, afterSave = null) {
         busy = true;
-        setStatus(message);
         try {
             await api.sendCommands(commands);
             if (afterSave) {
-                setStatus("Walking…");
                 await afterSave();
             }
-            setStatus("Saving changes…");
             await refreshVillage();
             buildChoice = null;
             if (movingItem) movingItem.node.alpha = 1;
             movingItem = null;
             selectedWorker = null;
-            setStatus("Saved.");
-            // Keep the confirmation brief; do not navigate or reset the camera.
-            window.setTimeout(() => {
-                if (!busy) setStatus("");
-            }, 1400);
         } catch (error) {
             setStatus("Action may have been saved, but the village could not refresh: " + error.message, true);
         } finally {
