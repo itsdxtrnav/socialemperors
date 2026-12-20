@@ -312,3 +312,6 @@ button, a { font-family: inherit; -webkit-tap-highlight-color: transparent; }
 .bp-capacity { font: 700 11px/1 Arial, sans-serif; color: #1d1209; text-shadow: 0 1px #fff2b0; pointer-events: none; }
 .bp-actions { display: flex; gap: 6px; pointer-events: auto; }
 
+
+/* Rectangle selection, like the original (white 2 px line, 10% white fill) */
+#select-rect { position: fixed; display: none; pointer-events: none; z-index: 30; border: 2px solid #fff; background: rgba(255,255,255,.1); box-sizing: border-box; }

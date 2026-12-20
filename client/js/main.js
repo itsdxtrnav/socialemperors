@@ -58,7 +58,8 @@ async function main() {
     objects.sortableChildren = true;
     const ambient = new PIXI.Container();   // flowers and stones, hidden under anything built on top
     ambient.sortableChildren = true;
-    world.addChild(ground, ambient, footprints, objects);
+    const selectRings = new PIXI.Graphics();
+    world.addChild(ground, ambient, footprints, selectRings, objects);
 
     drawGround(ground);
     // The original land blocks plus soft ground variation. Falls back to the flat diamond.
@@ -278,7 +279,7 @@ async function main() {
 
     const canvas = app.canvas;
     const pointers = new Map();
-    let dragMoved = false, pinchDist = 0;
+    let dragMoved = false, pinchDist = 0, selectDrag = false;
 
     canvas.addEventListener("pointerdown", e => {
         canvas.setPointerCapture(e.pointerId);
@@ -288,7 +289,15 @@ async function main() {
             dragging: false,
         });
         dragMoved = false;
-        if (pointers.size === 2) pinchDist = pointerDistance();
+        selectDrag = false;
+        if (pointers.size === 2) { pinchDist = pointerDistance(); hideSelectRect(); }
+        else if (!busy && !buildChoice && interactionMode === "inspect" && e.button !== 2) {
+            // Like the original: pressing a unit (or using the Square tool / Space)
+            // draws a selection rectangle instead of panning the map.
+            const wx = (e.clientX - view.x) / view.scale, wy = (e.clientY - view.y) / view.scale;
+            const under = pickItem(wx, wy);
+            if (squareMode || under?.def?.type === "u") pointers.get(e.pointerId).select = true;
+        }
     });
     canvas.addEventListener("pointermove", e => {
         const p = pointers.get(e.pointerId);
@@ -302,7 +311,9 @@ async function main() {
                 p.dragging = true;
                 dragMoved = true;
             }
-            if (p.dragging) {
+            if (p.select) {
+                if (p.dragging) { selectDrag = true; drawSelectRect(p.startX, p.startY, e.clientX, e.clientY); }
+            } else if (p.dragging) {
                 view.x += dx; view.y += dy;
                 applyView();
             }
@@ -314,9 +325,117 @@ async function main() {
             dragMoved = true;
         }
     });
-    const release = e => { pointers.delete(e.pointerId); pinchDist = 0; };
+    const release = e => {
+        const p = pointers.get(e.pointerId);
+        if (p?.select && selectDrag && e.type === "pointerup") {
+            const w = Math.abs(e.clientX - p.startX), h = Math.abs(e.clientY - p.startY);
+            // The original ignores rectangles 3 px or smaller.
+            if (w > 3 && h > 3) selectInRect(p.startX, p.startY, e.clientX, e.clientY);
+            squareMode = false;
+            syncSquare();
+        }
+        hideSelectRect();
+        selectDrag = false;
+        pointers.delete(e.pointerId); pinchDist = 0;
+    };
     canvas.addEventListener("pointerup", release);
     canvas.addEventListener("pointercancel", release);
+
+    // ---- Unit selection (original behaviour) ----------------------------------
+    const MAX_SELECTED = 20; // Config.MAX_SELECTED_OBJECTS in the original client
+    let selection = [];
+    const rectEl = document.createElement("div");
+    rectEl.id = "select-rect";
+    document.body.appendChild(rectEl);
+    function drawSelectRect(x1, y1, x2, y2) {
+        Object.assign(rectEl.style, {
+            display: "block", left: Math.min(x1, x2) + "px", top: Math.min(y1, y2) + "px",
+            width: Math.abs(x2 - x1) + "px", height: Math.abs(y2 - y1) + "px",
+        });
+    }
+    function hideSelectRect() { rectEl.style.display = "none"; }
+    function drawRings() {
+        selectRings.clear();
+        for (const u of selection) {
+            const c = tileCenter(u.x, u.y);
+            selectRings.ellipse(c.x, c.y, TILE_W * 0.3, TILE_H * 0.3).fill({ color: 0xffffff, alpha: 0.18 }).stroke({ width: 2, color: 0xffffff, alpha: 0.95 });
+        }
+    }
+    function setSelection(list) {
+        selection = list.slice(0, MAX_SELECTED);
+        drawRings();
+        if (selection.length > 1) {
+            closeBottomPanel();
+            setStatus(selection.length + " units selected. Tap an empty tile to move them.");
+        } else if (selection.length === 1) {
+            setStatus("");
+        }
+    }
+    function selectInRect(x1, y1, x2, y2) {
+        const l = Math.min(x1, x2), r = Math.max(x1, x2), t = Math.min(y1, y2), b = Math.max(y1, y2);
+        const found = placed.filter(p => {
+            if (p.def.type !== "u") return false;
+            const c = tileCenter(p.x, p.y);
+            const sx = view.x + c.x * view.scale, sy = view.y + c.y * view.scale;
+            const k = view.scale;
+            // Unit body box: about a tile wide and 1.5 tiles tall above its feet.
+            return sx + TILE_W * 0.3 * k >= l && sx - TILE_W * 0.3 * k <= r &&
+                   sy + TILE_H * 0.3 * k >= t && sy - TILE_H * 1.5 * k <= b;
+        });
+        setSelection(found);
+        if (found.length === 1) showBottomPanel(found[0]);
+        else if (!found.length) closeBottomPanel();
+    }
+    // Square tool (dock) and Space key switch rectangle selection on for one drag.
+    let squareMode = false;
+    const squareBtn = document.getElementById("btn-square");
+    squareBtn.disabled = false;
+    squareBtn.title = "Select several units (Space)";
+    function syncSquare() {
+        squareBtn.classList.toggle("on", squareMode);
+        canvas.style.cursor = squareMode ? "crosshair" : "";
+    }
+    squareBtn.onclick = () => {
+        squareMode = !squareMode;
+        syncSquare();
+        setStatus(squareMode ? "Drag a rectangle over your units." : "");
+    };
+    window.addEventListener("keydown", e => {
+        if (e.target.matches?.("input, textarea")) return;
+        if (e.code === "Space" && interactionMode === "inspect" && !buildChoice) { e.preventDefault(); if (!e.repeat) squareBtn.onclick(); }
+        else if (e.code === "Escape" && (selection.length || squareMode)) { squareMode = false; syncSquare(); setSelection([]); setStatus(""); }
+    });
+
+    // Send every selected unit to the clicked tile, spread over nearby free tiles.
+    async function moveSelection(tx, ty) {
+        const units = selection.slice();
+        const taken = new Set();
+        const isFree = (x, y) => x >= 0 && y >= 0 && x < MAP_SIZE && y < MAP_SIZE && !taken.has(x + "," + y) &&
+            !placed.some(p => x < p.x + p.w && x + 1 > p.x && y < p.y + p.h && y + 1 > p.y);
+        if (!isFree(tx, ty)) { setStatus("That space is occupied. Choose an empty tile.", true); return; }
+        const cands = [];
+        for (let r = 0; r <= 6 && cands.length < units.length * 3; r++)
+            for (let x = tx - r; x <= tx + r; x++) for (let y = ty - r; y <= ty + r; y++)
+                if (Math.max(Math.abs(x - tx), Math.abs(y - ty)) === r && isFree(x, y)) cands.push({ x, y });
+        const jobs = [];
+        for (const u of units.sort((a, b) => Math.hypot(a.x - tx, a.y - ty) - Math.hypot(b.x - tx, b.y - ty))) {
+            const i = cands.findIndex(c => !taken.has(c.x + "," + c.y));
+            if (i < 0) break;
+            const c = cands.splice(i, 1)[0];
+            taken.add(c.x + "," + c.y);
+            jobs.push({ u, x: c.x, y: c.y });
+        }
+        if (!jobs.length) { setStatus("No free tile for these units.", true); return; }
+        selection = [];
+        drawRings();
+        closeBottomPanel();
+        const ids = jobs.map(j => ({ id: Number(j.u.item[0]), x: j.x, y: j.y }));
+        await runCommand(jobs.length > 1 ? "Moving " + jobs.length + " units…" : "Moving " + jobs[0].u.def.name + "…",
+            jobs.map(j => ["move", j.u.x, j.u.y, Number(j.u.item[0]), j.x, j.y, 0, townId, "MouseUsed"]),
+            () => Promise.all(jobs.map(j => animateUnitMove(j.u, j.x, j.y))));
+        // Units stay selected after moving, as in the original.
+        setSelection(ids.map(d => placed.find(p => p.def.type === "u" && p.x === d.x && p.y === d.y && Number(p.item[0]) === d.id)).filter(Boolean));
+    }
     canvas.addEventListener("wheel", e => {
         e.preventDefault();
         zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0015));
@@ -482,6 +601,14 @@ async function main() {
             return;
         }
 
+        if (squareMode) return;
+        if (hit?.def?.type === "u") { setSelection([hit]); showBottomPanel(hit); return; }
+        if (!hit && selection.length) {
+            const tile = worldToTile(wx, wy);
+            await moveSelection(Math.floor(tile.x), Math.floor(tile.y));
+            return;
+        }
+        setSelection([]);
         if (!hit) { closeBottomPanel(); return; }
         showBottomPanel(hit);
     });
