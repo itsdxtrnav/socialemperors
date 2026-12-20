@@ -923,70 +923,152 @@ async function main() {
     pointerBtn.onclick = () => setPointerMenu(pointerMenu.hidden);
     pointerMenu.addEventListener("click", () => setPointerMenu(false));
 
+    // ---- BUILD window, rebuilt from the original StoreMC / BuildingWindow / ItemButtonLarge ----------
+    // Coordinates are the original's own (px, relative to StoreMC); card art, tabs, pills and the frame are
+    // exported from the SWF by tools/export_store.py. Item window at (73,170), 4 x 2 cards of 144 x 180.
+    const STORE_ART = "assets/ui/store/";
+    const STORE_TABS = [   // [icon frame, x, category id, name]  (x: GuiManager.createStore; order: GuiManager.setMenu)
+        [8, 130, 12, "News"], [1, 200, 1, "Buildings"], [2, 265, 4, "Decorations"], [3, 330, 2, "Defense"],
+        [4, 395, 3, "Attack"], [5, 460, 0, "Expand"], [6, 525, 0, "Storage"], [7, 590, 5, "Wonders"],
+    ];
+    const STORE_COST = { c: ["ico_cash", 28], g: ["ico_gold", 19], f: ["ico_food", 17], w: ["ico_wood", 25], s: ["ico_stone", 20] };
+    const STORE_PER_PAGE = 8, STORE_COLS = 4, STORE_DX = 144, STORE_DY = 180, STORE_X = 73, STORE_Y = 170;
+    let storeLayout = { arrow_left: { left: 67, top: 314 }, arrow_right: { left: 678, top: 314 } };
+    fetch(STORE_ART + "layout.json").then(r => r.json()).then(l => { storeLayout = l; }).catch(() => {});
     const store = document.createElement("section");
     store.id = "store-panel";
     store.hidden = true;
-    store.innerHTML = '<div class="store-sign" aria-hidden="true"></div><button type="button" id="store-close" aria-label="Close"></button><nav id="store-tabs"></nav><select id="store-category" aria-label="Category"></select><div id="store-items"></div><p id="store-hint">Choose a building, then tap an empty tile to place it.</p>';
+    store.setAttribute("aria-label", "Build");
+    store.innerHTML = `<div class="st-origin">
+        <img class="st-frame" src="${STORE_ART}frame.png" alt="" draggable="false">
+        <div class="st-num" data-res="coins" style="left:196.2px;top:11.4px"></div>
+        <div class="st-num" data-res="wood" style="left:289.4px;top:11.4px"></div>
+        <div class="st-num" data-res="food" style="left:380.7px;top:11.1px"></div>
+        <div class="st-num" data-res="stone" style="left:475.9px;top:10.1px"></div>
+        <div class="st-num" data-res="cash" style="left:567.4px;top:9px"></div>
+        <button type="button" id="store-cash" class="st-hot" style="left:614px;top:6px;width:133px;height:36px" title="Get More Cash" aria-label="Get More Cash"></button>
+        <button type="button" id="store-close" class="st-hot" style="left:658px;top:66px;width:42px;height:42px" aria-label="Close"></button>
+        <div id="store-tabs"></div><div id="store-subs"></div><div id="store-items"></div>
+        <button type="button" id="store-prev" class="st-arrow" aria-label="Previous page"></button>
+        <button type="button" id="store-next" class="st-arrow" aria-label="Next page"></button>
+    </div>`;
     document.body.appendChild(store);
-    const categorySelect = store.querySelector("#store-category");
     const storeItems = store.querySelector("#store-items");
-    const categories = Object.values(config.categories || {}).filter(c => c && c.id && Array.isArray(c.sub));
-    const tabs = store.querySelector("#store-tabs");
-    for (const category of categories) {
-        const option = document.createElement("option");
-        option.value = String(category.id);
-        option.textContent = category.name;
-        categorySelect.appendChild(option);
+    const storeTabs = store.querySelector("#store-tabs");
+    const storeSubs = store.querySelector("#store-subs");
+    const prevBtn = store.querySelector("#store-prev"), nextBtn = store.querySelector("#store-next");
+    let storeCat = 1, storeSub = 0, storePage = 0;
+    store.querySelector("#store-cash").onclick = () => setStatus("Cash purchases are not available in this remake.");
+
+    for (const [frame, x, cat, name] of STORE_TABS) {
         const tab = document.createElement("button");
         tab.type = "button";
-        tab.className = "store-tab";
-        tab.dataset.category = String(category.id);
-        tab.textContent = category.name;
-        tab.onclick = () => { categorySelect.value = tab.dataset.category; renderStore(); };
-        tabs.appendChild(tab);
+        tab.className = "st-tab";
+        tab.dataset.cat = String(cat);
+        tab.style.left = x + "px";
+        tab.style.backgroundImage = `url(${STORE_ART}tab_${frame}.png)`;
+        tab.innerHTML = `<span>${name}</span><i></i>`;
+        tab.querySelector("i").style.backgroundImage = `url(${STORE_ART}tab_on.png)`;
+        if (!cat) { tab.disabled = true; tab.title = name + " is not available yet"; }
+        else tab.onclick = () => { storeCat = cat; storeSub = 0; storePage = 0; renderStore(); };
+        storeTabs.appendChild(tab);
+    }
+
+    // Items of a tab, like BuildingWindow: the New tab also gathers new and cash items from every category.
+    function storeItemsFor(cat, sub) {
+        const level = Number(map.level || 1);
+        let list = config.items.filter(def => (def.type === "b" || def.type === "u") && Number(def.expiration || 0) === 0 &&
+            (def.in_store === "1" || def.in_store === "3") && !(Number(def.store_level) > level));
+        if (cat === 12) {
+            list = list.filter(def => Number(def.category_id) === 12 || def.new_item === "1" || (def.cost_type === "c" && Number(def.category_id) < 12));
+            const subOf = def => Number(def.category_id) === 12 ? Number(def.subcategory_id) : def.new_item === "1" ? 122 : 123;
+            if (sub) list = list.filter(def => subOf(def) === sub);
+        } else {
+            list = list.filter(def => Number(def.category_id) === cat);
+            if (sub) list = list.filter(def => Number(def.subcategory_id) === sub);
+        }
+        const locked = def => Number(def.min_level || 1) > level;
+        const order = def => Number(def.display_order || 0) + (locked(def) ? 10000 : 0);
+        return list.sort((a, b) => order(a) - order(b) || Number(a.id) - Number(b.id));
+    }
+    const pillCanvas = document.createElement("canvas").getContext("2d");
+    function renderSubs() {
+        storeSubs.replaceChildren();
+        const subs = [{ id: 0, name: "All" }, ...((config.categories?.[storeCat]?.sub || []).filter(s => Number(s.id) > 0))];
+        let x = STORE_X + 92;
+        pillCanvas.font = '12px "Arial Rounded MT Bold", "Trebuchet MS", Arial, sans-serif';
+        for (const s of subs) {
+            const w = Math.ceil(pillCanvas.measureText(s.name).width) + 14;   // PastillaSubcategoriaMC: text + 10, pill + 4
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = "st-pill" + (Number(s.id) === storeSub ? " on" : "");
+            b.style.cssText = `left:${x}px;width:${w}px;background-image:url(${STORE_ART}pill_${w < 33 ? 1 : w < 57 ? 2 : w < 78 ? 3 : w < 92 ? 4 : 5}.png)`;
+            b.textContent = s.name;
+            b.onclick = () => { storeSub = Number(s.id); storePage = 0; renderStore(); };
+            storeSubs.appendChild(b);
+            x += w + 4;
+        }
+    }
+    const fmt = n => Math.floor(Number(n) || 0).toLocaleString("en-US");
+    function ownedOf(type) {
+        return type === "w" ? Number(map.wood) : type === "s" ? Number(map.stone) : type === "g" ? Number(map.coins) :
+            type === "f" ? Number(map.food) : Number(info.playerInfo.cash);
     }
     function renderStore() {
-        const categoryId = Number(categorySelect.value || 1);
-        const available = config.items.filter(def =>
-            def.type === "b" && def.in_store === "1" &&
-            Number(def.min_level || 1) <= Number(map.level || 1) &&
-            Number(def.category_id) === categoryId &&
-            Number(def.expiration || 0) === 0
-        ).sort((a, b) => Number(a.display_order || a.id) - Number(b.display_order || b.id));
+        for (const el of store.querySelectorAll(".st-num")) {
+            const key = el.dataset.res;
+            el.textContent = fmt(key === "cash" ? info.playerInfo.cash : map[key]);
+        }
+        for (const tab of storeTabs.children) tab.classList.toggle("on", Number(tab.dataset.cat) === storeCat);
+        renderSubs();
+        const list = storeItemsFor(storeCat, storeSub);
+        const pages = Math.max(1, Math.ceil(list.length / STORE_PER_PAGE));
+        storePage = Math.min(storePage, pages - 1);
         storeItems.replaceChildren();
-        for (const def of available) {
-            const row = document.createElement("button");
-            row.type = "button";
-            row.className = "store-item";
-            const resource = ({ w: "Wood", s: "Stone", g: "Coins", f: "Food", c: "Cash" })[def.cost_type] || "Resources";
-            const icon = ({ w: "ico_wood", s: "ico_stone", g: "ico_gold", f: "ico_food", c: "ico_cash" })[def.cost_type];
-            const thumb = document.createElement("img");
-            thumb.className = "thumb";
-            thumb.alt = "";
-            thumb.loading = "lazy";
-            thumb.src = thumbUrl(def);
-            thumb.onerror = () => { thumb.style.visibility = "hidden"; };
+        const level = Number(map.level || 1);
+        list.slice(storePage * STORE_PER_PAGE, (storePage + 1) * STORE_PER_PAGE).forEach((def, i) => {
+            const card = document.createElement("button");
+            card.type = "button";
+            card.className = "st-card";
+            card.style.left = (STORE_X + 30 + STORE_DX * (i % STORE_COLS)) + "px";
+            card.style.top = (STORE_Y - 15 + STORE_DY * Math.floor(i / STORE_COLS)) + "px";
+            const locked = Number(def.min_level || 1) > level;
             const name = document.createElement("span");
-            name.className = "name";
+            name.className = "st-name" + (def.name.length > 11 ? " small" : "");
             name.textContent = def.name;
+            const thumb = document.createElement("img");
+            thumb.className = "st-thumb";
+            thumb.alt = "";
+            thumb.draggable = false;
+            thumb.src = THUMBS + encodeURIComponent(def.img_name) + ".jpg";
+            thumb.onerror = () => { thumb.src = thumbUrl(def); thumb.onerror = () => thumb.remove(); thumb.classList.add("sprite"); };
+            const xp = document.createElement("span");
+            xp.className = "st-xp";
+            xp.innerHTML = `<small>XP GAINED:</small><b>${fmt(def.xp)} exp</b>`;
             const cost = document.createElement("span");
-            cost.className = "cost";
-            if (icon) {
-                const img = document.createElement("img");
-                img.src = `assets/ui/${icon}.png`;
-                img.alt = resource;
-                cost.appendChild(img);
+            cost.className = "st-cost";
+            cost.innerHTML = `<b>${fmt(def.cost)}</b>`;
+            const [icon, h] = STORE_COST[def.cost_type] || STORE_COST.g;
+            const ico = document.createElement("img");
+            ico.className = "st-ico";
+            ico.alt = "";
+            ico.src = `assets/ui/${icon}.png`;
+            ico.style.height = h + "px";
+            card.append(name, thumb, xp, cost, ico);
+            if (def.new_item === "1") { const n = document.createElement("img"); n.className = "st-new"; n.src = STORE_ART + "badge_new.png"; n.alt = "New"; card.append(n); }
+            if (locked) {
+                const box = document.createElement("span");
+                box.className = "st-locked";
+                box.innerHTML = `<span>Requires: Level ${Number(def.min_level)}</span>`;
+                card.append(box);
             }
-            const amount = document.createElement("b");
-            amount.textContent = Number(def.cost || 0).toLocaleString();
-            cost.appendChild(amount);
-            const lvl = document.createElement("span");
-            lvl.className = "lvl";
-            lvl.textContent = `Level ${Number(def.min_level || 1)}`;
-            row.title = `${def.name} · ${amount.textContent} ${resource}`;
-            row.append(thumb, name, cost, lvl);
-            row.disabled = Number(def.cost || 0) > (def.cost_type === "w" ? Number(map.wood) : def.cost_type === "s" ? Number(map.stone) : def.cost_type === "g" ? Number(map.coins) : def.cost_type === "f" ? Number(map.food) : Number(info.playerInfo.cash));
-            row.onclick = () => {
+            card.title = def.name;
+            card.onclick = () => {
+                if (locked) { setStatus(`${def.name} unlocks at level ${Number(def.min_level)}.`, true); return; }
+                if (Number(def.cost || 0) > ownedOf(def.cost_type)) {
+                    setStatus(`Not enough ${({ w: "wood", s: "stone", g: "coins", f: "food", c: "cash" })[def.cost_type] || "resources"} for ${def.name}.`, true);
+                    return;
+                }
                 buildChoice = def;
                 interactionMode = "inspect";
                 movingItem = null;
@@ -994,16 +1076,30 @@ async function main() {
                 setModeButtons();
                 setStatus(`Placing ${def.name}: tap an empty tile.`);
             };
-            storeItems.appendChild(row);
-        }
-        if (!available.length) {
+            storeItems.appendChild(card);
+        });
+        if (!list.length) {
             const empty = document.createElement("p");
-            empty.className = "store-empty";
-            empty.textContent = "No buildings available in this category at your level.";
+            empty.className = "st-empty";
+            empty.textContent = "Nothing to build here yet.";
             storeItems.appendChild(empty);
         }
-        for (const tab of tabs.children) tab.classList.toggle("on", tab.dataset.category === categorySelect.value);
+        // Page arrows (shiftLeft / shiftRight in MenuTabMC): dimmed at the ends.
+        for (const [btn, key, off] of [[prevBtn, "arrow_left", storePage <= 0], [nextBtn, "arrow_right", storePage >= pages - 1]]) {
+            const a = storeLayout[key];
+            btn.style.cssText = `left:${a.left}px;top:${a.top}px;width:${a.size?.[0] || 19}px;height:${a.size?.[1] || 31}px;background-image:url(${STORE_ART}${key}.png)`;
+            btn.disabled = off;
+        }
     }
+    prevBtn.onclick = () => { if (storePage > 0) { storePage--; renderStore(); } };
+    nextBtn.onclick = () => { storePage++; renderStore(); };
+    // The window is drawn at its original 765 x 562 size and scaled down to fit small screens.
+    function fitStore() {
+        const s = Math.min(1, (window.innerWidth - 8) / 765, (window.innerHeight - 8) / 562);
+        store.style.setProperty("--store-scale", s.toFixed(3));
+    }
+    window.addEventListener("resize", fitStore);
+    fitStore();
     function setModeButtons() {
         moveBtn.classList.toggle("on", interactionMode === "move");
         workersBtn.classList.toggle("on", interactionMode === "workers");
@@ -1017,7 +1113,7 @@ async function main() {
         interactionMode = "inspect";
         store.hidden = !store.hidden;
         if (!store.hidden) {
-            if (!categorySelect.value && categorySelect.options.length) categorySelect.value = categorySelect.options[0].value;
+            fitStore();
             renderStore();
         }
         setModeButtons();
@@ -1050,7 +1146,6 @@ async function main() {
         setModeButtons();
         setStatus(interactionMode === "collect" ? "Tap a resource building to collect." : "");
     };
-    categorySelect.onchange = renderStore;
     store.querySelector("#store-close").onclick = () => { store.hidden = true; buildChoice = null; setModeButtons(); };
 
     // Screen direction -> [sprite facing, mirrored]. Unit sheets only draw facings

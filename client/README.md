@@ -53,3 +53,6 @@ python tools/build_terrain.py
 
 The right-hand column of the dock uses the six original tile sprites at their original positions: pointer, BUILD, darts (top row) and square tool, world, gifts (bottom row). `tools/export_dock_buttons.py` exports them (`dock_*.png`) and the ADD ALLY card (`ally_add_card.png`, the original friend card with its text removed plus the original silhouette art). BUILD works; the pointer tile opens a small menu with Fast collect and Move; darts, square tool, world and gifts are inert until those systems exist. The two arrow pairs come from `friends_window.png`; with no friends yet the strip shows only the ADD ALLY card.
 
+
+## BUILD window
+Rebuilt from the original `StoreMC` / `BuildingWindow` / `ItemButtonLarge` (coordinates in `main.js` come from the decompiled client). Art comes from `tools/export_store.py` (`client/assets/ui/store/`): frame with BUILD sign and resource bar, item card, tab icons, sub-category pills, page arrows. Tabs New / Buildings / Decorations / Defense / Attack / Wonders; Expand and Storage are shown dimmed (not built yet). 4 x 2 cards per page, locked items last with "Requires: Level N". The window is drawn at 765 x 562 and scaled to fit.
