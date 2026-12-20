@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: social-empires
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    # Keep a single Gunicorn worker because the current save state is held in memory.
+    # Bind explicitly to Render's injected PORT on all interfaces.
+    startCommand: gunicorn server:app --workers 1 --threads 8 --timeout 120 --bind 0.0.0.0:$PORT
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.3
+      - key: SECRET_KEY
+        generateValue: true
