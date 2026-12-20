@@ -14,6 +14,40 @@
 <body>
     <!-- HUD laid out like the original game (see client/README.md). All panels and icons are the original art
          (assets/ui, exported by tools/export_ui.py); the client only writes the numbers on top of the empty plates. -->
+    <section id="ally-bar" aria-label="Ally list preview">
+        <div class="ally-card">
+            <div class="ally-name">Emperor</div><span class="ally-level">1</span>
+            <div class="ally-portrait"><i></i></div>
+            <div class="ally-xp">XP: 15</div>
+            <button class="ally-assist" type="button" disabled><i></i>ASSIST</button>
+        </div>
+        <div class="ally-card">
+            <div class="ally-name">Emperor</div><span class="ally-level">2</span>
+            <div class="ally-portrait"><i></i></div>
+            <div class="ally-xp">XP: 31</div>
+            <button class="ally-assist" type="button" disabled><i></i>ASSIST</button>
+        </div>
+        <div class="ally-card">
+            <div class="ally-name">Emperor</div><span class="ally-level">2</span>
+            <div class="ally-portrait"><i></i></div>
+            <div class="ally-xp">XP: 32</div>
+            <button class="ally-assist" type="button" disabled><i></i>ASSIST</button>
+        </div>
+        <div class="ally-card">
+            <div class="ally-name">AcidCaos</div><span class="ally-level">6</span>
+            <div class="ally-portrait ally-portrait-art"><i></i></div>
+            <div class="ally-xp">XP: 354</div>
+            <button class="ally-assist" type="button" disabled><i></i>ASSIST</button>
+        </div>
+        <div class="ally-card">
+            <div class="ally-name">Arthur</div><span class="ally-level">18</span>
+            <div class="ally-portrait ally-portrait-king"><i></i></div>
+            <div class="ally-xp">XP: 13659</div>
+        </div>
+        <button class="ally-add" type="button" disabled>
+            <span class="ally-add-title">ADD ALLY</span><span class="ally-add-silhouette"></span><span class="ally-add-cloud"></span>
+        </button>
+    </section>
     <div id="hud" hidden>
         <div id="hud-resources" title="Resources">
             <span class="plate gold" title="Coins"><b id="res-coins">0</b></span>
