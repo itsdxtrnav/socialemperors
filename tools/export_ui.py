@@ -12,13 +12,16 @@ Only static art is exported. Text baked into a few sprites (for example the
 "Save" and "Cancel" buttons) is avoided; the client draws labels in HTML.
 """
 import argparse
+import json
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
+import xml.etree.ElementTree as ET
 
 from PIL import Image
+from export_sprites import sprite_bounds
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SWF = os.path.join(ROOT, "assets", "flash", "SocialEmpires0926bsec.swf")
@@ -69,6 +72,23 @@ SPRITES = {
     "panel_dragon_nest": (3594, 1),       # EP_DragonNest_MC
 }
 
+
+# The full movieclip export is alpha-cropped by FFDec. Recover the SWF
+# registration point for these symbols so the cropped pixels can be positioned
+# at their exact original local coordinates in the HTML5 dock.
+SPRITE_CLASSES = {
+    "hud_base": "GuiMC",
+    "bottom_dock": "Symbol1",
+    "friends_window": "MenuTabFriendsMC",
+    "friend_card": "FriendButtonMC",
+    "detail_panel_base": "RecuadroInfoMC",
+    "panel_house": "EP_House_MC",
+    "panel_farm": "EP_Farm_MC",
+    "panel_townhall": "EP_TOWNHALL_MC",
+    "panel_barracks": "EP_BARRACKS_MC",
+    "panel_dragon_nest": "EP_DragonNest_MC",
+}
+
 # output name -> (source sprite id, (left, top, right, bottom) in that sprite's PNG)
 CROPS = {
     "gui_settings": (284, (745, 149, 774, 178)),
@@ -114,6 +134,7 @@ def frame_path(out_dir, sprite_id, frame):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--ffdec", required=True, help="path to ffdec.jar or extracted FFDec distribution directory")
+    ap.add_argument("--swf-xml", help="FFDec -swf2xml output for exact movieclip registration points")
     args = ap.parse_args()
     ids = sorted({i for i, _ in SPRITES.values()} | {i for i, _ in CROPS.values()})
     os.makedirs(OUT, exist_ok=True)
@@ -136,6 +157,34 @@ def main():
                 failed.append(name)
                 continue
             Image.open(src).convert("RGBA").crop(box).save(os.path.join(OUT, name + ".png"), optimize=True)
+    manifest = {"source": os.path.relpath(SWF, ROOT), "coordinate_unit": "px", "images": {}}
+    xml_root = ET.parse(args.swf_xml).getroot() if args.swf_xml else None
+    for name, (sid, frame) in SPRITES.items():
+        path = os.path.join(OUT, name + ".png")
+        if not os.path.exists(path):
+            continue
+        with Image.open(path) as im:
+            entry = {"symbol_id": sid, "frame": frame, "width": im.width, "height": im.height}
+        class_name = SPRITE_CLASSES.get(name)
+        if xml_root is not None and class_name:
+            bounds = sprite_bounds(xml_root, class_name, frame)
+            if bounds:
+                entry.update({
+                    "class_name": class_name,
+                    "bounds": [round(v, 2) for v in bounds],
+                    "ax": round(-bounds[0], 2),
+                    "ay": round(-bounds[1], 2),
+                })
+        manifest["images"][name] = entry
+    for name in CROPS:
+        path = os.path.join(OUT, name + ".png")
+        if os.path.exists(path):
+            with Image.open(path) as im:
+                manifest["images"][name] = {"width": im.width, "height": im.height, "cropped": True}
+    with open(os.path.join(OUT, "manifest.json"), "w", encoding="utf-8") as out:
+        json.dump(manifest, out, indent=2)
+        out.write("\\n")
+
     print(f"Exported {len(SPRITES) + len(CROPS) - len(failed)} UI images to {os.path.relpath(OUT, ROOT)}")
     if failed:
         print("Missing:", ", ".join(failed))
