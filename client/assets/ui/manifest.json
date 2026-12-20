@@ -404,6 +404,77 @@
       "width": 30,
       "height": 12,
       "cropped": true
+    },
+    "dock_pointer": {
+      "symbol_id": 30,
+      "frame": 1,
+      "instance": "normalMouse",
+      "x": 584.45,
+      "y": 14.45,
+      "width": 47,
+      "height": 47,
+      "left": 587.95,
+      "top": 12.17
+    },
+    "dock_build": {
+      "symbol_id": 35,
+      "frame": 1,
+      "instance": "storeButton",
+      "x": 638.6,
+      "y": -3.5,
+      "width": 63,
+      "height": 68,
+      "left": 638.6,
+      "top": -3.5
+    },
+    "dock_darts": {
+      "symbol_id": 78,
+      "frame": 1,
+      "instance": "gamesButton",
+      "x": 726.2,
+      "y": 30.6,
+      "width": 42,
+      "height": 41,
+      "left": 706.75,
+      "top": 11.5
+    },
+    "dock_square": {
+      "symbol_id": 73,
+      "frame": 1,
+      "instance": "herramientaCuadrado",
+      "x": 588.5,
+      "y": 71.5,
+      "width": 47,
+      "height": 47,
+      "left": 588.0,
+      "top": 63.45
+    },
+    "dock_world": {
+      "symbol_id": 49,
+      "frame": 1,
+      "instance": "achievementsButton",
+      "x": 647.0,
+      "y": 66.1,
+      "width": 43,
+      "height": 46,
+      "left": 648.02,
+      "top": 64.05
+    },
+    "dock_gift": {
+      "symbol_id": 41,
+      "frame": 1,
+      "instance": "giftButton",
+      "x": 701.0,
+      "y": 68.1,
+      "width": 44,
+      "height": 40,
+      "left": 701.0,
+      "top": 68.6
+    },
+    "ally_add_card": {
+      "width": 88,
+      "height": 120,
+      "note": "friend_card.png without its text plus AddNeighborsIcon"
     }
   }
 }

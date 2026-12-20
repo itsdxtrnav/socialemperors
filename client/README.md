@@ -48,3 +48,8 @@ python tools/export_ui.py --ffdec path/to/ffdec.jar
 python tools/export_sprites.py --ffdec path/to/ffdec.jar --names terreno,terrenodesierto,terrenohielo,terrenomar2,terrenomineral,terrenoselva,terrenonubes
 python tools/build_terrain.py
 ```
+
+## Bottom dock tools
+
+The right-hand column of the dock uses the six original tile sprites at their original positions: pointer, BUILD, darts (top row) and square tool, world, gifts (bottom row). `tools/export_dock_buttons.py` exports them (`dock_*.png`) and the ADD ALLY card (`ally_add_card.png`, the original friend card with its text removed plus the original silhouette art). BUILD works; the pointer tile opens a small menu with Fast collect and Move; darts, square tool, world and gifts are inert until those systems exist. The two arrow pairs come from `friends_window.png`; with no friends yet the strip shows only the ADD ALLY card.
+

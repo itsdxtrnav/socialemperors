@@ -214,7 +214,7 @@ async function main() {
         pop.textContent = `${used}/${room}`;
         pop.classList.toggle("over", used > room);
     }
-    for (const id of ["hud", "toolbar", "zoombar", "settings"]) document.getElementById(id).hidden = false;
+    for (const id of ["hud", "zoombar", "settings"]) document.getElementById(id).hidden = false;
     updateHud();
 
     // ---- Camera: drag to pan, wheel / pinch to zoom -----------------------
@@ -679,12 +679,23 @@ async function main() {
         settingsBtn.setAttribute("aria-expanded", String(!settingsPanel.hidden));
     };
 
+    // The bottom dock holds the original tool tiles (index.html). The pointer tile opens a small menu with
+    // Fast Collect and Move, like the original multi-tool menu; Workers mode is reached from the building panel.
     const toolbar = document.getElementById("toolbar");
-    const buildBtn = makeButton("Build", "btn-build");
+    const buildBtn = document.getElementById("btn-build");
     const moveBtn = makeButton("Move", "btn-move", "tool");
     const workersBtn = makeButton("Workers", "btn-workers");
-    const collectBtn = makeButton("Collect", "btn-collect", "tool");
-    toolbar.append(buildBtn, moveBtn, collectBtn, workersBtn, gridBtn);
+    const collectBtn = makeButton("Fast collect", "btn-collect", "tool");
+    toolbar.append(workersBtn);
+    const pointerBtn = document.getElementById("btn-pointer");
+    const pointerMenu = document.getElementById("pointer-menu");
+    pointerMenu.append(collectBtn, moveBtn);
+    function setPointerMenu(open) {
+        pointerMenu.hidden = !open;
+        pointerBtn.setAttribute("aria-expanded", String(open));
+    }
+    pointerBtn.onclick = () => setPointerMenu(pointerMenu.hidden);
+    pointerMenu.addEventListener("click", () => setPointerMenu(false));
 
     const store = document.createElement("section");
     store.id = "store-panel";
@@ -772,6 +783,7 @@ async function main() {
         workersBtn.classList.toggle("on", interactionMode === "workers");
         collectBtn.classList.toggle("on", interactionMode === "collect");
         buildBtn.classList.toggle("on", store.hidden === false || !!buildChoice);
+        pointerBtn.classList.toggle("on", interactionMode === "move" || interactionMode === "collect");
     }
     buildBtn.onclick = () => {
         buildChoice = null;

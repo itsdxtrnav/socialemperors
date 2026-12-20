@@ -74,13 +74,6 @@ button, a { font-family: inherit; -webkit-tap-highlight-color: transparent; }
 .pill.on, .pill:hover { background-image: url("assets/ui/btn_blue_over.png"); }
 .pill:disabled { filter: grayscale(.8) drop-shadow(0 3px 3px rgba(0,0,0,.4)); opacity: .7; }
 
-/* Bottom-right action column: the BUILD stall sign, then icon tools with captions. */
-#toolbar { position: fixed; right: calc(50% - 380px); bottom: calc(var(--safe-bottom) + 10px); display: flex; justify-content: flex-end; flex-wrap: wrap;
-    align-items: flex-end; gap: 4px; width: 180px; max-width: 180px; transform: scale(var(--ui-scale, 1)); transform-origin: bottom right; pointer-events: none; z-index: 6; }
-#toolbar > * { pointer-events: auto; }
-#toolbar #btn-build { order: -1; width: 82px; height: 88px; min-width: 0; padding: 0; margin-right: 6px; font-size: 0; text-shadow: none;
-    background: url("assets/ui/btn_build.png") center / contain no-repeat; filter: drop-shadow(0 3px 3px rgba(0,0,0,.45)); }
-#toolbar #btn-build.on { filter: drop-shadow(0 0 10px #fff27a) drop-shadow(0 3px 3px rgba(0,0,0,.45)) brightness(1.12); }
 .tool, #settings-panel button, #settings-panel a { border: 0; background: none; padding: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center;
     gap: 1px; width: 58px; color: #fff; font-size: 12px; text-shadow: var(--outline); text-decoration: none; }
 .tool i { width: 48px; height: 44px; background: center / contain no-repeat; filter: drop-shadow(0 2px 3px rgba(0,0,0,.5)); transition: transform .08s; }
@@ -88,6 +81,8 @@ button, a { font-family: inherit; -webkit-tap-highlight-color: transparent; }
 .tool.on i { filter: drop-shadow(0 0 8px #fff27a) drop-shadow(0 2px 3px rgba(0,0,0,.5)) brightness(1.12); }
 #btn-move i { background-image: url("assets/ui/btn_move.png"); }
 #btn-collect i { background-image: url("assets/ui/btn_glove.png"); }
+
+/* Bottom dock tools: see "Dock tools" at the end of this file. */
 
 /* Zoom slider (original art, right edge, middle of the screen). */
 #zoombar { position: fixed; right: 10px; top: 50%; transform: translateY(-50%); width: calc(30px * var(--s)); height: calc(172px * var(--s));
@@ -176,8 +171,6 @@ button, a { font-family: inherit; -webkit-tap-highlight-color: transparent; }
     .tool { width: 50px; font-size: 11px; }
     .tool i { width: 42px; height: 38px; }
     .pill { min-width: 78px; font-size: 13px; padding: 2px 10px 4px; height: 38px; }
-    #toolbar { gap: 5px; }
-    #toolbar #btn-build { width: 68px; height: 74px; margin-right: 2px; }
     #store-panel { padding: 16px 12px 12px 14px; height: calc(100vh - 190px - var(--safe-top) - var(--safe-bottom)); top: calc(50% + 62px); border-width: 20px; border-image-width: 20px; }
     #store-panel .store-sign { left: -30px; top: -56px; width: 80px; height: 86px; }
     #store-tabs { padding-left: 44px; }
@@ -213,16 +206,6 @@ button, a { font-family: inherit; -webkit-tap-highlight-color: transparent; }
     width: 72px; height: 76px; object-fit: contain;
     filter: drop-shadow(0 2px 3px rgba(0,0,0,.45));
 }
-#toolbar #btn-grid {
-    width: 58px; color: #fff; text-shadow: var(--outline);
-}
-#toolbar #btn-grid i { background-image: url("assets/ui/gui_tools.png"); }
-#toolbar #btn-gift {
-    width: 58px; height: 58px; border: 0; padding: 0; cursor: pointer;
-    background: url("assets/ui/icon_gift.png") center / contain no-repeat;
-    filter: drop-shadow(0 2px 3px rgba(0,0,0,.45));
-}
-#toolbar #btn-gift:disabled { opacity: .92; }
 @media (max-width: 640px) {
     #hud { top: calc(var(--safe-top) + 4px); left: 0; right: 54px; gap: 2px; }
     #hud-resources { width: calc(190px * var(--s)); height: calc(64px * var(--s)); }
@@ -242,12 +225,8 @@ button, a { font-family: inherit; -webkit-tap-highlight-color: transparent; }
     #daily-reward { top: calc(var(--safe-top) + 82px); right: 5px; width: 48px; height: 52px; }
     #settings { top: calc(var(--safe-top) + 145px); right: 5px; }
     #zoombar { right: 5px; top: 48%; }
-    #toolbar { bottom: calc(var(--safe-bottom) + 8px); right: 5px; gap: 4px; }
-    #toolbar #btn-build { width: 62px; height: 68px; }
     .tool { width: 44px; font-size: 10px; }
     .tool i { width: 38px; height: 36px; }
-    #toolbar #btn-grid { width: 44px; }
-    #toolbar #btn-gift { width: 42px; height: 42px; }
 }
 
 /* Original Flash dock coordinates (760x600 stage). */
@@ -274,13 +253,7 @@ button, a { font-family: inherit; -webkit-tap-highlight-color: transparent; }
 @media(max-width:759px){#bottom-ui-lane{--ui-scale:min(1,calc(100vw / 760))}}
 @media(prefers-reduced-motion:reduce){#bottom-panel{transition:none}}
 
-/* Keep the live controls inside the original right-hand dock column. */
-#toolbar #btn-move { order: -2; width:54px; }
-#toolbar #btn-collect, #toolbar #btn-grid, #toolbar #btn-gift { width:54px; }
-#toolbar #btn-collect { order:0; }
-#toolbar #btn-grid { order:1; }
-#toolbar #btn-gift { order:2; }
-#toolbar #btn-workers { display:none; }
+
 
 /* The farm's assign/remove shortcuts use the original blue button artwork. */
 #bottom-panel-content .bottom-action {
@@ -292,3 +265,27 @@ button, a { font-family: inherit; -webkit-tap-highlight-color: transparent; }
 }
 #bottom-panel-content .bottom-action img { width:16px; height:16px; object-fit:contain; }
 #bottom-panel-content .bottom-action:disabled { opacity:.55; }
+
+/* Dock tools: the original tiles at their original positions in the 760x125 dock lane (tools/export_dock_buttons.py).
+   Layout: pointer | BUILD | darts on the top row, square tool | world | gifts below. */
+#toolbar { display: none; }
+#dock-tools { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.dock-btn { position: absolute; padding: 0; border: 0; background: center / 100% 100% no-repeat; pointer-events: auto; cursor: pointer; }
+.dock-btn:disabled { cursor: default; }
+.dock-btn:not(:disabled):hover { filter: brightness(1.1); }
+.dock-btn.on { filter: drop-shadow(0 0 6px #fff27a) brightness(1.12); }
+#btn-pointer { left: 587.95px; top: 12.17px; width: 47px; height: 47px; background-image: url("assets/ui/dock_pointer.png"); }
+#btn-build { left: 638.6px; top: -3.5px; width: 63px; height: 68px; background-image: url("assets/ui/dock_build.png"); }
+#btn-darts { left: 706.75px; top: 11.5px; width: 42px; height: 41px; background-image: url("assets/ui/dock_darts.png"); }
+#btn-square { left: 588px; top: 63.45px; width: 47px; height: 47px; background-image: url("assets/ui/dock_square.png"); }
+#btn-world { left: 648.02px; top: 64.05px; width: 43px; height: 46px; background-image: url("assets/ui/dock_world.png"); }
+#btn-gift { left: 701px; top: 68.6px; width: 44px; height: 40px; background-image: url("assets/ui/dock_gift.png"); }
+/* Pointer menu (Fast collect / Move), opens above the pointer tile like the original multi-tool menu. */
+#pointer-menu { position: absolute; left: 578px; bottom: 118px; display: flex; flex-direction: column; gap: 6px; padding: 8px 6px; pointer-events: auto;
+    border: 3px solid var(--wood); border-radius: 12px; background: linear-gradient(var(--parchment-light), var(--parchment-dark)); box-shadow: 0 4px 8px rgba(0,0,0,.45); }
+#pointer-menu[hidden] { display: none; }
+#pointer-menu .tool { width: 64px; color: var(--ink); text-shadow: 0 1px 0 #fff8c9; }
+
+/* Friends strip: the original arrow pairs frame the card area; with no friends yet only the ADD ALLY card shows. */
+#btn-add-ally { position: absolute; left: 37px; top: 3px; width: 88px; height: 120px; padding: 0; border: 0; background: none; pointer-events: auto; cursor: default; }
+#btn-add-ally img { display: block; width: 100%; height: 100%; filter: drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
