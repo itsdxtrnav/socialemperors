@@ -53,14 +53,19 @@
         </div>
     </div>
     <div id="toolbar" hidden><button id="btn-gift" type="button" aria-label="Gifts" disabled></button></div>
-    <section id="friends-panel" aria-label="Friends">
-        <div class="friends-panel-heading">Friends</div>
-        <div id="friends-panel-content"><span class="friends-panel-empty">Accepted friends will appear here.</span></div>
-    </section>
-    <section id="bottom-panel" aria-live="polite" aria-label="Selected item panel">
-        <button id="bottom-panel-close" type="button" aria-label="Close panel"></button>
-        <div id="bottom-panel-content"></div>
-    </section>
+    <div id="bottom-ui-lane" aria-label="Original Social Empires bottom dock">
+        <section id="friends-panel" aria-label="Friends carousel">
+            <img class="bottom-panel-base" src="assets/ui/detail_panel_base.png" alt="">
+            <img id="friends-window-art" src="assets/ui/friends_window.png" alt="" hidden>
+            <div id="friends-panel-content"></div>
+        </section>
+        <section id="bottom-panel" aria-live="polite" aria-label="Selected building panel">
+            <img class="bottom-panel-base" src="assets/ui/detail_panel_base.png" alt="">
+            <img id="bottom-panel-art" src="" alt="">
+            <div id="bottom-panel-content"></div>
+            <button id="bottom-panel-close" type="button" aria-label="Close panel" hidden></button>
+        </section>
+    </div>
     <div id="status">Loading…</div>
     <script src="vendor/pixi.min.js"></script>
     <script type="module" src="js/main.js"></script>
