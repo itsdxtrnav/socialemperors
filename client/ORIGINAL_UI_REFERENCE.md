@@ -26,3 +26,23 @@ This note is a working implementation reference. The authoritative evidence is t
 - After inspecting that artifact, document exact script/class names, display object instance names, symbol IDs, source coordinates/depth, and state changes here before implementing the final dock.
 
 Decompilation workflow setup commit: 3bb4dc821954b78526959ce5bf22392be13adb2b. This reference update intentionally retriggers the analysis workflow.
+
+## Source-verified display classes and positions
+
+Decompiled from the SWF on 2026-12-20 using JPEXS FFDec. Symbol IDs were cross-checked in `flash-ui-analysis/symbols/symbols.csv`.
+
+- `GuiMC` = symbol 284; root GUI, includes `bgBar:Symbol1`, XP/level bar, `parteArribaGui`, and resource readouts.
+- `Symbol1` = symbol 154; bottom dock container. Named children include `mcFriends` (FriendsWindow slot), `recuadroInfo` (RecuadroInfo slot), store button, gift button, mouse/bulldozer tools, square tool, achievements, collection and related original controls.
+- `MenuTabFriendsMC` = symbol 430; FriendsWindow carousel background and controls.
+- `FriendButtonMC` = symbol 3382; one original friend card movieclip.
+- `RecuadroInfoMC` = symbol 146; contextual selected-object panel container.
+- `EP_House_MC` = 3514; `EP_Farm_MC` = 3528; `EP_TOWNHALL_MC` = 3559; `EP_BARRACKS_MC` = 3593; `EP_DragonNest_MC` = 3594.
+- `GuiManager.init()` attaches FriendsWindow at `bgBar.mcFriends` with local offset (-10,-12); constructs RecuadroInfo from `bgBar.recuadroInfo`; initializes `bgBar.recuadroInfo.y=123` and hides it.
+- `showRecuadro()` tweens `bgBar.recuadroInfo.y` to -9.5 over 0.7 s; `hideRecuadro()` tweens it back to 123 over 0.7 s. This is the exact friends↔detail transition; not a generic independent modal.
+- Normal layout: root `GuiManager` at (0,525), bottom `bgBar.y = stageHeight - 525 - 124`, making dock height 124 px. Fullscreen: root y=`stageHeight-125`, x=`stageWidth/2-380`, `bgBar.y=0`; this anchors the dock to the bottom while centering the 760 px lane. Zoom slider x is pinned to stage right edge (stageWidth-24).
+- `RecuadroInfo.initializeExtendedPortrait()` instantiates a specific panel class by building functional subcategory; Town Hall, nests, barracks, farms, houses and resources are distinct panels with their own named controls and layouts.
+
+## Exact movieclip exports
+
+`tools/export_ui.py` now includes exports for `GuiMC`, `Symbol1`, the FriendsWindow and FriendButton symbols, RecuadroInfo, and the five panel classes above. `.github/workflows/analyze-original-flash-ui.yml` now also exports these images using the full FFDec distribution and commits them to `feature/html5-stage2`. The first export run will confirm whether all selected movieclips render through FFDec; dimensions and child placement will be recorded after inspecting the PNGs.
+
