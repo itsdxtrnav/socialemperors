@@ -56,3 +56,20 @@ Workflow dependency note: authenticated FFDec export succeeded; the export scrip
 Registration-point extraction: the artwork workflow now exports `original.swf.xml` and writes `client/assets/ui/manifest.json` with the original bounds and registration offsets (`ax`, `ay`) for each full movieclip. Use these offsets when placing cropped movieclip PNGs; do not center or guess their anchor. Workflow source commit `7c4ded5` and exporter manifest support commit `e1979b1` (newline cleanup `b5929b0`).
 
 The previous manifest-export attempt failed because the sparse checkout omitted `tools/export_sprites.py`, which supplies `sprite_bounds()`. The workflow now includes that helper in its sparse paths. This update triggers a clean export with registration metadata.
+
+## HTML5 implementation status (2026-12-20)
+
+- `client/index.html` now groups the friends area and detail panel inside `#bottom-ui-lane`, a centered 760 px stage-width layer.
+- `client/style.css` positions the original blank parchment plate and the RecuadroInfo panel at the SWF registration coordinates. The detail container is attached at (27.5,-26.5) relative to the dock origin and transitions from y=123 to y=-9.5 in 0.7 s linear; it does not replace/hide the FriendsWindow.
+- `client/js/main.js` chooses the source-exported panel art by the original subcategory/building IDs, places each art sprite using its per-symbol `ay` anchor, overlays the selected item's sprite/name, and wires only the currently supported existing commands (Town Hall/barracks train, farm worker assign/remove, farm collect).
+- The friends panel deliberately renders no example names or portraits. The existing server neighbor list is not an accepted-friend relationship list.
+- The toolbar is centered against the same 760 px lane and scales with it. The Workers tool is hidden from the generic toolbar; farm contextual panel offers Assign/Remove.
+- The exporter strips FFDec-rendered hover-only tooltip popovers from the static panel PNGs because those are not visible in the normal unhovered original game state. The final tooltip cleanup region was last adjusted in exporter commit `81e3777`; its generated asset workflow run is pending.
+
+### Known visual/functional gaps
+- The Town Hall's queue slots/countdown are not yet dynamically recreated. The source panel image provides the building/trainee/cost/time/upgrade elements; queue visuals/state remain a separate task.
+- Dragon Nest ENTER artwork is present, but no server action is connected.
+- Move, Flip, Store and Upgrade artwork is not all connected to backend commands. Do not imply those controls work.
+- The current panel health label does not expose actual current HP. Do not substitute configured max life as live health.
+- The exact Android/Render screenshot comparison has not yet been run; panel transitions and click targets remain unverified in a browser.
+
