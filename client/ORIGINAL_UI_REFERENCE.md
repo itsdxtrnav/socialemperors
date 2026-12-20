@@ -73,3 +73,13 @@ The previous manifest-export attempt failed because the sparse checkout omitted 
 - The current panel health label does not expose actual current HP. Do not substitute configured max life as live health.
 - The exact Android/Render screenshot comparison has not yet been run; panel transitions and click targets remain unverified in a browser.
 
+
+
+## Default dock scroll backing correction (2026-12-20)
+
+- The default/friends state and the selected-object panel use different original Flash art. The earlier HTML5 markup incorrectly reused `RecuadroInfoMC` (`detail_panel_base.png`, symbol 146) as the default friends background.
+- Decompiling the original SWF display list confirms `Symbol1` (sprite 154) places Shape 15 at (0,0); Shape 15 uses bitmap 14 for the persistent dock backing. Bitmap 14 is the 769×133 rolled-scroll texture. Its exact Shape 15 bounds are x=-2.05 to 766.95 and y=-5.55 to 127.45 px (SWF twips converted at 20 twips/px).
+- `tools/export_ui.py` now extracts bitmap 14 as `client/assets/ui/dock_scroll.png`, restoring its JPEG3 alpha channel and recording the source bitmap/shape and bounds in the UI manifest.
+- The bottom lane renders this scroll at its original bounds under both states. The default friends section no longer uses `detail_panel_base.png`; that RecuadroInfo art remains only inside the selected-object panel, which continues to slide from y=123 to y=-9.5.
+- `MenuTabFriendsMC` (symbol 430) remains a separate layer containing the friends navigation arrows; it is not the scroll backing itself.
+- Export and browser/Render comparison still need to complete after the next UI-art workflow run.

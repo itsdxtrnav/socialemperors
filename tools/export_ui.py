@@ -12,6 +12,7 @@ Only static art is exported. Text baked into a few sprites (for example the
 "Save" and "Cancel" buttons) is avoided; the client draws labels in HTML.
 """
 import argparse
+import io
 import json
 import os
 import shutil
@@ -19,6 +20,7 @@ import subprocess
 import sys
 import tempfile
 import xml.etree.ElementTree as ET
+import zlib
 
 from PIL import Image
 from export_sprites import sprite_bounds
@@ -131,6 +133,55 @@ def frame_path(out_dir, sprite_id, frame):
     return None
 
 
+
+def export_dock_scroll(xml_root):
+    """Extract the original bottom-dock scroll bitmap used by Symbol1.
+
+    Symbol1 (sprite 154) places Shape 15 at its origin. Shape 15 references
+    bitmap 14, a JPEG3 bitmap with a separate zlib-compressed alpha channel.
+    This is the persistent default dock background, not RecuadroInfoMC.
+    """
+    shape = next(
+        (node for node in xml_root.iter("item")
+         if node.get("type", "").startswith("DefineShape") and node.get("shapeId") == "15"),
+        None,
+    )
+    if shape is None or not any(node.get("bitmapId") == "14" for node in shape.iter()):
+        raise RuntimeError("Original dock Shape 15 no longer references bitmap 14")
+
+    bitmap = next(
+        (node for node in xml_root.iter("item")
+         if node.get("type") == "DefineBitsJPEG3Tag" and node.get("characterID") == "14"),
+        None,
+    )
+    if bitmap is None:
+        raise RuntimeError("Original dock scroll bitmap 14 was not found in the SWF XML")
+
+    jpeg_data = bytes.fromhex(bitmap.get("imageData", ""))
+    alpha_data = zlib.decompress(bytes.fromhex(bitmap.get("bitmapAlphaData", "")))
+    with Image.open(io.BytesIO(jpeg_data)) as source:
+        image = source.convert("RGBA")
+    expected_alpha = image.width * image.height
+    if len(alpha_data) != expected_alpha:
+        raise RuntimeError(
+            f"Dock scroll alpha length mismatch: {len(alpha_data)} != {expected_alpha}"
+        )
+    image.putalpha(Image.frombytes("L", image.size, alpha_data))
+
+    output_path = os.path.join(OUT, "dock_scroll.png")
+    image.save(output_path, optimize=True)
+    # Shape 15's SWF bounds are in twips (20 twips per pixel).
+    return {
+        "bitmap_id": 14,
+        "source_shape_id": 15,
+        "width": image.width,
+        "height": image.height,
+        "bounds": [-2.05, -5.55, 766.95, 127.45],
+        "left": -2.05,
+        "top": -5.55,
+    }
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--ffdec", required=True, help="path to ffdec.jar or extracted FFDec distribution directory")
@@ -177,7 +228,10 @@ def main():
                 im.save(path, optimize=True)
 
     manifest = {"source": os.path.relpath(SWF, ROOT), "coordinate_unit": "px", "images": {}}
+    if dock_scroll_entry:
+        manifest["images"]["dock_scroll"] = dock_scroll_entry
     xml_root = ET.parse(args.swf_xml).getroot() if args.swf_xml else None
+    dock_scroll_entry = export_dock_scroll(xml_root) if xml_root is not None else None
     for name, (sid, frame) in SPRITES.items():
         path = os.path.join(OUT, name + ".png")
         if not os.path.exists(path):
@@ -204,7 +258,7 @@ def main():
         json.dump(manifest, out, indent=2)
         out.write("\n")
 
-    print(f"Exported {len(SPRITES) + len(CROPS) - len(failed)} UI images to {os.path.relpath(OUT, ROOT)}")
+    print(f"Exported {len(SPRITES) + len(CROPS) + (1 if dock_scroll_entry else 0) - len(failed)} UI images to {os.path.relpath(OUT, ROOT)}")
     if failed:
         print("Missing:", ", ".join(failed))
         sys.exit(1)
