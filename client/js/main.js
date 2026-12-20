@@ -56,7 +56,9 @@ async function main() {
     world.addChild(ground, footprints, objects);
 
     drawGround(ground);
-    await addTerrainTexture(world, map.skin);
+    const terrainLoaded = await addTerrainTexture(world, map.skin);
+    // drawGround is only a fallback; leaving it visible would cover the exported terrain.
+    ground.visible = !terrainLoaded;
 
     // ---- Items ----------------------------------------------------------
     const textures = new Map(); // "img/frame" -> Texture | null
@@ -433,7 +435,6 @@ async function main() {
     const gridBtn = document.getElementById("btn-grid");
     gridBtn.onclick = () => {
         footprints.visible = !footprints.visible;
-        ground.alpha = 1;
         gridBtn.classList.toggle("on", footprints.visible);
     };
 
@@ -697,27 +698,39 @@ function drawGround(g) {
 }
 
 async function addTerrainTexture(world, skin = 0) {
-    // The original asset pack includes terrain textures; skin 0 is the default grass map.
+    // The all-sprite export includes the original isometric terrain textures.
+    // Each is a repeatable 20x20-tile patch, so tile it across the 100x100 map.
+    const terrainSprites = ["terreno", "terrenodesierto", "terrenomineral", "terrenohielo", "terrenoselva"];
     const terrainFiles = ["CESPED.jpg", "DESIERTO.jpg", "MINERAL.jpg", "NIEVE.jpg", "SELVA.jpg"];
-    const file = terrainFiles[Number(skin)] || terrainFiles[0];
+    const index = Number(skin);
+    const spriteName = terrainSprites[index] || terrainSprites[0];
+    const fallbackFile = terrainFiles[index] || terrainFiles[0];
+    let texture = null;
+
     try {
-        const texture = await PIXI.Assets.load("/default01.static.socialpointgames.com/static/socialempires/assets/images_new/" + file);
-        const width = MAP_SIZE * TILE_W;
-        const height = MAP_SIZE * TILE_H;
-        const tiling = new PIXI.TilingSprite({ texture, width, height });
-        tiling.position.set(-width / 2, 0);
-        const corners = [tileTop(0, 0), tileTop(MAP_SIZE, 0), tileTop(MAP_SIZE, MAP_SIZE), tileTop(0, MAP_SIZE)];
-        const mask = new PIXI.Graphics();
-        mask.poly(corners.flatMap(c => [c.x, c.y])).fill(0xffffff);
-        world.addChildAt(tiling, 0);
-        world.addChild(mask);
-        tiling.mask = mask;
-        mask.renderable = false;
-        return true;
+        texture = await PIXI.Assets.load(SPRITES + spriteName + "/1.png");
     } catch (error) {
-        console.warn("Could not load terrain texture; using flat fallback.", error);
-        return false;
+        console.warn("Exported terrain unavailable; trying original terrain texture.", spriteName, error);
+        try {
+            texture = await PIXI.Assets.load("/default01.static.socialpointgames.com/static/socialempires/assets/images_new/" + fallbackFile);
+        } catch (fallbackError) {
+            console.warn("Could not load terrain texture; using flat fallback.", fallbackError);
+            return false;
+        }
     }
+
+    const width = MAP_SIZE * TILE_W;
+    const height = MAP_SIZE * TILE_H;
+    const tiling = new PIXI.TilingSprite({ texture, width, height });
+    tiling.position.set(-width / 2, 0);
+    const corners = [tileTop(0, 0), tileTop(MAP_SIZE, 0), tileTop(MAP_SIZE, MAP_SIZE), tileTop(0, MAP_SIZE)];
+    const mask = new PIXI.Graphics();
+    mask.poly(corners.flatMap(c => [c.x, c.y])).fill(0xffffff);
+    world.addChildAt(tiling, 0);
+    world.addChild(mask);
+    tiling.mask = mask;
+    mask.renderable = false;
+    return true;
 }
 
 function unitPlaceholder(def, x, y) {
