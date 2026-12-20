@@ -93,8 +93,24 @@ async function main() {
     }
 
     const placed = []; // { item, def, node }
-    // Direction each unit last walked in, so it keeps facing that way after a refresh: "id:x,y" -> [facing, mirrored]
-    const unitFacing = new Map();
+    // Persist each unit's last facing so a village reload does not reset it to the front pose.
+    const UNIT_FACING_KEY = "social-empires-unit-facing-v1";
+    let savedUnitFacing = {};
+    try { savedUnitFacing = JSON.parse(localStorage.getItem(UNIT_FACING_KEY) || "{}") || {}; } catch { savedUnitFacing = {}; }
+    const unitFacingId = (id, x, y) => `${townId}:${Number(id)}:${Number(x)},${Number(y)}`;
+    const unitFacing = new Map(Object.entries(savedUnitFacing).filter(([key]) => key.startsWith(townId + ":")));
+    function rememberUnitFacing(id, x, y, facing) {
+        const key = unitFacingId(id, x, y);
+        unitFacing.set(key, facing);
+        savedUnitFacing[key] = facing;
+        try { localStorage.setItem(UNIT_FACING_KEY, JSON.stringify(savedUnitFacing)); } catch { /* storage may be unavailable */ }
+    }
+    function forgetUnitFacing(id, x, y) {
+        const key = unitFacingId(id, x, y);
+        unitFacing.delete(key);
+        delete savedUnitFacing[key];
+        try { localStorage.setItem(UNIT_FACING_KEY, JSON.stringify(savedUnitFacing)); } catch { /* storage may be unavailable */ }
+    }
     // Persist sub-tile unit offsets locally; the server continues storing integer tile anchors.
     const UNIT_OFFSET_KEY = "social-empires-unit-subtile-offsets-v1";
     let unitOffsets = {};
@@ -136,15 +152,20 @@ async function main() {
             // Buildings use frame 2 as the mirrored version. Unit sheets are laid out as
             // animation * 5 + facing (facing 1 = back ... 5 = front), so frame 5 is the
             // idle animation facing the camera.
-            const kept = isUnit ? unitFacing.get(`${item[0]}:${x},${y}`) : null;
+            const kept = isUnit ? unitFacing.get(unitFacingId(item[0], x, y)) : null;
             const frame = isUnit ? Math.min(kept ? kept[0] : UNIT_IDLE_FRAME, frames) : (Number(orientation) % 2 === 1 && frames > 1 ? 2 : 1);
             const tex = await frameTexture(def.img_name, frame);
             if (tex) {
                 node = new PIXI.Sprite(tex);
                 if (isUnit) {
                     const c = tileCenter(x + subTile.x, y + subTile.y);
-                    const ax = entry.ax ?? entry.w / 2;
-                    node.position.set(c.x - ax, c.y - (entry.ay ?? entry.h - 8));
+                    // Each directional idle frame can have a different visible-content
+                    // origin in the original SWF. Use that frame's exported registration
+                    // point instead of reusing frame 1's anchor.
+                    const origin = entry.frameOrigins?.[String(frame)] || entry;
+                    const ax = origin.ax ?? entry.ax ?? entry.w / 2;
+                    const ay = origin.ay ?? entry.ay ?? entry.h - 8;
+                    node.position.set(c.x - ax, c.y - ay);
                     if (kept?.[1]) { node.scale.x = -1; node.x = c.x + ax; }   // mirrored facings are drawn flipped
                 } else {
                     const a = footprintAnchor(x, y, w, h);
@@ -1226,10 +1247,12 @@ async function main() {
             const idle = await frameTexture(item.def.img_name, facing);
             if (idle) {
                 node.texture = idle;
-                ax = entry.ax ?? entry.w / 2; ay = entry.ay ?? entry.h - 8;
+                const origin = entry.frameOrigins?.[String(facing)] || entry;
+                ax = origin.ax ?? entry.ax ?? entry.w / 2;
+                ay = origin.ay ?? entry.ay ?? entry.h - 8;
             }
         }
-        const sprite = node instanceof PIXI.Sprite && (frames || ax || ay);
+        const sprite = node instanceof PIXI.Sprite && Boolean(entry);
         const place = (cx, cy) => {
             if (sprite) {
                 node.scale.x = mirrored ? -1 : 1;
@@ -1265,8 +1288,8 @@ async function main() {
         place(to.x, to.y);
         node.zIndex = endZ;
         // Remember the walking direction: the unit stands still facing that way afterwards.
-        unitFacing.delete(`${item.item[0]}:${item.x},${item.y}`);
-        if (dist > 0) unitFacing.set(`${item.item[0]}:${targetX},${targetY}`, [facing, mirrored]);
+        forgetUnitFacing(item.item[0], item.x, item.y);
+        if (dist > 0) rememberUnitFacing(item.item[0], targetX, targetY, [facing, mirrored]);
         writeUnitOffset(item.item[0], item.x, item.y, targetX, targetY, targetOffsetX, targetOffsetY);
         item.offsetX = clampSubTile(targetOffsetX);
         item.offsetY = clampSubTile(targetOffsetY);
