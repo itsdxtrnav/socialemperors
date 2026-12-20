@@ -75,8 +75,8 @@ button, a { font-family: inherit; -webkit-tap-highlight-color: transparent; }
 .pill:disabled { filter: grayscale(.8) drop-shadow(0 3px 3px rgba(0,0,0,.4)); opacity: .7; }
 
 /* Bottom-right action column: the BUILD stall sign, then icon tools with captions. */
-#toolbar { position: fixed; right: 8px; bottom: calc(var(--safe-bottom) + 10px); display: flex; justify-content: flex-end; flex-wrap: wrap;
-    align-items: flex-end; gap: 8px; max-width: calc(100vw - 16px); pointer-events: none; z-index: 3; }
+#toolbar { position: fixed; right: calc(50% - 380px); bottom: calc(var(--safe-bottom) + 10px); display: flex; justify-content: flex-end; flex-wrap: wrap;
+    align-items: flex-end; gap: 4px; width: 180px; max-width: 180px; transform: scale(var(--ui-scale, 1)); transform-origin: bottom right; pointer-events: none; z-index: 6; }
 #toolbar > * { pointer-events: auto; }
 #toolbar #btn-build { order: -1; width: 82px; height: 88px; min-width: 0; padding: 0; margin-right: 6px; font-size: 0; text-shadow: none;
     background: url("assets/ui/btn_build.png") center / contain no-repeat; filter: drop-shadow(0 3px 3px rgba(0,0,0,.45)); }
@@ -273,3 +273,11 @@ button, a { font-family: inherit; -webkit-tap-highlight-color: transparent; }
 #bottom-panel-close{display:none}
 @media(max-width:759px){#bottom-ui-lane{--ui-scale:min(1,calc(100vw / 760))}}
 @media(prefers-reduced-motion:reduce){#bottom-panel{transition:none}}
+
+/* Keep the live controls inside the original right-hand dock column. */
+#toolbar #btn-move { order: -2; width:54px; }
+#toolbar #btn-collect, #toolbar #btn-grid, #toolbar #btn-gift { width:54px; }
+#toolbar #btn-collect { order:0; }
+#toolbar #btn-grid { order:1; }
+#toolbar #btn-gift { order:2; }
+#toolbar #btn-workers { display:none; }
