@@ -93,6 +93,8 @@ async function main() {
     }
 
     const placed = []; // { item, def, node }
+    // Direction each unit last walked in, so it keeps facing that way after a refresh: "id:x,y" -> [facing, mirrored]
+    const unitFacing = new Map();
     let missing = 0;
 
     async function addItem(item) {
@@ -110,13 +112,16 @@ async function main() {
             // Buildings use frame 2 as the mirrored version. Unit sheets are laid out as
             // animation * 5 + facing (facing 1 = back ... 5 = front), so frame 5 is the
             // idle animation facing the camera.
-            const frame = isUnit ? Math.min(UNIT_IDLE_FRAME, frames) : (Number(orientation) % 2 === 1 && frames > 1 ? 2 : 1);
+            const kept = isUnit ? unitFacing.get(`${item[0]}:${x},${y}`) : null;
+            const frame = isUnit ? Math.min(kept ? kept[0] : UNIT_IDLE_FRAME, frames) : (Number(orientation) % 2 === 1 && frames > 1 ? 2 : 1);
             const tex = await frameTexture(def.img_name, frame);
             if (tex) {
                 node = new PIXI.Sprite(tex);
                 if (isUnit) {
                     const c = tileCenter(x, y);
-                    node.position.set(c.x - (entry.ax ?? entry.w / 2), c.y - (entry.ay ?? entry.h - 8));
+                    const ax = entry.ax ?? entry.w / 2;
+                    node.position.set(c.x - ax, c.y - (entry.ay ?? entry.h - 8));
+                    if (kept?.[1]) { node.scale.x = -1; node.x = c.x + ax; }   // mirrored facings are drawn flipped
                 } else {
                     const a = footprintAnchor(x, y, w, h);
                     node.position.set(a.left, a.bottom - entry.h);
@@ -1228,6 +1233,9 @@ async function main() {
         });
         place(to.x, to.y);
         node.zIndex = endZ;
+        // Remember the walking direction: the unit stands still facing that way afterwards.
+        unitFacing.delete(`${item.item[0]}:${item.x},${item.y}`);
+        if (dist > 0) unitFacing.set(`${item.item[0]}:${targetX},${targetY}`, [facing, mirrored]);
     }
 
     async function runCommand(message, commands, afterSave = null) {
