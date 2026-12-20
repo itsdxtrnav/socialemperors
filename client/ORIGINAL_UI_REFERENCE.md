@@ -52,3 +52,5 @@ FFDec download retry: the first artwork-export action run hit the unauthenticate
 Workflow retry note: the first authenticated retry had a YAML indentation error in the Python header block. The workflow syntax has been corrected; this doc touch triggers a clean run.
 
 Workflow dependency note: authenticated FFDec export succeeded; the export script then required Pillow. The workflow now installs Pillow before running tools/export_ui.py. This doc touch triggers the updated export.
+
+Registration-point extraction: the artwork workflow now exports `original.swf.xml` and writes `client/assets/ui/manifest.json` with the original bounds and registration offsets (`ax`, `ay`) for each full movieclip. Use these offsets when placing cropped movieclip PNGs; do not center or guess their anchor. Workflow source commit `7c4ded5` and exporter manifest support commit `e1979b1` (newline cleanup `b5929b0`).
