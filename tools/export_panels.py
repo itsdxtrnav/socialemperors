@@ -32,7 +32,7 @@ TEXT_AND_POPUPS = {"tip", "upgradeinfo", "menu", "mcBuyWithCash", "mcImageSelect
                    "mcDefense", "mcRange", "mcPop", "barraTiempo", "btHurryup", "txCapacity", "earns", "iconResources",
                    "iconResourcesFood", "txNombreUnidad", "cost", "costText", "costFood"}
 BUTTONS = {"btMove", "btSell", "btPutInStorage", "btFlip"}
-STAT_ICONS = {"attack": 1478, "interval": 1502, "range": 1506, "pop": 3512}   # icon + baked "XXXX"; only the icon is kept
+STAT_ICONS = {"attack": 1478, "interval": 1502, "range": 1506, "pop": 3512, "speed": 3487}   # icon + baked "XXXX"; only the icon is kept
 HP_BAR = 3443
 LAYOUT_NAMES = {"txNombre", "mcAttack", "mcDefense", "mcRange", "mcPop", "mcVida", "mcImageSelected", "txNombreUnidad",
                 "mcImageTrainable", "cost", "costFood", "costText", "iconResources", "iconResourcesFood", "txCapacity",

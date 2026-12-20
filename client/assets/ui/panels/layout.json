@@ -363,6 +363,10 @@
    "width": 13,
    "height": 20
   },
+  "speed": {
+   "width": 19,
+   "height": 17
+  },
   "hp_bar": {
    "width": 82,
    "height": 8

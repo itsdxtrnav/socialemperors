@@ -788,11 +788,18 @@ async function main() {
 
         // Stats: only values the item really has. Sword = attack, hourglass = attack interval,
         // target = range, villager = population it houses.
-        const stats = [
+        // Units always show the four combat stats of the original unit panel (attack, attack
+        // delay, range, speed) and nothing else: no defense, no population.
+        const stats = isUnit ? [
+            ["attack", num(def.attack), "Attack"],
+            ["interval", num(def.attack_interval), "Attack delay"],
+            ["range", num(def.attack_range), "Range"],
+            ["speed", num(def.velocity), "Speed"],
+        ] : [
             ["attack", num(def.attack), "Attack"],
             ["interval", num(def.attack_interval), "Attack interval"],
             ["range", num(def.attack_range), "Range"],
-            ["pop", num(def.population), isUnit ? "Population used" : "Housing"],
+            ["pop", num(def.population), "Housing"],
         ].filter(st => st[1] > 0);
         const row1 = P.mcAttack[1], row2 = (P.mcRange || P.mcPop || [0, row1 + 26])[1];
         const slots = [[100, row1], [168, row1], [100, row2], [168, row2]];
@@ -804,10 +811,10 @@ async function main() {
             t.textContent = value;
             t.title = title;
         });
-        const extra = [`Defense ${num(def.defense)}`];
-        if (isUnit && num(def.velocity) > 0) extra.push(`Speed ${num(def.velocity)}`);
-        const note = pEl("div", "bp-note", 100, row2 + 28);
-        note.textContent = extra.join("  ·  ");
+        if (!isUnit) {
+            const note = pEl("div", "bp-note", 100, row2 + 28);
+            note.textContent = `Defense ${num(def.defense)}`;
+        }
 
         // Buttons from the original panel. Move works; the others wait for their game systems.
         const moveThis = () => {
