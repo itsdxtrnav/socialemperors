@@ -157,6 +157,25 @@ def main():
                 failed.append(name)
                 continue
             Image.open(src).convert("RGBA").crop(box).save(os.path.join(OUT, name + ".png"), optimize=True)
+    # FFDec rasterizes hover-only tooltip children as visible. Flash only shows
+    # these on roll-over, so clear the popover regions while preserving the
+    # actual TRAIN / STORE / UPGRADE controls underneath.
+    tooltip_regions = {
+        "panel_townhall": [(281, 0, 415, 166), (429, 0, 579, 190)],
+        "panel_barracks": [(235, 0, 416, 164), (428, 0, 578, 190)],
+        "panel_farm": [(428, 0, 578, 190)],
+        "panel_house": [(428, 0, 576, 190)],
+    }
+    from PIL import ImageDraw
+    for panel, regions in tooltip_regions.items():
+        path = os.path.join(OUT, panel + ".png")
+        if os.path.exists(path):
+            with Image.open(path).convert("RGBA") as im:
+                draw = ImageDraw.Draw(im)
+                for region in regions:
+                    draw.rectangle(region, fill=(0, 0, 0, 0))
+                im.save(path, optimize=True)
+
     manifest = {"source": os.path.relpath(SWF, ROOT), "coordinate_unit": "px", "images": {}}
     xml_root = ET.parse(args.swf_xml).getroot() if args.swf_xml else None
     for name, (sid, frame) in SPRITES.items():
