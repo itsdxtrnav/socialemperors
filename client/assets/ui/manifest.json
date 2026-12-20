@@ -2,6 +2,20 @@
   "source": "assets/flash/SocialEmpires0926bsec.swf",
   "coordinate_unit": "px",
   "images": {
+    "dock_scroll": {
+      "bitmap_id": 14,
+      "source_shape_id": 15,
+      "width": 769,
+      "height": 133,
+      "bounds": [
+        -2.05,
+        -5.55,
+        766.95,
+        127.45
+      ],
+      "left": -2.05,
+      "top": -5.55
+    },
     "ico_gold": {
       "symbol_id": 4064,
       "frame": 1,
