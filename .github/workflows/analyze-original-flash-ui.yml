@@ -9,10 +9,11 @@ on:
       - "client/index.html"
       - "client/style.css"
       - "client/js/main.js"
+      - "tools/export_ui.py"
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   decompile-original-ui:
@@ -57,6 +58,8 @@ jobs:
               raise SystemExit("ffdec.jar not found in distribution")
           with open("ffdec-jar-path.txt", "w") as f:
               f.write(jars[0])
+          with open("ffdec-home.txt", "w") as f:
+              f.write(os.path.dirname(jars[0]))
           print("Using", jars[0])
           PY
 
@@ -81,10 +84,30 @@ jobs:
           } > flash-ui-analysis/INDEX.txt
           find flash-ui-analysis -type f -printf '%p %s bytes\n' | sort >> flash-ui-analysis/INDEX.txt
 
+      - name: Export original UI movieclips and controls
+        run: python tools/export_ui.py --ffdec "$(cat ffdec-home.txt)"
+
+      - name: Commit original UI exports to the HTML5 branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git status --short client/assets/ui | grep -q .; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add client/assets/ui
+            git commit -m "Export original Flash dock and contextual panels"
+            git pull --rebase origin feature/html5-stage2
+            git push origin HEAD:feature/html5-stage2
+          else
+            echo "Original UI exports are already up to date."
+          fi
+
       - name: Upload decompiled original UI source
         uses: actions/upload-artifact@v4
         with:
           name: original-flash-ui-source
-          path: flash-ui-analysis/
+          path: |
+            flash-ui-analysis/
+            client/assets/ui/
           if-no-files-found: error
           retention-days: 7
