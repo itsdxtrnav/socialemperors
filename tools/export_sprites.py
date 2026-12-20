@@ -195,9 +195,23 @@ def export_one(ffdec, name, out_dir, timeout=3000):
             # an otherwise successful sprite export for another 15 minutes.
             run_ffdec(ffdec, ["-swf2xml", src, xml_path],
                       timeout=min(timeout, 120))
-            bounds = sprite_bounds(ET.parse(xml_path).getroot(), name, 1)
+            xml_root = ET.parse(xml_path).getroot()
+            bounds = sprite_bounds(xml_root, name, 1)
             if bounds:
                 ax, ay = -bounds[0], -bounds[1]
+            # Unit class sprites use 30 frames (six animation states x five
+            # facings). Their directional idle frames can have distinct visible
+            # bounds, so export an origin for every frame rather than assuming
+            # frame 1's registration point applies to all five directions.
+            if len(frames) == 30:
+                frame_origins = {}
+                for frame_no, _ in frames:
+                    frame_bounds = sprite_bounds(xml_root, name, frame_no)
+                    if frame_bounds:
+                        frame_origins[str(frame_no)] = {
+                            "ax": round(-frame_bounds[0], 2),
+                            "ay": round(-frame_bounds[1], 2),
+                        }
         except Exception:
             pass
 
@@ -211,6 +225,8 @@ def export_one(ffdec, name, out_dir, timeout=3000):
     if ax is not None:
         entry["ax"] = round(ax, 2)
         entry["ay"] = round(ay, 2)
+    if "frame_origins" in locals() and frame_origins:
+        entry["frameOrigins"] = frame_origins
     return name, entry, None
 
 
