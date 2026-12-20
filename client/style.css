@@ -251,7 +251,7 @@ button, a { font-family: inherit; -webkit-tap-highlight-color: transparent; }
 }
 
 /* Original Flash dock coordinates (760x600 stage). */
-#bottom-ui-lane{--ui-scale:1;position:fixed;z-index:5;left:50%;bottom:0;width:760px;height:125px;transform:translateX(-50%) scale(var(--ui-scale));transform-origin:bottom center;pointer-events:none}
+#bottom-ui-lane{--ui-scale:1;position:fixed;z-index:5;left:50%;bottom:0;width:760px;height:125px;transform:translateX(-50%) scale(var(--ui-scale));transform-origin:bottom center;pointer-events:none;clip-path:inset(-300px -10px 0 -10px)}
 #friends-panel,#bottom-panel{position:absolute;pointer-events:none}
 #bottom-dock-base{position:absolute;left:-2.05px;top:-5.55px;width:769px;height:133px;display:block;object-fit:fill;pointer-events:none;z-index:0}
 #friends-panel{left:0;top:0;width:760px;height:125px;z-index:1}
