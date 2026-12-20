@@ -87,6 +87,7 @@ jobs:
           java -Xmx4g -jar "$FFDEC" -onerror ignore -export text flash-ui-analysis/texts "$SWF"
           java -Xmx4g -jar "$FFDEC" -onerror ignore -dumpas2 "$SWF" > flash-ui-analysis/dumpas2.txt
           java -Xmx4g -jar "$FFDEC" -onerror ignore -dumpas3 "$SWF" > flash-ui-analysis/dumpas3.txt
+          java -Xmx4g -jar "$FFDEC" -onerror ignore -swf2xml "$SWF" flash-ui-analysis/original.swf.xml
           {
             echo "SWF: $SWF"
             echo "SWF SHA: $(sha256sum "$SWF" | cut -d' ' -f1)"
@@ -100,7 +101,7 @@ jobs:
         run: python -m pip install --upgrade Pillow
 
       - name: Export original UI movieclips and controls
-        run: python tools/export_ui.py --ffdec "$(cat ffdec-home.txt)"
+        run: python tools/export_ui.py --ffdec "$(cat ffdec-home.txt)" --swf-xml flash-ui-analysis/original.swf.xml
 
       - name: Commit original UI exports to the HTML5 branch
         shell: bash
