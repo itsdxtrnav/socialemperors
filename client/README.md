@@ -31,7 +31,7 @@ Anything without an exported sprite is drawn as a labelled placeholder box.
 
 ## Layout
 
-- `index.html`, `style.css` – page and HUD, styled after the original Flash UI (original art from `assets/ui/`)
+- `index.html`, `style.css` – page and HUD laid out like the original: resource panel top left, XP bar and cash top centre, town name and population top right, zoom slider on the right edge, gear menu, BUILD sign and tools bottom right (original art from `assets/ui/`; the client only writes the numbers on the empty plates)
 - `js/api.js` – server calls (`get_game_config`, `get_player_info`, `command`)
 - `js/iso.js` – isometric projection (108×54 tiles)
 - `js/terrain.js` – land blocks (the original 5×5 grid of 20×20-tile "Expandable Land"), ground variation, ambient flowers and stones

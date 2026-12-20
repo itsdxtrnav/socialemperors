@@ -186,7 +186,8 @@ async function main() {
         const level = Number(map.level) || 1;
         const rank = levels[level - 1]?.name;
         const town = info.playerInfo.map_names?.[info.playerInfo.default_map] ?? session.name;
-        document.getElementById("hud-name").textContent = rank ? `${town} · ${rank}` : String(town);
+        document.getElementById("hud-name").textContent = String(town);
+        document.getElementById("hud-level").title = rank ? `Level ${level} · ${rank}` : `Level ${level}`;
         document.getElementById("hud-level-num").textContent = level;
         // Experience bar: progress between this level's requirement and the next one.
         const xp = Number(map.xp) || 0;
@@ -200,9 +201,18 @@ async function main() {
             const el = document.getElementById("res-" + name);
             if (el) el.textContent = (Number(value) || 0).toLocaleString();
         }
+        // Population: what the units take up against the housing the buildings give (def.population).
+        // Unverified against the original rules (construction state and unit_capacity are ignored).
+        let used = 0, room = 0;
+        for (const p of placed) {
+            const n = Number(p.def.population) || 0;
+            if (p.def.type === "u") used += n; else room += n;
+        }
+        const pop = document.getElementById("hud-pop");
+        pop.textContent = `${used}/${room}`;
+        pop.classList.toggle("over", used > room);
     }
-    document.getElementById("hud").hidden = false;
-    document.getElementById("toolbar").hidden = false;
+    for (const id of ["hud", "toolbar", "zoombar", "settings"]) document.getElementById(id).hidden = false;
     updateHud();
 
     // ---- Camera: drag to pan, wheel / pinch to zoom -----------------------
@@ -212,6 +222,7 @@ async function main() {
     function applyView() {
         world.position.set(view.x, view.y);
         world.scale.set(view.scale);
+        syncZoomThumb();
     }
 
     function centerOn(wx, wy, scale = view.scale) {
@@ -237,8 +248,31 @@ async function main() {
         return { x: t.x, y: t.y };
     }
 
+    // ---- Zoom slider (original art): top = closest, bottom = farthest, logarithmic like the wheel -------
+    const zoomTrack = document.getElementById("zoom-track");
+    const zoomThumb = document.getElementById("zoom-thumb");
+    const zoomFraction = () => (Math.log(view.scale) - Math.log(MIN_SCALE)) / (Math.log(MAX_SCALE) - Math.log(MIN_SCALE));
+    function syncZoomThumb() {
+        zoomThumb.style.top = ((1 - Math.max(0, Math.min(1, zoomFraction()))) * 100).toFixed(1) + "%";
+    }
+    function zoomToFraction(f) {
+        const scale = Math.exp(Math.log(MIN_SCALE) + Math.max(0, Math.min(1, f)) * (Math.log(MAX_SCALE) - Math.log(MIN_SCALE)));
+        zoomAt(app.screen.width / 2, app.screen.height / 2, scale / view.scale);
+    }
+    let zoomDrag = false;
+    const zoomFromEvent = e => {
+        const r = zoomTrack.getBoundingClientRect();
+        zoomToFraction(1 - (e.clientY - r.top) / r.height);
+    };
+    zoomTrack.addEventListener("pointerdown", e => { zoomDrag = true; zoomTrack.setPointerCapture(e.pointerId); zoomFromEvent(e); });
+    zoomTrack.addEventListener("pointermove", e => { if (zoomDrag) zoomFromEvent(e); });
+    for (const type of ["pointerup", "pointercancel"]) zoomTrack.addEventListener(type, () => { zoomDrag = false; });
+    document.getElementById("zoom-in").onclick = () => zoomAt(app.screen.width / 2, app.screen.height / 2, 1.25);
+    document.getElementById("zoom-out").onclick = () => zoomAt(app.screen.width / 2, app.screen.height / 2, 0.8);
+
     const start = townHallCenter();
     centerOn(start.x, start.y, Math.min(0.5, Math.max(0.2, app.screen.width / 2400)));
+    syncZoomThumb();
 
     const canvas = app.canvas;
     const pointers = new Map();
@@ -522,15 +556,19 @@ async function main() {
         gridBtn.classList.toggle("on", footprints.visible);
     };
 
+    const settingsBtn = document.getElementById("btn-settings");
+    const settingsPanel = document.getElementById("settings-panel");
+    settingsBtn.onclick = () => {
+        settingsPanel.hidden = !settingsPanel.hidden;
+        settingsBtn.setAttribute("aria-expanded", String(!settingsPanel.hidden));
+    };
+
     const toolbar = document.getElementById("toolbar");
     const buildBtn = makeButton("Build", "btn-build");
-    const moveBtn = makeButton("Move", "btn-move");
+    const moveBtn = makeButton("Move", "btn-move", "tool");
     const workersBtn = makeButton("Workers", "btn-workers");
-    const collectBtn = makeButton("Collect", "btn-collect");
-    toolbar.insertBefore(buildBtn, document.getElementById("btn-flash"));
-    toolbar.insertBefore(moveBtn, document.getElementById("btn-flash"));
-    toolbar.insertBefore(workersBtn, document.getElementById("btn-flash"));
-    toolbar.insertBefore(collectBtn, document.getElementById("btn-flash"));
+    const collectBtn = makeButton("Collect", "btn-collect", "tool");
+    toolbar.append(buildBtn, moveBtn, collectBtn, workersBtn);
 
     const store = document.createElement("section");
     store.id = "store-panel";
@@ -804,12 +842,20 @@ function findFreeTile(x, y, w, h, placed) {
     }
     return null;
 }
-function makeButton(label, id) {
+function makeButton(label, id, kind = "pill") {
     const button = document.createElement("button");
     button.type = "button";
     button.id = id;
-    button.className = "pill";
-    button.textContent = label;
+    button.className = kind;
+    if (kind === "tool") {
+        // Icon button with a small caption, like the original tool column.
+        const icon = document.createElement("i");
+        const caption = document.createElement("span");
+        caption.textContent = label;
+        button.append(icon, caption);
+    } else {
+        button.textContent = label;
+    }
     button.setAttribute("aria-label", label);
     return button;
 }

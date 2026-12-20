@@ -12,32 +12,42 @@
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <!-- Top HUD: player rank, level star and experience bar on the left, resources on the right.
-         All icons are the original game's art (assets/ui, exported by tools/export_ui.py). -->
+    <!-- HUD laid out like the original game (see client/README.md). All panels and icons are the original art
+         (assets/ui, exported by tools/export_ui.py); the client only writes the numbers on top of the empty plates. -->
     <div id="hud" hidden>
+        <div id="hud-resources" title="Resources">
+            <span class="plate gold" title="Coins"><b id="res-coins">0</b></span>
+            <span class="plate wood" title="Wood"><b id="res-wood">0</b></span>
+            <span class="plate food" title="Food"><b id="res-food">0</b></span>
+            <span class="plate stone" title="Stone"><b id="res-stone">0</b></span>
+        </div>
         <div id="hud-player">
-            <div id="hud-level" title="Level"><b id="hud-level-num">1</b></div>
-            <div id="hud-info">
-                <div id="hud-name"></div>
-                <div id="hud-xpbar" title="Experience">
-                    <i id="hud-xp-fill"></i>
-                    <span id="hud-xp-text"></span>
-                </div>
+            <div id="hud-xpbar" title="Experience">
+                <i id="hud-xp-fill"></i>
+                <span id="hud-xp-text"></span>
+                <div id="hud-level" title="Level"><b id="hud-level-num">1</b></div>
             </div>
+            <div id="hud-cash" title="Cash"><img src="assets/ui/ico_cash.png" alt=""><b id="res-cash">0</b></div>
         </div>
-        <div id="hud-res">
-            <span class="res" title="Coins"><img src="assets/ui/ico_gold.png" alt=""><b id="res-coins">0</b></span>
-            <span class="res" title="Wood"><img src="assets/ui/ico_wood.png" alt=""><b id="res-wood">0</b></span>
-            <span class="res" title="Food"><img src="assets/ui/ico_food.png" alt=""><b id="res-food">0</b></span>
-            <span class="res" title="Stone"><img src="assets/ui/ico_stone.png" alt=""><b id="res-stone">0</b></span>
-            <span class="res" title="Cash"><img src="assets/ui/ico_cash.png" alt=""><b id="res-cash">0</b></span>
+        <div id="hud-empire" title="Town">
+            <span id="hud-name"></span>
+            <span id="hud-pop" title="Population: units / housing"></span>
         </div>
     </div>
-    <div id="toolbar" hidden>
-        <button id="btn-center" type="button" title="Center on town hall" aria-label="Center on town hall"></button>
-        <button id="btn-grid" type="button" title="Show grid and footprints" aria-label="Show grid and footprints"></button>
-        <a id="btn-flash" href="/play.html" title="Play the Flash version">Flash</a>
+    <div id="zoombar" hidden title="Zoom">
+        <button type="button" id="zoom-in" aria-label="Zoom in"></button>
+        <div id="zoom-track"><i id="zoom-thumb"></i></div>
+        <button type="button" id="zoom-out" aria-label="Zoom out"></button>
     </div>
+    <div id="settings" hidden>
+        <button id="btn-settings" type="button" title="Settings" aria-label="Settings" aria-expanded="false"></button>
+        <div id="settings-panel" hidden>
+            <button id="btn-center" type="button" aria-label="Center on town hall"><i></i><span>Center</span></button>
+            <button id="btn-grid" type="button" aria-label="Show grid and footprints"><i></i><span>Grid</span></button>
+            <a id="btn-flash" href="/play.html" aria-label="Play the Flash version"><i></i><span>Flash</span></a>
+        </div>
+    </div>
+    <div id="toolbar" hidden></div>
     <div id="status">Loading…</div>
     <script src="vendor/pixi.min.js"></script>
     <script type="module" src="js/main.js"></script>

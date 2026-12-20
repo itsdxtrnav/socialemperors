@@ -52,6 +52,9 @@ SPRITES = {
     "zoom_slider": (778, 1),
     "star_off": (3411, 1),
     "star_on": (3411, 4),
+    "btn_glove": (54, 1),             # white glove: collect all
+    "btn_move": (419, 10),            # four yellow arrows from the cursor sprite
+    "daily_bonus": (831, 1),
 }
 
 # output name -> (source sprite id, (left, top, right, bottom) in that sprite's PNG)
@@ -62,6 +65,15 @@ CROPS = {
     "gui_shrink": (284, (774, 178, 803, 207)),
     "gui_pause": (284, (803, 178, 832, 207)),
     "btn_close": (794, (653, 76, 697, 120)),
+    "gui_tools": (284, (774, 149, 803, 178)),
+    # top HUD: blue swoosh panels with empty gold plates; the client writes the numbers on top
+    "hud_resources": (162, (0, 0, 263, 88)),
+    "hud_empire": (162, (498, 0, 762, 90)),
+    # zoom slider pieces (the original draws the thumb at a fixed spot, so it is cut into parts)
+    "zoom_plus": (778, (0, 0, 30, 26)),
+    "zoom_thumb": (778, (0, 29, 30, 42)),
+    "zoom_track": (778, (8, 44, 22, 158)),
+    "zoom_minus": (778, (0, 160, 30, 172)),
 }
 
 
