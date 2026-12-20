@@ -625,7 +625,7 @@ async function main() {
             bottomPanelContent.appendChild(hitbox);
         }
         if(panelAsset==="panel_farm"){
-            const assigned=Array.isArray(hit.item?.[6])?hit.item[6]:[], capacity=Number(def.unit_capacity||0);
+            const assigned=storedWorkers(hit), capacity=Number(def.unit_capacity||0);
             addPanelLabel(assigned.length+"/"+capacity,290,231,"bottom-panel-value");
             const workerActions=document.createElement("div");
             workerActions.style.cssText="position:absolute;left:205px;top:176px;display:flex;gap:5px;pointer-events:auto";
