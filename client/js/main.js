@@ -949,7 +949,7 @@ async function main() {
     }
 
     app.renderer.on("resize", applyView);
-    window.__se = { app, world, view, placed, centerOn, missing, animateUnitMove }; // handy for debugging in the console
+    window.__se = { app, world, view, placed, centerOn, missing, animateUnitMove, openFriendsPanel: () => { bottomPanelState = "friends"; bottomPanel.hidden = false; bottomPanel.dataset.state = "friends"; bottomPanelContent.replaceChildren(); const message = document.createElement("div"); message.className = "bottom-panel-empty"; message.textContent = "Friends panel is ready; connect accepted-friends data to populate it."; bottomPanelContent.appendChild(message); }, closeBottomPanel }; // handy for debugging in the console
 
     if (missing) console.info(`${missing} item(s) drawn as placeholders (sprite not exported yet — see tools/export_sprites.py)`);
 }
