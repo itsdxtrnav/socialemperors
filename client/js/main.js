@@ -33,7 +33,7 @@ async function main() {
     let movingItem = null;
     let selectedWorker = null;
     let selectedPanelItem = null;
-    let bottomPanelState = "closed"; // closed | building | friends
+    let bottomPanelState = "friends"; // friends | building
     let busy = false;
 
     // ---- Pixi app -------------------------------------------------------
@@ -179,7 +179,7 @@ async function main() {
         updateAmbient();
 
         updateHud();
-        window.__se = { app, world, view, placed, centerOn, missing, animateUnitMove, openFriendsPanel: () => { bottomPanelState = "friends"; bottomPanel.hidden = false; bottomPanel.dataset.state = "friends"; bottomPanelContent.replaceChildren(); const message = document.createElement("div"); message.className = "bottom-panel-empty"; message.textContent = "Friends panel is ready; connect accepted-friends data to populate it."; bottomPanelContent.appendChild(message); }, closeBottomPanel };
+        window.__se = { app, world, view, placed, centerOn, missing, animateUnitMove, openFriendsPanel, closeBottomPanel };
     }
 
     // ---- HUD ------------------------------------------------------------
@@ -482,7 +482,6 @@ async function main() {
             return;
         }
 
-        if (!hit) return;
         if (!hit) { closeBottomPanel(); return; }
         showBottomPanel(hit);
     });
@@ -529,14 +528,17 @@ async function main() {
         return SPRITES + encodeURIComponent(def.img_name) + "/1.png";
     }
 
+    const friendsPanel = document.getElementById("friends-panel");
     const bottomPanel = document.getElementById("bottom-panel");
     const bottomPanelContent = document.getElementById("bottom-panel-content");
     function closeBottomPanel() {
         selectedPanelItem = null;
-        bottomPanelState = "closed";
-        bottomPanel.hidden = true;
+        bottomPanelState = "friends";
+        bottomPanel.classList.remove("is-active");
+        friendsPanel.classList.remove("is-covered");
         bottomPanelContent.replaceChildren();
     }
+    function openFriendsPanel() { closeBottomPanel(); }
     document.getElementById("bottom-panel-close").onclick = closeBottomPanel;
 
     function panelAction(label, onClick, icon = null) {
@@ -559,7 +561,8 @@ async function main() {
     function showBottomPanel(hit) {
         selectedPanelItem = hit;
         bottomPanelState = "building";
-        bottomPanel.hidden = false;
+        friendsPanel.classList.add("is-covered");
+        bottomPanel.classList.add("is-active");
         bottomPanel.dataset.state = bottomPanelState;
         bottomPanelContent.replaceChildren();
 
@@ -949,7 +952,7 @@ async function main() {
     }
 
     app.renderer.on("resize", applyView);
-    window.__se = { app, world, view, placed, centerOn, missing, animateUnitMove, openFriendsPanel: () => { bottomPanelState = "friends"; bottomPanel.hidden = false; bottomPanel.dataset.state = "friends"; bottomPanelContent.replaceChildren(); const message = document.createElement("div"); message.className = "bottom-panel-empty"; message.textContent = "Friends panel is ready; connect accepted-friends data to populate it."; bottomPanelContent.appendChild(message); }, closeBottomPanel }; // handy for debugging in the console
+    window.__se = { app, world, view, placed, centerOn, missing, animateUnitMove, openFriendsPanel, closeBottomPanel }; // handy for debugging in the console
 
     if (missing) console.info(`${missing} item(s) drawn as placeholders (sprite not exported yet — see tools/export_sprites.py)`);
 }
