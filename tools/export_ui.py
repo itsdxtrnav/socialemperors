@@ -227,11 +227,14 @@ def main():
                     draw.rectangle(region, fill=(0, 0, 0, 0))
                 im.save(path, optimize=True)
 
-    manifest = {"source": os.path.relpath(SWF, ROOT), "coordinate_unit": "px", "images": {}}
-    if dock_scroll_entry:
-        manifest["images"]["dock_scroll"] = dock_scroll_entry
+    # Resolve source metadata and export the persistent dock scroll before
+    # constructing the manifest. The XML is optional for legacy export calls,
+    # so initialize the entry to None on every invocation.
     xml_root = ET.parse(args.swf_xml).getroot() if args.swf_xml else None
     dock_scroll_entry = export_dock_scroll(xml_root) if xml_root is not None else None
+    manifest = {"source": os.path.relpath(SWF, ROOT), "coordinate_unit": "px", "images": {}}
+    if dock_scroll_entry is not None:
+        manifest["images"]["dock_scroll"] = dock_scroll_entry
     for name, (sid, frame) in SPRITES.items():
         path = os.path.join(OUT, name + ".png")
         if not os.path.exists(path):
