@@ -29,6 +29,7 @@ jobs:
           sparse-checkout: |
             /assets/flash/SocialEmpires0926bsec.swf
             /tools/export_ui.py
+            /tools/export_sprites.py
             /client/assets/ui/
           sparse-checkout-cone-mode: false
 
