@@ -581,7 +581,17 @@ async function main() {
         const def=hit.def, isUnit=def.type==="u";
         const panelAsset=isUnit?"panel_house":contextualPanelAsset(hit);
         bottomPanelArt.src="assets/ui/"+panelAsset+".png"; bottomPanelArt.alt="";
-        const frameTop=({panel_townhall:150,panel_house:130,panel_farm:134,panel_barracks:140,panel_dragon_nest:0})[panelAsset]??150;
+        const panelAnchors = {
+            panel_townhall: { ay: 131.52, frameTop: 150 },
+            panel_house: { ay: 112.69, frameTop: 130 },
+            panel_farm: { ay: 115.39, frameTop: 134 },
+            panel_barracks: { ay: 126.42, frameTop: 145 },
+            panel_dragon_nest: { ay: -16, frameTop: 0 }
+        };
+        const panelAnchor = panelAnchors[panelAsset] || panelAnchors.panel_house;
+        bottomPanelArt.style.top = (-panelAnchor.ay) + "px";
+        bottomPanelContent.style.top = (-panelAnchor.ay) + "px";
+        const frameTop = panelAnchor.frameTop;
         const itemArt=document.createElement("img"); itemArt.className="bottom-panel-item-art"; itemArt.alt=def.name;
         itemArt.style.left="4px"; itemArt.style.top=(frameTop+3)+"px";
         const frameCount=manifest[def.img_name]?.frames||1;
