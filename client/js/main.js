@@ -573,76 +573,175 @@ async function main() {
         if ([231,311,321,331,341,133].includes(fn)) return "panel_barracks";
         return "panel_house";
     }
-    function addPanelLabel(text,left,top,className="bottom-panel-label") {
-        const el=document.createElement("span"); el.className=className; el.textContent=text;
-        el.style.left=left+"px"; el.style.top=top+"px"; bottomPanelContent.appendChild(el); return el;
+    // ---- Selection panel -------------------------------------------------------------------------------
+    // Built from clean pieces of the original EP_*_MC panels (tools/export_panels.py): frame, buttons and stat
+    // icons are original art; the thumbnail, name, stats and HP are drawn here. Positions come from the SWF
+    // (client/assets/ui/panels/layout.json), in the panel's own coordinates.
+    const PANELS = "assets/ui/panels/";
+    const THUMBS = "/default01.static.socialpointgames.com/static/socialempires/buildingthumbs/";
+    let panelLayout = null;
+    fetch(PANELS + "layout.json").then(r => r.json()).then(j => { panelLayout = j; }).catch(() => {});
+    const RESOURCE_ICON = { w: "ico_wood", f: "ico_food", s: "ico_stone", g: "ico_gold", c: "ico_cash" };
+    const panelKind = asset => ({ panel_townhall: "townhall", panel_farm: "farm", panel_barracks: "barracks", panel_dragon_nest: "nest" }[asset] || "house");
+
+    function pEl(tag, cls, x, y, parent = bottomPanelContent) {
+        const el = document.createElement(tag);
+        el.className = cls;
+        el.style.left = x + "px";
+        el.style.top = y + "px";
+        parent.appendChild(el);
+        return el;
     }
-    function showBottomPanel(hit) {
-        selectedPanelItem=hit; bottomPanelState="building"; bottomPanel.classList.add("is-active");
-        bottomPanel.dataset.state=bottomPanelState; bottomPanelContent.replaceChildren();
-        const def=hit.def, isUnit=def.type==="u";
-        const panelAsset=isUnit?"panel_house":contextualPanelAsset(hit);
-        bottomPanelArt.src="assets/ui/"+panelAsset+".png"; bottomPanelArt.alt="";
-        const panelAnchors = {
-            panel_townhall: { ay: 131.52, frameTop: 150 },
-            panel_house: { ay: 112.69, frameTop: 130 },
-            panel_farm: { ay: 115.39, frameTop: 134 },
-            panel_barracks: { ay: 126.42, frameTop: 145 },
-            panel_dragon_nest: { ay: -16, frameTop: 0 }
+    function pImg(src, cls, x, y, w, h) {
+        const img = pEl("img", cls, x, y);
+        img.alt = "";
+        if (w) img.style.width = w + "px";
+        if (h) img.style.height = h + "px";
+        img.src = src;
+        return img;
+    }
+    function thumbImage(def, cls, x, y, size) {
+        const img = pImg(THUMBS + encodeURIComponent(def.img_name) + ".jpg", cls, x, y, size, size);
+        img.alt = def.name;
+        // Fall back to the exported sprite if a thumbnail is missing.
+        img.onerror = () => {
+            img.onerror = () => img.remove();
+            img.src = SPRITES + encodeURIComponent(def.img_name) + "/" + Math.min(UNIT_IDLE_FRAME, manifest[def.img_name]?.frames || 1) + ".png";
+            img.style.objectFit = "contain";
         };
-        const panelAnchor = panelAnchors[panelAsset] || panelAnchors.panel_house;
-        bottomPanelArt.style.top = (-panelAnchor.ay) + "px";
-        bottomPanelContent.style.top = (-panelAnchor.ay) + "px";
-        const frameTop = panelAnchor.frameTop;
-        const itemArt=document.createElement("img"); itemArt.className="bottom-panel-item-art"; itemArt.alt=def.name;
-        itemArt.style.left="4px"; itemArt.style.top=(frameTop+3)+"px";
-        const frameCount=manifest[def.img_name]?.frames||1;
-        const frame=isUnit?Math.min(UNIT_IDLE_FRAME,frameCount):(Number(hit.item[3]||0)%2===1&&frameCount>1?2:1);
-        itemArt.src=SPRITES+encodeURIComponent(def.img_name)+"/"+frame+".png"; itemArt.onerror=()=>itemArt.remove();
-        bottomPanelContent.appendChild(itemArt); addPanelLabel(def.name,94,frameTop+29);
-        if(isUnit){
-            addPanelLabel("Attack "+(Number(def.attack)||0),100,frameTop+55,"bottom-panel-value");
-            addPanelLabel("Defense "+(Number(def.defense??def.attack_interval)||0),100,frameTop+76,"bottom-panel-value");
-            addPanelLabel("Speed "+(Number(def.velocity)||0),100,frameTop+97,"bottom-panel-value");
+        return img;
+    }
+    function panelButton(key, layout, label, onClick) {
+        const b = layout.buttons[key];
+        const btn = pEl("button", "bp-btn", b.left, b.top);
+        btn.type = "button";
+        btn.style.width = b.width + "px";
+        btn.style.height = b.height + "px";
+        btn.style.backgroundImage = `url("${PANELS}btn_${key}.png")`;
+        btn.setAttribute("aria-label", label);
+        btn.title = onClick ? label : label + " (not available yet)";
+        if (onClick) btn.onclick = onClick; else btn.disabled = true;
+        return btn;
+    }
+
+    function showBottomPanel(hit) {
+        if (!panelLayout) return;
+        selectedPanelItem = hit; bottomPanelState = "building"; bottomPanel.classList.add("is-active");
+        bottomPanel.dataset.state = bottomPanelState; bottomPanelContent.replaceChildren();
+        const def = hit.def, isUnit = def.type === "u";
+        const kind = isUnit ? "house" : panelKind(contextualPanelAsset(hit));
+        const L = panelLayout.panels[kind], P = L.parts;
+        const num = v => Number(v) || 0;
+
+        // Portrait: original 90x90 thumbnail under the frame, then the frame art.
+        const [px, py] = P.mcImageSelected;
+        thumbImage(def, "bp-thumb", px, py, 90);
+        pImg(PANELS + L.art, "bp-art", L.left, L.top);
+
+        // Name, one line, upper case like the original.
+        const name = pEl("div", "bp-name", P.txNombre[0], P.txNombre[1]);
+        name.textContent = def.name;
+
+        // HP under the portrait.
+        if (num(def.life) > 0) {
+            const [hx, hy] = P.mcVida;
+            pImg(PANELS + "hp_bar.png", "bp-hp-bar", hx, hy);
+            const hp = pEl("div", "bp-hp", hx, hy + 13);
+            hp.textContent = `${num(def.life)}/${num(def.life)}`;
         }
-        const trainIds=String(def.trains||"").split(/[;,\\s]+/).map(Number).filter(Boolean);
-        const trainDefs=trainIds.map(id=>itemDefs.get(id)).filter(Boolean);
-        if((panelAsset==="panel_townhall"||panelAsset==="panel_barracks")&&trainDefs.length){
-            const unitDef=trainDefs[0], portrait=document.createElement("img");
-            portrait.className="bottom-panel-item-art"; portrait.style.left="294px"; portrait.style.top="177px";
-            portrait.style.width="48px"; portrait.style.height="48px"; portrait.alt=unitDef.name;
-            portrait.src=SPRITES+encodeURIComponent(unitDef.img_name)+"/"+Math.min(UNIT_IDLE_FRAME,manifest[unitDef.img_name]?.frames||1)+".png";
-            portrait.onerror=()=>portrait.remove(); bottomPanelContent.appendChild(portrait);
-            addPanelLabel(unitDef.name,280,151);
-            const ct=unitDef.cost_type||"f";
-            const available=ct==="w"?map.wood:ct==="s"?map.stone:ct==="g"?map.coins:ct==="c"?info.playerInfo.cash:map.food;
-            addPanelLabel(String(Number(unitDef.cost||0)),286,240,"bottom-panel-value");
-            const hitbox=document.createElement("button"); hitbox.type="button"; hitbox.className="bottom-panel-hotspot";
-            hitbox.style.cssText="left:346px;top:176px;width:58px;height:57px";
-            hitbox.setAttribute("aria-label","Train "+unitDef.name); hitbox.disabled=Number(available||0)<Number(unitDef.cost||0);
-            hitbox.onclick=async()=>{const free=findFreeTile(hit.x,hit.y,hit.w,hit.h,placed);if(!free){setStatus("No free tile near this building.",true);return;}
-                await runCommand("Training "+unitDef.name+"…",[["buy",Number(unitDef.id),free.x,free.y,0,townId,0,1,unitDef.type]]);};
-            bottomPanelContent.appendChild(hitbox);
+
+        // Stats: only values the item really has. Sword = attack, hourglass = attack interval,
+        // target = range, villager = population it houses.
+        const stats = [
+            ["attack", num(def.attack), "Attack"],
+            ["interval", num(def.attack_interval), "Attack interval"],
+            ["range", num(def.attack_range), "Range"],
+            ["pop", num(def.population), isUnit ? "Population used" : "Housing"],
+        ].filter(st => st[1] > 0);
+        const row1 = P.mcAttack[1], row2 = (P.mcRange || P.mcPop || [0, row1 + 26])[1];
+        const slots = [[100, row1], [168, row1], [100, row2], [168, row2]];
+        stats.slice(0, 4).forEach(([key, value, title], i) => {
+            const [sx, sy] = slots[i];
+            const icon = pImg(PANELS + "icon_" + key + ".png", "bp-icon", sx, sy);
+            icon.title = title;
+            const t = pEl("div", "bp-stat", sx + 23, sy + 3);
+            t.textContent = value;
+            t.title = title;
+        });
+        const extra = [`Defense ${num(def.defense)}`];
+        if (isUnit && num(def.velocity) > 0) extra.push(`Speed ${num(def.velocity)}`);
+        const note = pEl("div", "bp-note", 100, row2 + 28);
+        note.textContent = extra.join("  ·  ");
+
+        // Buttons from the original panel. Move works; the others wait for their game systems.
+        const moveThis = () => {
+            if (movingItem) movingItem.node.alpha = 1;
+            buildChoice = null; store.hidden = true; selectedWorker = null;
+            interactionMode = "move"; movingItem = hit; hit.node.alpha = 0.55;
+            setModeButtons(); closeBottomPanel();
+            setStatus("Selected " + def.name + ". Tap an empty tile to move it.");
+        };
+        panelButton("move", panelLayout, "Move", moveThis);
+        panelButton("flip", panelLayout, "Flip", null);
+        if (kind !== "townhall") panelButton("store", panelLayout, "Store", null);
+        if (num(def.upgrades_to) > 0) panelButton("upgrade", panelLayout, "Upgrade", null);
+
+        // Training (Town Hall, barracks): the first unit this building trains.
+        const trainIds = String(def.trains || "").split(/[;,\s]+/).map(Number).filter(Boolean);
+        const trainDefs = trainIds.map(id => itemDefs.get(id)).filter(Boolean);
+        if ((kind === "townhall" || kind === "barracks") && trainDefs.length) {
+            const unitDef = trainDefs[0], [tx, ty] = P.mcImageTrainable;
+            thumbImage(unitDef, "bp-train-thumb", tx + 1, ty + 2, 52);
+            const un = pEl("div", "bp-train-name", P.txNombreUnidad[0], P.txNombreUnidad[1]);
+            un.textContent = unitDef.name;
+            const ct = unitDef.cost_type || "f";
+            const available = ct === "w" ? map.wood : ct === "s" ? map.stone : ct === "g" ? map.coins : ct === "c" ? info.playerInfo.cash : map.food;
+            const costRow = pEl("div", "bp-cost", tx, ty + 62);
+            costRow.append(Object.assign(document.createElement("span"), { textContent: "COST:" }),
+                Object.assign(document.createElement("b"), { textContent: String(num(unitDef.cost)) }));
+            const costIcon = document.createElement("img");
+            costIcon.src = "assets/ui/" + (RESOURCE_ICON[ct] || "ico_food") + ".png";
+            costIcon.alt = "";
+            costRow.appendChild(costIcon);
+            const train = pEl("button", "bp-train", tx + 55, ty - 1);
+            train.type = "button";
+            train.setAttribute("aria-label", "Train " + unitDef.name);
+            train.disabled = num(available) < num(unitDef.cost);
+            train.onclick = async () => {
+                const free = findFreeTile(hit.x, hit.y, hit.w, hit.h, placed);
+                if (!free) { setStatus("No free tile near this building.", true); return; }
+                await runCommand("Training " + unitDef.name + "…", [["buy", Number(unitDef.id), free.x, free.y, 0, townId, 0, 1, unitDef.type]]);
+            };
         }
-        if(panelAsset==="panel_farm"){
-            const assigned=storedWorkers(hit), capacity=Number(def.unit_capacity||0);
-            addPanelLabel(assigned.length+"/"+capacity,290,231,"bottom-panel-value");
-            const workerActions=document.createElement("div");
-            workerActions.style.cssText="position:absolute;left:205px;top:176px;display:flex;gap:5px;pointer-events:auto";
-            const assign=panelAction("Assign",()=>{interactionMode="workers";selectedWorker=null;setModeButtons();setStatus("Select a Villager, then tap this workplace to assign it.");},"ico_food");
-            assign.style.flexBasis="64px";assign.style.minWidth="64px";workerActions.appendChild(assign);
-            const workerId=assigned.find(id=>itemDefs.get(Number(id))?.type==="u");
-            if(workerId!==undefined){const remove=panelAction("Remove",async()=>{const free=findFreeTile(hit.x,hit.y,hit.w,hit.h,placed);
-                if(!free){setStatus("No free tile nearby.",true);return;}
-                await runCommand("Removing villager…",[["pop_unit",hit.x,hit.y,townId,Number(workerId),free.x,free.y,0]]);});
-                remove.style.flexBasis="64px";remove.style.minWidth="64px";workerActions.appendChild(remove);}
-            bottomPanelContent.appendChild(workerActions);
+
+        // Resource buildings: what they earn and who works there.
+        if (num(def.collect) > 0 && !isUnit) {
+            const [ex, ey] = kind === "farm" ? (P.earns || [109, 45.5]) : slots[Math.min(stats.length, 3)];
+            const earns = pEl("div", "bp-earns", kind === "farm" ? ex : ex + 1, kind === "farm" ? ey : ey + 1);
+            earns.title = "Produces";
+            if (kind === "farm") earns.append(Object.assign(document.createElement("span"), { textContent: "Earns:" }));
+            const icon = document.createElement("img");
+            icon.src = "assets/ui/" + (RESOURCE_ICON[def.collect_type] || "ico_gold") + ".png";
+            icon.alt = "";
+            earns.append(icon, Object.assign(document.createElement("b"), { textContent: String(num(def.collect)) }));
         }
-        if(Number(def.collect)>0&&panelAsset==="panel_farm"){
-            const collect=document.createElement("button");collect.type="button";collect.className="bottom-panel-hotspot";
-            collect.style.cssText="left:114px;top:215px;width:130px;height:28px";collect.setAttribute("aria-label","Collect resources");
-            collect.onclick=async()=>runCommand("Collecting from "+def.name+"…",[["collect_new",hit.x,hit.y,townId,Number(hit.item[0]),0,1,0]]);
-            bottomPanelContent.appendChild(collect);
+        if (kind === "farm") {
+            const assigned = storedWorkers(hit), capacity = num(def.unit_capacity);
+            const cap = pEl("div", "bp-capacity", P.txCapacity[0], P.txCapacity[1]);
+            cap.textContent = `WORKERS ${assigned.length}/${capacity}`;
+            const actions = pEl("div", "bp-actions", 108, 92);
+            const assign = panelAction("Assign", () => { interactionMode = "workers"; selectedWorker = null; setModeButtons(); setStatus("Select a Villager, then tap this workplace to assign it."); }, "ico_food");
+            actions.appendChild(assign);
+            const workerId = assigned.find(id => itemDefs.get(Number(id))?.type === "u");
+            if (workerId !== undefined) {
+                actions.appendChild(panelAction("Remove", async () => {
+                    const free = findFreeTile(hit.x, hit.y, hit.w, hit.h, placed);
+                    if (!free) { setStatus("No free tile nearby.", true); return; }
+                    await runCommand("Removing villager…", [["pop_unit", hit.x, hit.y, townId, Number(workerId), free.x, free.y, 0]]);
+                }));
+            }
+            const collect = panelAction("Collect", async () => runCommand("Collecting from " + def.name + "…", [["collect_new", hit.x, hit.y, townId, Number(hit.item[0]), 0, 1, 0]]), "icon_collect");
+            actions.appendChild(collect);
         }
     }
     function pickItem(wx, wy) {

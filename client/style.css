@@ -242,8 +242,8 @@ button, a { font-family: inherit; -webkit-tap-highlight-color: transparent; }
 #bottom-panel{left:27.5px;top:-26.5px;width:580px;height:146px;z-index:2;transform:translateY(152px);transition:transform .7s linear;will-change:transform}
 #bottom-panel.is-active{transform:translateY(0.5px)}
 #bottom-panel>.bottom-panel-base{left:-24.05px;top:2px}
-#bottom-panel-art{position:absolute;left:0;top:-131.52px;display:block;max-width:none;max-height:none;width:auto;height:auto;object-fit:contain;pointer-events:none}
-#bottom-panel-content{position:absolute;left:0;top:-131.52px;width:580px;height:262px;pointer-events:none;overflow:visible}
+#bottom-panel-art{position:absolute;left:0;top:0;display:block;max-width:none;max-height:none;width:auto;height:auto;object-fit:contain;pointer-events:none}
+#bottom-panel-content{position:absolute;left:0;top:0;width:580px;height:146px;pointer-events:none;overflow:visible}
 .bottom-panel-item-art{position:absolute;width:82px;height:82px;object-fit:contain;pointer-events:none;filter:drop-shadow(0 1px 1px rgba(0,0,0,.25))}
 .bottom-panel-label{position:absolute;max-width:180px;overflow:hidden;white-space:nowrap;color:#23170d;font:700 13px/1.1 Arial,sans-serif;text-shadow:0 1px #fff2b0;pointer-events:none}
 .bottom-panel-value{position:absolute;color:#21170d;font:700 12px/1 Arial,sans-serif;text-shadow:0 1px #fff4bb;pointer-events:none}
@@ -289,3 +289,26 @@ button, a { font-family: inherit; -webkit-tap-highlight-color: transparent; }
 /* Friends strip: the original arrow pairs frame the card area; with no friends yet only the ADD ALLY card shows. */
 #btn-add-ally { position: absolute; left: 37px; top: 3px; width: 88px; height: 120px; padding: 0; border: 0; background: none; pointer-events: auto; cursor: default; }
 #btn-add-ally img { display: block; width: 100%; height: 100%; filter: drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
+
+/* Selection panel content (see showBottomPanel): all positions are in the panel's own coordinates. */
+#bottom-panel-content > * { position: absolute; }
+.bp-thumb, .bp-train-thumb { object-fit: cover; image-rendering: auto; }
+.bp-art, .bp-thumb, .bp-train-thumb, .bp-icon, .bp-hp-bar { pointer-events: none; display: block; max-width: none; }
+.bp-name { width: 300px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: uppercase;
+    font: 700 15px/1.1 Arial, sans-serif; color: #1d1209; text-shadow: 0 1px #fff2b0; pointer-events: none; }
+.bp-hp { width: 82px; text-align: center; font: 700 12px/1 Arial, sans-serif; color: #1d1209; text-shadow: 0 1px #fff2b0; pointer-events: none; }
+.bp-stat { font: 700 13px/1 Arial, sans-serif; color: #1d1209; text-shadow: 0 1px #fff2b0; }
+.bp-note { font: 700 11px/1 Arial, sans-serif; color: #5b3d1c; text-shadow: 0 1px #fff2b0; white-space: nowrap; pointer-events: none; }
+.bp-btn { padding: 0; border: 0; background: center / 100% 100% no-repeat; cursor: pointer; pointer-events: auto; }
+.bp-btn:not(:disabled):hover { filter: brightness(1.1); }
+.bp-btn:disabled { cursor: default; }
+.bp-train-name { width: 190px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: 700 13px/1.1 Arial, sans-serif; color: #1d1209; text-shadow: 0 1px #fff2b0; pointer-events: none; }
+.bp-train { width: 58px; height: 58px; padding: 0; border: 0; background: transparent; cursor: pointer; pointer-events: auto; border-radius: 4px; }
+.bp-train:hover:not(:disabled) { box-shadow: 0 0 0 2px #fff27a inset; }
+.bp-train:disabled { cursor: not-allowed; background: rgba(60, 40, 20, .35); }
+.bp-cost, .bp-earns { display: flex; align-items: center; gap: 5px; font: 700 12px/1 Arial, sans-serif; color: #1d1209; text-shadow: 0 1px #fff2b0; pointer-events: none; }
+.bp-cost b, .bp-earns b { font-size: 14px; }
+.bp-cost img, .bp-earns img { height: 18px; width: auto; }
+.bp-capacity { font: 700 11px/1 Arial, sans-serif; color: #1d1209; text-shadow: 0 1px #fff2b0; pointer-events: none; }
+.bp-actions { display: flex; gap: 6px; pointer-events: auto; }
+
