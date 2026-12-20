@@ -531,15 +531,20 @@ async function main() {
     const friendsPanel = document.getElementById("friends-panel");
     const bottomPanel = document.getElementById("bottom-panel");
     const bottomPanelContent = document.getElementById("bottom-panel-content");
+    const bottomPanelArt = document.getElementById("bottom-panel-art");
+    function syncBottomUiScale() {
+        document.getElementById("bottom-ui-lane").style.setProperty("--ui-scale", String(Math.min(1, window.innerWidth / 760)));
+    }
+    syncBottomUiScale();
+    window.addEventListener("resize", syncBottomUiScale);
     function closeBottomPanel() {
         selectedPanelItem = null;
         bottomPanelState = "friends";
         bottomPanel.classList.remove("is-active");
-        friendsPanel.classList.remove("is-covered");
+        bottomPanelArt.removeAttribute("src");
         bottomPanelContent.replaceChildren();
     }
     function openFriendsPanel() { closeBottomPanel(); }
-    document.getElementById("bottom-panel-close").onclick = closeBottomPanel;
 
     function panelAction(label, onClick, icon = null) {
         const button = document.createElement("button");
@@ -558,123 +563,75 @@ async function main() {
         return button;
     }
 
+    function contextualPanelAsset(hit) {
+        const id = Number(hit.def.id), fn = Number(hit.def.subcat_functional);
+        if ([1233,1255,1394].includes(id)) return "panel_dragon_nest";
+        if (fn === 135) return "panel_townhall";
+        if ([121,122,123,124,138].includes(fn)) return "panel_farm";
+        if ([231,311,321,331,341,133].includes(fn)) return "panel_barracks";
+        return "panel_house";
+    }
+    function addPanelLabel(text,left,top,className="bottom-panel-label") {
+        const el=document.createElement("span"); el.className=className; el.textContent=text;
+        el.style.left=left+"px"; el.style.top=top+"px"; bottomPanelContent.appendChild(el); return el;
+    }
     function showBottomPanel(hit) {
-        selectedPanelItem = hit;
-        bottomPanelState = "building";
-        friendsPanel.classList.add("is-covered");
-        bottomPanel.classList.add("is-active");
-        bottomPanel.dataset.state = bottomPanelState;
-        bottomPanelContent.replaceChildren();
-
-        const def = hit.def;
-        const isUnit = def.type === "u";
-        const visual = document.createElement("div");
-        visual.className = "bottom-item-visual";
-        const art = document.createElement("img");
-        art.alt = def.name;
-        const frameCount = manifest[def.img_name]?.frames || 1;
-        const frame = isUnit ? Math.min(UNIT_IDLE_FRAME, frameCount)
-            : (Number(hit.item[3] || 0) % 2 === 1 && frameCount > 1 ? 2 : 1);
-        art.src = SPRITES + encodeURIComponent(def.img_name) + "/" + frame + ".png";
-        art.onerror = () => art.remove();
-        visual.appendChild(art);
-        if (!isUnit && Number(def.life) > 0) {
-            const hp = document.createElement("div");
-            hp.className = "bottom-item-hp";
-            hp.textContent = Number(def.life).toLocaleString() + "/" + Number(def.life).toLocaleString();
-            visual.appendChild(hp);
+        selectedPanelItem=hit; bottomPanelState="building"; bottomPanel.classList.add("is-active");
+        bottomPanel.dataset.state=bottomPanelState; bottomPanelContent.replaceChildren();
+        const def=hit.def, isUnit=def.type==="u";
+        const panelAsset=isUnit?"panel_house":contextualPanelAsset(hit);
+        bottomPanelArt.src="assets/ui/"+panelAsset+".png"; bottomPanelArt.alt="";
+        const frameTop=({panel_townhall:150,panel_house:130,panel_farm:134,panel_barracks:140,panel_dragon_nest:0})[panelAsset]??150;
+        const itemArt=document.createElement("img"); itemArt.className="bottom-panel-item-art"; itemArt.alt=def.name;
+        itemArt.style.left="4px"; itemArt.style.top=(frameTop+3)+"px";
+        const frameCount=manifest[def.img_name]?.frames||1;
+        const frame=isUnit?Math.min(UNIT_IDLE_FRAME,frameCount):(Number(hit.item[3]||0)%2===1&&frameCount>1?2:1);
+        itemArt.src=SPRITES+encodeURIComponent(def.img_name)+"/"+frame+".png"; itemArt.onerror=()=>itemArt.remove();
+        bottomPanelContent.appendChild(itemArt); addPanelLabel(def.name,94,frameTop+29);
+        if(isUnit){
+            addPanelLabel("Attack "+(Number(def.attack)||0),100,frameTop+55,"bottom-panel-value");
+            addPanelLabel("Defense "+(Number(def.defense??def.attack_interval)||0),100,frameTop+76,"bottom-panel-value");
+            addPanelLabel("Speed "+(Number(def.velocity)||0),100,frameTop+97,"bottom-panel-value");
         }
-        bottomPanelContent.appendChild(visual);
-
-        const main = document.createElement("div");
-        main.className = "bottom-panel-main";
-        const title = document.createElement("div");
-        title.className = "bottom-panel-title";
-        title.textContent = def.name;
-        const subtitle = document.createElement("div");
-        subtitle.className = "bottom-panel-subtitle";
-        subtitle.textContent = isUnit ? "Unit details" : "Building";
-        main.append(title, subtitle);
-
-        const actions = document.createElement("div");
-        actions.className = "bottom-panel-actions";
-        if (isUnit) {
-            for (const pair of [["Attack", "attack"], ["Defense", "defense"], ["Speed", "velocity"]]) {
-                const value = Number(def[pair[1]]);
-                if (!value) continue;
-                const stat = document.createElement("span");
-                stat.className = "bottom-panel-stat";
-                stat.textContent = pair[0] + ": " + value;
-                actions.appendChild(stat);
-            }
-        } else {
-            const trainIds = String(def.trains || "").split(/[;,\s]+/).map(Number).filter(Boolean);
-            const trainDefs = trainIds.map(id => itemDefs.get(id)).filter(Boolean);
-            for (const unitDef of trainDefs) {
-                const choice = document.createElement("button");
-                choice.type = "button";
-                choice.className = "bottom-unit-choice";
-                const portrait = document.createElement("img");
-                portrait.alt = "";
-                portrait.src = SPRITES + encodeURIComponent(unitDef.img_name) + "/" + Math.min(UNIT_IDLE_FRAME, manifest[unitDef.img_name]?.frames || 1) + ".png";
-                portrait.onerror = () => portrait.remove();
-                const name = document.createElement("span");
-                name.textContent = unitDef.name;
-                const cost = document.createElement("span");
-                const costType = unitDef.cost_type || "f";
-                const iconName = ({w:"ico_wood",s:"ico_stone",g:"ico_gold",f:"ico_food",c:"ico_cash"})[costType] || "ico_food";
-                const costIcon = document.createElement("img");
-                costIcon.src = "assets/ui/" + iconName + ".png";
-                costIcon.alt = "";
-                cost.append(costIcon, document.createTextNode(Number(unitDef.cost || 0).toLocaleString()));
-                choice.append(portrait, name, cost);
-                const resource = costType === "w" ? map.wood : costType === "s" ? map.stone : costType === "g" ? map.coins : costType === "c" ? info.playerInfo.cash : map.food;
-                choice.disabled = Number(resource || 0) < Number(unitDef.cost || 0);
-                choice.onclick = async () => {
-                    const free = findFreeTile(hit.x, hit.y, hit.w, hit.h, placed);
-                    if (!free) { setStatus("No free tile near this building.", true); return; }
-                    await runCommand("Training " + unitDef.name + "…", [["buy", Number(unitDef.id), free.x, free.y, 0, townId, 0, 1, unitDef.type]]);
-                };
-                actions.appendChild(choice);
-            }
-
-            const workplace = Number(def.unit_capacity || 0) > 0 &&
-                [121,122,123,124,125,126,127,128].includes(Number(def.subcat_functional));
-            const assigned = Array.isArray(hit.item?.[6]) ? hit.item[6] : [];
-            if (workplace) {
-                const count = document.createElement("span");
-                count.className = "bottom-panel-stat";
-                count.textContent = "Workers " + assigned.length + "/" + Number(def.unit_capacity);
-                actions.appendChild(count);
-                actions.appendChild(panelAction("Assign worker", () => {
-                    interactionMode = "workers";
-                    selectedWorker = null;
-                    setModeButtons();
-                    setStatus("Select a Villager, then this workplace to assign it.");
-                }, "ico_food"));
-                const workerId = assigned.find(id => itemDefs.get(Number(id))?.type === "u");
-                if (workerId !== undefined) {
-                    actions.appendChild(panelAction("Remove worker", async () => {
-                        const free = findFreeTile(hit.x, hit.y, hit.w, hit.h, placed);
-                        if (!free) { setStatus("No free tile nearby.", true); return; }
-                        await runCommand("Removing villager from " + def.name + "…", [["pop_unit", hit.x, hit.y, townId, Number(workerId), free.x, free.y, 0]]);
-                    }));
-                }
-            }
-            if (Number(def.collect) > 0) {
-                actions.appendChild(panelAction("Collect", async () => {
-                    await runCommand("Collecting from " + def.name + "…", [["collect_new", hit.x, hit.y, townId, Number(hit.item[0]), 0, 1, 0]]);
-                }, "icon_collect"));
-            }
-            if (!actions.childElementCount) {
-                const note = document.createElement("span");
-                note.className = "bottom-panel-empty";
-                note.textContent = Number(def.life) > 0 ? "Durability " + Number(def.life).toLocaleString() : "No available actions";
-                actions.appendChild(note);
-            }
+        const trainIds=String(def.trains||"").split(/[;,\\s]+/).map(Number).filter(Boolean);
+        const trainDefs=trainIds.map(id=>itemDefs.get(id)).filter(Boolean);
+        if((panelAsset==="panel_townhall"||panelAsset==="panel_barracks")&&trainDefs.length){
+            const unitDef=trainDefs[0], portrait=document.createElement("img");
+            portrait.className="bottom-panel-item-art"; portrait.style.left="294px"; portrait.style.top="177px";
+            portrait.style.width="48px"; portrait.style.height="48px"; portrait.alt=unitDef.name;
+            portrait.src=SPRITES+encodeURIComponent(unitDef.img_name)+"/"+Math.min(UNIT_IDLE_FRAME,manifest[unitDef.img_name]?.frames||1)+".png";
+            portrait.onerror=()=>portrait.remove(); bottomPanelContent.appendChild(portrait);
+            addPanelLabel(unitDef.name,280,151);
+            const ct=unitDef.cost_type||"f";
+            const available=ct==="w"?map.wood:ct==="s"?map.stone:ct==="g"?map.coins:ct==="c"?info.playerInfo.cash:map.food;
+            addPanelLabel(String(Number(unitDef.cost||0)),286,240,"bottom-panel-value");
+            const hitbox=document.createElement("button"); hitbox.type="button"; hitbox.className="bottom-panel-hotspot";
+            hitbox.style.cssText="left:346px;top:176px;width:58px;height:57px";
+            hitbox.setAttribute("aria-label","Train "+unitDef.name); hitbox.disabled=Number(available||0)<Number(unitDef.cost||0);
+            hitbox.onclick=async()=>{const free=findFreeTile(hit.x,hit.y,hit.w,hit.h,placed);if(!free){setStatus("No free tile near this building.",true);return;}
+                await runCommand("Training "+unitDef.name+"…",[["buy",Number(unitDef.id),free.x,free.y,0,townId,0,1,unitDef.type]]);};
+            bottomPanelContent.appendChild(hitbox);
         }
-        main.appendChild(actions);
-        bottomPanelContent.appendChild(main);
+        if(panelAsset==="panel_farm"){
+            const assigned=Array.isArray(hit.item?.[6])?hit.item[6]:[], capacity=Number(def.unit_capacity||0);
+            addPanelLabel(assigned.length+"/"+capacity,290,231,"bottom-panel-value");
+            const workerActions=document.createElement("div");
+            workerActions.style.cssText="position:absolute;left:205px;top:176px;display:flex;gap:5px;pointer-events:auto";
+            const assign=panelAction("Assign",()=>{interactionMode="workers";selectedWorker=null;setModeButtons();setStatus("Select a Villager, then tap this workplace to assign it.");},"ico_food");
+            assign.style.flexBasis="64px";assign.style.minWidth="64px";workerActions.appendChild(assign);
+            const workerId=assigned.find(id=>itemDefs.get(Number(id))?.type==="u");
+            if(workerId!==undefined){const remove=panelAction("Remove",async()=>{const free=findFreeTile(hit.x,hit.y,hit.w,hit.h,placed);
+                if(!free){setStatus("No free tile nearby.",true);return;}
+                await runCommand("Removing villager…",[["pop_unit",hit.x,hit.y,townId,Number(workerId),free.x,free.y,0]]);});
+                remove.style.flexBasis="64px";remove.style.minWidth="64px";workerActions.appendChild(remove);}
+            bottomPanelContent.appendChild(workerActions);
+        }
+        if(Number(def.collect)>0&&panelAsset==="panel_farm"){
+            const collect=document.createElement("button");collect.type="button";collect.className="bottom-panel-hotspot";
+            collect.style.cssText="left:114px;top:215px;width:130px;height:28px";collect.setAttribute("aria-label","Collect resources");
+            collect.onclick=async()=>runCommand("Collecting from "+def.name+"…",[["collect_new",hit.x,hit.y,townId,Number(hit.item[0]),0,1,0]]);
+            bottomPanelContent.appendChild(collect);
+        }
     }
     function pickItem(wx, wy) {
         const t = worldToTile(wx, wy);
