@@ -281,3 +281,14 @@ button, a { font-family: inherit; -webkit-tap-highlight-color: transparent; }
 #toolbar #btn-grid { order:1; }
 #toolbar #btn-gift { order:2; }
 #toolbar #btn-workers { display:none; }
+
+/* The farm's assign/remove shortcuts use the original blue button artwork. */
+#bottom-panel-content .bottom-action {
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px;
+    width:64px; min-width:64px; height:38px; padding:2px 4px; border:0;
+    background:url("assets/ui/btn_blue.png") center/100% 100% no-repeat;
+    color:#fff; font:700 10px/1 Arial,sans-serif;
+    text-shadow:-1px -1px #55320e,1px -1px #55320e,-1px 1px #55320e,1px 1px #55320e;
+}
+#bottom-panel-content .bottom-action img { width:16px; height:16px; object-fit:contain; }
+#bottom-panel-content .bottom-action:disabled { opacity:.55; }
