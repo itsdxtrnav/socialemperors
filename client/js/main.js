@@ -1294,6 +1294,16 @@ async function main() {
             };
             requestAnimationFrame(tick);
         });
+        if (frames && dist > 0) {
+            // Walk cycles end mid-stride: stand in the idle pose of the direction just walked.
+            const idle = await frameTexture(item.def.img_name, facing);
+            if (idle) {
+                node.texture = idle;
+                const origin = entry.frameOrigins?.[String(facing)] || entry;
+                ax = origin.ax ?? entry.ax ?? entry.w / 2;
+                ay = origin.ay ?? entry.ay ?? entry.h - 8;
+            }
+        }
         place(to.x, to.y);
         node.zIndex = endZ;
         // Remember the walking direction: the unit stands still facing that way afterwards.
