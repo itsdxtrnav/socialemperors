@@ -1,6 +1,11 @@
 name: Extract original Flash unit pathfinding
 
 on:
+  push:
+    branches:
+      - feature/html5-stage2
+    paths:
+      - ".github/workflows/analyze-original-pathfinding.yml"
   workflow_dispatch:
 
 permissions:
