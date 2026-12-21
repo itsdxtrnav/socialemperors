@@ -810,6 +810,7 @@ async function main() {
         selectedPanelItem = hit; bottomPanelState = "building"; bottomPanel.classList.add("is-active");
         bottomPanel.dataset.state = bottomPanelState; bottomPanelContent.replaceChildren();
         const def = hit.def, isUnit = def.type === "u";
+        const isResource = !isUnit && Number(def.collect) > 0;
         const kind = isUnit ? "house" : panelKind(contextualPanelAsset(hit));
         const L = panelLayout.panels[kind], P = L.parts;
         const num = v => Number(v) || 0;
@@ -824,7 +825,7 @@ async function main() {
         name.textContent = def.name;
 
         // HP under the portrait.
-        if (num(def.life) > 0) {
+        if (!isResource && num(def.life) > 0) {
             const [hx, hy] = P.mcVida;
             pImg(PANELS + "hp_bar.png", "bp-hp-bar", hx, hy);
             const hp = pEl("div", "bp-hp", hx, hy + 13);
@@ -840,7 +841,7 @@ async function main() {
             ["interval", num(def.attack_interval), "Attack delay"],
             ["range", num(def.attack_range), "Range"],
             ["speed", num(def.velocity), "Speed"],
-        ] : [
+        ] : isResource ? [] : [
             ["attack", num(def.attack), "Attack"],
             ["interval", num(def.attack_interval), "Attack interval"],
             ["range", num(def.attack_range), "Range"],
@@ -856,7 +857,7 @@ async function main() {
             t.textContent = value;
             t.title = title;
         });
-        if (!isUnit) {
+        if (!isUnit && !isResource) {
             const note = pEl("div", "bp-note", 100, row2 + 28);
             note.textContent = `Defense ${num(def.defense)}`;
         }
