@@ -1297,11 +1297,38 @@ async function main() {
 
     async function runCommand(message, commands, afterSave = null) {
         busy = true;
+        if (afterSave) {
+            // Unit movement is already represented by the local animation. Do not
+            // wait for a second full map download/redraw before accepting input.
+            // Keep the save request in flight while the animation plays; if the
+            // server rejects it, reconcile from the authoritative village state.
+            const saveRequest = api.sendCommands(commands);
+            try {
+                await afterSave();
+                buildChoice = null;
+                if (movingItem) movingItem.node.alpha = 1;
+                movingItem = null;
+                selectedWorker = null;
+            } catch (error) {
+                setStatus("Movement animation failed: " + error.message, true);
+            } finally {
+                busy = false;
+            }
+            saveRequest.catch(async error => {
+                setStatus("Move could not be saved: " + error.message, true);
+                busy = true;
+                try {
+                    await refreshVillage();
+                } catch (refreshError) {
+                    setStatus("Move could not be saved or refreshed: " + refreshError.message, true);
+                } finally {
+                    busy = false;
+                }
+            });
+            return;
+        }
         try {
             await api.sendCommands(commands);
-            if (afterSave) {
-                await afterSave();
-            }
             await refreshVillage();
             buildChoice = null;
             if (movingItem) movingItem.node.alpha = 1;
