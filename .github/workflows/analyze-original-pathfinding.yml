@@ -1,0 +1,99 @@
+name: Extract original Flash unit pathfinding
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out HTML5 work branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/html5-stage2
+          fetch-depth: 1
+          filter: blob:none
+          sparse-checkout: |
+            /assets/flash/SocialEmpires0926bsec.swf
+          sparse-checkout-cone-mode: false
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Download FFDec
+        run: |
+          python - <<'PY'
+          import io, json, os, urllib.request, zipfile
+          url = "https://api.github.com/repos/jindrapetrik/jpexs-decompiler/releases/latest"
+          req = urllib.request.Request(url, headers={"User-Agent": "social-empires-pathfinding-analysis"})
+          release = json.load(urllib.request.urlopen(req))
+          asset = next(a for a in release["assets"] if a["name"].startswith("ffdec_") and a["name"].endswith(".zip") and "macosx" not in a["name"].lower())
+          data = urllib.request.urlopen(asset["browser_download_url"]).read()
+          os.makedirs("ffdec-dist", exist_ok=True)
+          with zipfile.ZipFile(io.BytesIO(data)) as z: z.extractall("ffdec-dist")
+          for root, _, files in os.walk("ffdec-dist"):
+              if "ffdec.jar" in files:
+                  open("ffdec-home.txt", "w").write(root)
+                  break
+          else: raise SystemExit("ffdec.jar not found")
+          PY
+
+      - name: Decompile original ActionScript
+        run: |
+          set -euo pipefail
+          mkdir -p flash-source
+          java -Xmx5g -Djava.awt.headless=true -cp "$(cat ffdec-home.txt)/*:$(cat ffdec-home.txt)/lib/*" com.jpexs.decompiler.flash.gui.Main -onerror ignore -export script flash-source assets/flash/SocialEmpires0926bsec.swf
+          test -d flash-source
+
+      - name: Select pathfinding and movement source
+        run: |
+          python - <<'PY'
+          import os, re, shutil
+          src = "flash-source"
+          out = "analysis/original-pathfinding"
+          os.makedirs(out, exist_ok=True)
+          terms = re.compile(r"path.?find|astar|a\*|findPath|moveTo|colisio|collision|uiSpeed|velocity|walkTo|walkable|obstacle|shortest.?path|waypoint", re.I)
+          name_terms = re.compile(r"(IsoUnit|IsoMap|IsoEngine|IsoObject|IsoGrid|IsoPath|Path|Movement|MapManager|Collision|Tile)", re.I)
+          matches, copied = [], []
+          for root, _, files in os.walk(src):
+              for filename in files:
+                  if not filename.endswith(".as"): continue
+                  path = os.path.join(root, filename)
+                  try: text = open(path, encoding="utf-8", errors="replace").read()
+                  except OSError: continue
+                  rel = os.path.relpath(path, src)
+                  hit_lines = [f"{i}: {line.strip()}" for i, line in enumerate(text.splitlines(), 1) if terms.search(line)]
+                  if hit_lines: matches.append("\n".join([f"--- {rel} ---"] + hit_lines[:160]))
+                  if name_terms.search(filename) and (hit_lines or filename == "IsoUnit.as"):
+                      dest = os.path.join(out, rel)
+                      os.makedirs(os.path.dirname(dest), exist_ok=True)
+                      shutil.copy2(path, dest)
+                      copied.append(rel)
+          with open(os.path.join(out, "INDEX.txt"), "w", encoding="utf-8") as f:
+              f.write("Original source: assets/flash/SocialEmpires0926bsec.swf\n")
+              f.write("ActionScript files matching movement/pathfinding terms:\n\n")
+              f.write("\n\n".join(matches))
+              f.write("\n\nCopied source files:\n" + "\n".join(copied))
+          print(f"Indexed {len(matches)} matching source files; copied {len(copied)} candidate classes.")
+          PY
+
+      - name: Commit extracted source for review
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add analysis/original-pathfinding
+          if git diff --cached --quiet; then
+            echo "No source changes."
+          else
+            git commit -m "Extract original Flash unit movement source"
+            git pull --rebase origin feature/html5-stage2
+            git push origin HEAD:feature/html5-stage2
+          fi
