@@ -1249,6 +1249,7 @@ async function main() {
             const loaded = await Promise.all(Array.from({ length: walk.frames }, (_, n) => walkTexture(item.def.img_name, facing, n + 1)));
             if (loaded.every(Boolean)) frames = loaded;
         }
+        const idleAfterWalk = frames && dist > 0 ? await frameTexture(item.def.img_name, facing) : null;
         let ax = 0, ay = 0;
         if (frames) {
             ax = walk.ax; ay = walk.ay;
@@ -1296,7 +1297,8 @@ async function main() {
         });
         if (frames && dist > 0) {
             // Walk cycles end mid-stride: stand in the idle pose of the direction just walked.
-            const idle = await frameTexture(item.def.img_name, facing);
+            // (Loaded before the walk starts, so the swap happens in the same frame.)
+            const idle = idleAfterWalk;
             if (idle) {
                 node.texture = idle;
                 const origin = entry.frameOrigins?.[String(facing)] || entry;
