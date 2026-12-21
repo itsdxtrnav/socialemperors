@@ -162,10 +162,16 @@ async function main() {
             // idle animation facing the camera.
             const kept = isUnit ? unitFacing.get(unitFacingId(item[0], x, y)) : null;
             const frame = isUnit ? Math.min(kept ? kept[0] : UNIT_IDLE_FRAME, frames) : (Number(orientation) % 2 === 1 && frames > 1 ? 2 : 1);
-            const tex = await frameTexture(def.img_name, frame);
+            const restWalk = isUnit ? entry.walk?.[String(kept ? kept[0] : UNIT_IDLE_FRAME)] : null;
+            const restTex = restWalk?.rest ? await walkTexture(def.img_name, kept ? kept[0] : UNIT_IDLE_FRAME, restWalk.rest) : null;
+            const tex = restTex || await frameTexture(def.img_name, frame);
             if (tex) {
                 node = new PIXI.Sprite(tex);
-                if (isUnit) {
+                if (isUnit && restTex) {
+                    const c = tileCenter(x + subTile.x, y + subTile.y);
+                    node.position.set(c.x - restWalk.ax, c.y - restWalk.ay);
+                    if (kept?.[1]) { node.scale.x = -1; node.x = c.x + restWalk.ax; }
+                } else if (isUnit) {
                     const c = tileCenter(x + subTile.x, y + subTile.y);
                     // Each directional idle frame can have a different visible-content
                     // origin in the original SWF. Use that frame's exported registration
@@ -1249,7 +1255,10 @@ async function main() {
             const loaded = await Promise.all(Array.from({ length: walk.frames }, (_, n) => walkTexture(item.def.img_name, facing, n + 1)));
             if (loaded.every(Boolean)) frames = loaded;
         }
-        const idleAfterWalk = frames && dist > 0 ? await frameTexture(item.def.img_name, facing) : null;
+        // Rest on a standing frame of the same walk cycle (manifest walk[facing].rest): the separate idle
+        // frames turn the head differently, which looked like the unit changing direction.
+        const restTexture = frames && walk.rest ? await walkTexture(item.def.img_name, facing, walk.rest) : null;
+        const idleAfterWalk = frames && dist > 0 ? restTexture || await frameTexture(item.def.img_name, facing) : null;
         let ax = 0, ay = 0;
         if (frames) {
             ax = walk.ax; ay = walk.ay;
@@ -1301,9 +1310,12 @@ async function main() {
             const idle = idleAfterWalk;
             if (idle) {
                 node.texture = idle;
-                const origin = entry.frameOrigins?.[String(facing)] || entry;
-                ax = origin.ax ?? entry.ax ?? entry.w / 2;
-                ay = origin.ay ?? entry.ay ?? entry.h - 8;
+                if (restTexture) { ax = walk.ax; ay = walk.ay; }
+                else {
+                    const origin = entry.frameOrigins?.[String(facing)] || entry;
+                    ax = origin.ax ?? entry.ax ?? entry.w / 2;
+                    ay = origin.ay ?? entry.ay ?? entry.h - 8;
+                }
             }
         }
         place(to.x, to.y);
