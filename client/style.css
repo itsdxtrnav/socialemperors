@@ -316,3 +316,5 @@ button, a { font-family: inherit; -webkit-tap-highlight-color: transparent; }
 #store-panel .st-locked { position: absolute; left: 0; top: 99px; width: 122px; height: 35px; background: url("assets/ui/store/unlock_box.png") 0 0 / 122px 35px no-repeat; display: flex; align-items: center; justify-content: center; text-align: center; pointer-events: none; }
 #store-panel .st-locked span { color: #f00; font-size: 14px; line-height: 15px; width: 104px; }
 #store-panel .st-empty { position: absolute; left: 73px; top: 280px; width: 620px; text-align: center; font-size: 18px; margin: 0; color: #7a6a4a; }
+
+.bp-hp-lost { height: 6px; background: linear-gradient(#cc0000 0 83%, #b20000 83%); pointer-events: none; }

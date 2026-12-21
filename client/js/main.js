@@ -841,9 +841,17 @@ async function main() {
         // HP under the portrait.
         if (!isResource && num(def.life) > 0) {
             const [hx, hy] = P.mcVida;
+            // Original RecuadroInfo: green bar, with a red "lost life" part of (1 - health/maxLife) that
+            // grows from the right. There is no damage system yet, so health is always full.
+            const maxLife = num(def.life), health = Math.max(0, Math.min(maxLife, num(hit.health ?? maxLife)));
             pImg(PANELS + "hp_bar.png", "bp-hp-bar", hx, hy);
+            const lostW = Math.round(80 * (1 - health / maxLife));
+            if (lostW > 0) {
+                const lost = pEl("div", "bp-hp-lost", hx + 81 - lostW, hy + 1);
+                lost.style.width = lostW + "px";
+            }
             const hp = pEl("div", "bp-hp", hx, hy + 13);
-            hp.textContent = `${num(def.life)}/${num(def.life)}`;
+            hp.textContent = `${health}/${maxLife}`;
         }
 
         // Stats: only values the item really has. Sword = attack, hourglass = attack interval,
@@ -871,10 +879,6 @@ async function main() {
             t.textContent = value;
             t.title = title;
         });
-        if (!isUnit && !isResource) {
-            const note = pEl("div", "bp-note", 100, row2 + 28);
-            note.textContent = `Defense ${num(def.defense)}`;
-        }
 
         // Buttons from the original panel. Move works; the others wait for their game systems.
         const moveThis = () => {
@@ -884,9 +888,12 @@ async function main() {
             setModeButtons(); closeBottomPanel();
             setStatus("Selected " + def.name + ". Tap an empty tile to move it.");
         };
-        panelButton("move", panelLayout, "Move", moveThis);
-        panelButton("flip", panelLayout, "Flip", null);
-        if (kind !== "townhall") panelButton("store", panelLayout, "Store", null);
+        // Units have no Move, Flip or Store buttons (they are moved by clicking, like the original).
+        if (!isUnit) {
+            panelButton("move", panelLayout, "Move", moveThis);
+            panelButton("flip", panelLayout, "Flip", null);
+            if (kind !== "townhall") panelButton("store", panelLayout, "Store", null);
+        }
         if (num(def.upgrades_to) > 0) panelButton("upgrade", panelLayout, "Upgrade", null);
 
         // Training (Town Hall, barracks): the first unit this building trains.

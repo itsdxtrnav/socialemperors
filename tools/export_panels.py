@@ -66,6 +66,19 @@ def strip(tree_root, drop):
     return n
 
 
+def greenify_bar(bar):
+    """The exported bar has the red "lost life" layer (barraRoja) on top at full width.
+    In the original that layer is shrunk to (1 - life/maxLife) of the bar, over a green (#009933) base.
+    Paint the red pixels green; the client draws the red part itself (see .bp-hp-lost in style.css)."""
+    arr = np.array(bar.convert("RGBA"))
+    red = (arr[..., 0] > 120) & (arr[..., 1] < 40) & (arr[..., 3] > 200)
+    shade = arr[..., 0][red] / 204.0
+    arr[..., 0][red] = 0
+    arr[..., 1][red] = (153 * shade).astype(np.uint8)
+    arr[..., 2][red] = (51 * shade).astype(np.uint8)
+    return Image.fromarray(arr)
+
+
 def child_positions(root):
     """name -> (x, y) of every named child of each panel, in px."""
     res = {}
@@ -156,6 +169,7 @@ def main():
             icon.save(os.path.join(OUT, f"icon_{key}.png"), optimize=True)
             layout["icons"][key] = {"width": icon.width, "height": icon.height}
         bar, box = trim(frame1(c_dir, HP_BAR).crop((0, 0, 82, 12)))
+        bar = greenify_bar(bar)
         bar.save(os.path.join(OUT, "hp_bar.png"), optimize=True)
         layout["icons"]["hp_bar"] = {"width": bar.width, "height": bar.height}
     with open(os.path.join(OUT, "layout.json"), "w", encoding="utf-8") as f:
