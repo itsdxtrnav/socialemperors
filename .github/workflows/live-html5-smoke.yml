@@ -1,0 +1,41 @@
+name: Live HTML5 browser smoke test
+
+on:
+  push:
+    branches: [feature/html5-stage2]
+    paths:
+      - "client/**"
+      - "server.py"
+      - "tests/e2e/**"
+      - ".github/workflows/live-html5-smoke.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  browser-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install Playwright
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Test deployed login and client routes
+        env:
+          GAME_URL: https://socialemperors-5545.onrender.com
+          TEST_USERID: ${{ secrets.SOCIAL_EMPIRES_TEST_USERID }}
+        run: node tests/e2e/live-smoke.mjs
+      - name: Upload browser screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-html5-browser-smoke
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
