@@ -1294,6 +1294,16 @@ async function main() {
         writeUnitOffset(item.item[0], item.x, item.y, targetX, targetY, targetOffsetX, targetOffsetY);
         item.offsetX = clampSubTile(targetOffsetX);
         item.offsetY = clampSubTile(targetOffsetY);
+
+        // The movement tween is optimistic: keep the in-memory village model
+        // in sync with the destination just saved to the server. Otherwise the
+        // next move command still uses the unit's original x/y and the sprite
+        // appears to jump back to its first placement.
+        item.x = targetX;
+        item.y = targetY;
+        item.item[1] = targetX;
+        item.item[2] = targetY;
+        item.node.zIndex = (targetX + targetY) * 10 + 7;
     }
 
     async function runCommand(message, commands, afterSave = null) {
