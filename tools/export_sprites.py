@@ -509,6 +509,10 @@ def main():
             elif entry and args.walk:
                 manifest[name]["walk"] = entry
             elif entry:
+                # A re-export of the idle frames must not drop walk cycles / animations exported earlier.
+                for keep in ("walk", "anims"):
+                    if keep in manifest.get(name, {}):
+                        entry[keep] = manifest[name][keep]
                 manifest[name] = entry
             else:
                 failed.append((name, err))
