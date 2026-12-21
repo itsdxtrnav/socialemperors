@@ -37,7 +37,8 @@ export const getNeighborInfo = (user, map = 0) => post("get_player_info.php", { 
 
 // The Flash client batches commands as: data = "<64 char hash>;<json>"
 let commandCounter = 0;
-export async function sendCommands(commands) {
+let commandQueue = Promise.resolve();
+export function sendCommands(commands) {
     const payload = {
         ts: Math.floor(Date.now() / 1000),
         first_number: commandCounter,
@@ -48,5 +49,10 @@ export async function sendCommands(commands) {
     };
     commandCounter += commands.length;
     const data = "0".repeat(64) + ";" + JSON.stringify(payload);
-    return post("command.php", { data });
+
+    // Keep commands in the order the player issued them, even when the UI
+    // allows another action while an earlier unit move is still being saved.
+    const request = commandQueue.then(() => post("command.php", { data }));
+    commandQueue = request.catch(() => {});
+    return request;
 }
