@@ -230,7 +230,7 @@ def export_one(ffdec, name, out_dir, timeout=3000):
     return name, entry, None
 
 
-def walk_children(root, class_name):
+def walk_children(root, class_name, label="ANDAR", labels_out=None):
     """Find the walk cycle of a unit sprite.
 
     A unit's class sprite has one frame per (animation, facing), numbered
@@ -269,9 +269,11 @@ def walk_children(root, class_name):
             frames[frame_no] = dict(display)
             frame_no += 1
 
-    start = labels.get("ANDAR")
+    if labels_out is not None:
+        labels_out.update(labels)
+    start = labels.get(label)
     if start is None:
-        return None, "no ANDAR (walk) frame label"
+        return None, f"no {label} frame label"
     result = {}
     for facing in range(1, 6):
         shown = [(c, m) for c, m in frames.get(start + facing - 1, {}).values() if c in sprites]
@@ -285,7 +287,7 @@ def walk_children(root, class_name):
     return result, None
 
 
-def export_walk(ffdec, name, out_dir, timeout=3000, max_px=100000):
+def export_walk(ffdec, name, out_dir, timeout=3000, max_px=100000, label="ANDAR", subdir="walk"):
     """Export the 5 walk cycles (one per facing) of a unit sprite.
 
     Only the nested walk sprites are exported (-selectid), which is much
@@ -303,7 +305,7 @@ def export_walk(ffdec, name, out_dir, timeout=3000, max_px=100000):
             root = ET.parse(xml_path).getroot()
         except Exception as exc:
             return name, None, f"could not read SWF structure: {type(exc).__name__}"
-        kids, reason = walk_children(root, name)
+        kids, reason = walk_children(root, name, label)
         if not kids:
             return name, None, reason
         ids = sorted({c for c, _ in kids.values()}, key=int)
@@ -357,7 +359,7 @@ def export_walk(ffdec, name, out_dir, timeout=3000, max_px=100000):
             staged[facing] = ([im.crop(box) for im in images], round(ax - box[0], 2), round(ay - box[1], 2), w, h)
 
         walk = {}
-        final = os.path.join(out_dir, name, "walk")
+        final = os.path.join(out_dir, name, subdir)
         shutil.rmtree(final, ignore_errors=True)
         for facing, (images, ax, ay, w, h) in staged.items():
             os.makedirs(os.path.join(final, str(facing)), exist_ok=True)
@@ -368,6 +370,43 @@ def export_walk(ffdec, name, out_dir, timeout=3000, max_px=100000):
                     os.path.join(final, str(facing), f"{n}.png"), optimize=True)
             walk[str(facing)] = {"frames": len(images), "w": w, "h": h, "ax": ax, "ay": ay}
     return name, walk, None
+
+
+# Frame labels of a unit's class sprite (Spanish names in the original). QUIETO is the idle pose
+# that is already exported as plain frames; ANDAR is exported by --walk.
+ANIM_LABELS = {"ATAQUE": "attack", "MUERTE": "death", "PICAR": "pick", "APAGANDO": "extinguish"}
+
+
+def export_anims(ffdec, name, out_dir, timeout=3000, max_px=100000):
+    """Export every other animation of a unit (attack, death, pick/chop/mine, extinguish...).
+
+    One folder per animation: <name>/anim/<label>/<facing>/<n>.png. Returns ({LABEL: {facing: {...}}}, None).
+    Animations a unit does not have are skipped; an empty result is not an error.
+    """
+    src = os.path.join(SPRITES_SRC, name + ".swf")
+    if not os.path.exists(src):
+        return name, None, "no swf"
+    with tempfile.TemporaryDirectory(prefix="se_lbl_") as tmp:
+        xml_path = os.path.join(tmp, "swf.xml")
+        try:
+            run_ffdec(ffdec, ["-swf2xml", src, xml_path], timeout=min(timeout, 600))
+            root = ET.parse(xml_path).getroot()
+        except Exception as exc:
+            return name, None, f"could not read SWF structure: {type(exc).__name__}"
+        labels = {}
+        walk_children(root, name, "ANDAR", labels)
+    result, problems = {}, []
+    for label in labels:
+        if label in ("QUIETO", "ANDAR"):
+            continue
+        _, anim, err = export_walk(ffdec, name, out_dir, timeout, max_px, label, os.path.join("anim", label))
+        if anim:
+            result[label] = anim
+        else:
+            problems.append(f"{label}: {err}")
+    if not result and problems:
+        return name, None, "; ".join(problems)
+    return name, result, None
 
 
 # The 20x20-tile land blocks (items 1000-1006) have 4-20 frames of 2160x1080 px each, so they are
@@ -411,6 +450,9 @@ def main():
     ap.add_argument("--walk", action="store_true",
                     help="export the walk cycles (5 facings) of units that are already in the manifest, "
                          "instead of the idle frames; use with --units or --names")
+    ap.add_argument("--anims", action="store_true",
+                    help="export every other animation (attack, death, pick, extinguish...) of units already in the "
+                         "manifest into <name>/anim/<LABEL>/<facing>/<n>.png; use with --units or --names")
     ap.add_argument("--walk-max-px", type=int, default=100000,
                     help="skip walk cycles whose cropped frames exceed this many pixels (default: 100000, about 316x316; bigger walk cycles cost several MB per unit)")
     args = ap.parse_args()
@@ -423,7 +465,9 @@ def main():
     os.makedirs(args.out, exist_ok=True)
     manifest_path = os.path.join(args.out, "manifest.json")
     manifest = json.load(open(manifest_path)) if os.path.exists(manifest_path) else {}
-    if args.walk:
+    if args.anims:
+        todo = [n for n in names if n in manifest and (args.force or "anims" not in manifest[n])]
+    elif args.walk:
         todo = [n for n in names if n in manifest and (args.force or "walk" not in manifest[n])]
     else:
         todo = [n for n in names if args.force or n not in manifest]
@@ -442,6 +486,8 @@ def main():
 
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
         def submit(name):
+            if args.anims:
+                return pool.submit(export_anims, args.ffdec, name, args.out, args.timeout, args.walk_max_px)
             if args.walk:
                 return pool.submit(export_walk, args.ffdec, name, args.out, args.timeout, args.walk_max_px)
             return pool.submit(export_one, args.ffdec, name, args.out, args.timeout)
@@ -458,7 +504,9 @@ def main():
             except Exception as exc:
                 entry = None
                 err = f"unexpected exporter error: {type(exc).__name__}: {exc}"
-            if entry and args.walk:
+            if entry is not None and args.anims:
+                manifest[name]["anims"] = entry
+            elif entry and args.walk:
                 manifest[name]["walk"] = entry
             elif entry:
                 manifest[name] = entry

@@ -92,6 +92,14 @@ async function main() {
         return textures.get(key);
     }
 
+    function animTexture(img, label, facing, frame) {
+        const key = `${img}/anim/${label}/${facing}/${frame}`;
+        if (!textures.has(key)) {
+            textures.set(key, PIXI.Assets.load(`${SPRITES}${img}/anim/${label}/${facing}/${frame}.png`).catch(() => null));
+        }
+        return textures.get(key);
+    }
+
     const placed = []; // { item, def, node }
     // Persist each unit's last facing so a village reload does not reset it to the front pose.
     const UNIT_FACING_KEY = "social-empires-unit-facing-v1";
@@ -234,7 +242,7 @@ async function main() {
         updateAmbient();
 
         updateHud();
-        window.__se = { app, world, view, placed, centerOn, missing, animateUnitMove, openFriendsPanel, closeBottomPanel };
+        window.__se = { ...window.__se, app, world, view, placed, centerOn, missing, animateUnitMove, openFriendsPanel, closeBottomPanel };
     }
 
     // ---- HUD ------------------------------------------------------------
@@ -1306,6 +1314,58 @@ async function main() {
         item.node.zIndex = (targetX + targetY) * 10 + 7;
     }
 
+    // Plays one of a unit's other original animations (ATAQUE attack, PICAR pick/chop/mine, APAGANDO
+    // extinguish fire, MUERTE death) in the direction the unit is facing, then returns to its idle pose.
+    // The sheets come from tools/export_sprites.py --anims (manifest "anims"). Nothing in the game calls
+    // this yet except the settings "Attack/Pick/Fire/Death" button; battles, harvesting and fires will use it.
+    async function playUnitAnimation(item, label, { loops = 1, hold = 0 } = {}) {
+        const node = item.node;
+        const anim = manifest[item.def.img_name]?.anims?.[label];
+        if (!anim || !(node instanceof PIXI.Sprite) || item.animating) return false;
+        const [facing, mirrored] = unitFacing.get(unitFacingId(item.item[0], item.x, item.y)) || [UNIT_IDLE_FRAME, false];
+        const a = anim[String(facing)];
+        if (!a) return false;
+        const frames = await Promise.all(Array.from({ length: a.frames }, (_, n) => animTexture(item.def.img_name, label, facing, n + 1)));
+        if (!frames.every(Boolean)) return false;
+        item.animating = true;
+        const saved = { texture: node.texture, x: node.x, y: node.y, sx: node.scale.x, tx: item.x, ty: item.y };
+        const c = tileCenter(item.x + (item.offsetX || 0), item.y + (item.offsetY || 0));
+        node.scale.x = mirrored ? -1 : 1;
+        node.x = mirrored ? c.x + a.ax : c.x - a.ax;
+        node.y = c.y - a.ay;
+        const total = frames.length * loops;
+        const started = performance.now();
+        await new Promise(resolve => {
+            const tick = now => {
+                const n = Math.floor((now - started) / (1000 / WALK_FPS));
+                if (n >= total || item.x !== saved.tx || item.y !== saved.ty) return resolve();
+                node.texture = frames[n % frames.length];
+                requestAnimationFrame(tick);
+            };
+            requestAnimationFrame(tick);
+        });
+        if (hold && item.x === saved.tx && item.y === saved.ty) {
+            node.texture = frames[frames.length - 1];
+            await new Promise(r => setTimeout(r, hold));
+        }
+        if (item.x === saved.tx && item.y === saved.ty) {
+            node.texture = saved.texture; node.scale.x = saved.sx; node.x = saved.x; node.y = saved.y;
+        }
+        item.animating = false;
+        return true;
+    }
+    const ANIM_CYCLE = [["ATAQUE", "Attack"], ["PICAR", "Pick"], ["APAGANDO", "Fire"], ["MUERTE", "Death"]];
+    let animStep = 0;
+    document.getElementById("btn-anim").onclick = () => {
+        const [label] = ANIM_CYCLE[animStep];
+        const targets = selection.length ? selection : placed.filter(p => p.def.type === "u");
+        const playable = targets.filter(p => manifest[p.def.img_name]?.anims?.[label]);
+        if (!playable.length) setStatus("Select a Villager first (only Villagers have these animations so far).", true);
+        playable.forEach(p => playUnitAnimation(p, label, { loops: label === "MUERTE" ? 1 : 2, hold: label === "MUERTE" ? 700 : 0 }));
+        animStep = (animStep + 1) % ANIM_CYCLE.length;
+        document.querySelector("#btn-anim span").textContent = ANIM_CYCLE[animStep][1];
+    };
+
     async function runCommand(message, commands, afterSave = null) {
         busy = true;
         if (afterSave) {
@@ -1357,7 +1417,7 @@ async function main() {
     }
 
     app.renderer.on("resize", applyView);
-    window.__se = { app, world, view, placed, centerOn, missing, animateUnitMove, openFriendsPanel, closeBottomPanel }; // handy for debugging in the console
+    window.__se = { playUnitAnimation, app, world, view, placed, centerOn, missing, animateUnitMove, openFriendsPanel, closeBottomPanel }; // handy for debugging in the console
 
     if (missing) console.info(`${missing} item(s) drawn as placeholders (sprite not exported yet — see tools/export_sprites.py)`);
 }

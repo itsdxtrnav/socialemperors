@@ -18,6 +18,7 @@ on:
         options:
           - units
           - units-walk
+          - units-anims
           - all
 
 permissions:
@@ -98,6 +99,13 @@ jobs:
         timeout-minutes: 330
         run: python tools/export_sprites.py --ffdec "$(cat ffdec-home.txt)" --units --walk --workers 4 --timeout 3000
 
+      - name: Export every other unit animation (attack, death, pick, extinguish; units already exported)
+        id: export_anims
+        if: inputs.scope == 'units-anims'
+        continue-on-error: true
+        timeout-minutes: 330
+        run: python tools/export_sprites.py --ffdec "$(cat ffdec-home.txt)" --units --anims --workers 4 --timeout 3000
+
       - name: Export every configured building, unit, and decoration sprite
         id: export_all
         if: inputs.scope == 'all'
@@ -129,7 +137,7 @@ jobs:
         if: always()
         shell: bash
         run: |
-          if [[ "${{ steps.export_units.outcome }}" == "failure" || "${{ steps.export_walk.outcome }}" == "failure" || "${{ steps.export_all.outcome }}" == "failure" ]]; then
+          if [[ "${{ steps.export_units.outcome }}" == "failure" || "${{ steps.export_walk.outcome }}" == "failure" || "${{ steps.export_anims.outcome }}" == "failure" || "${{ steps.export_all.outcome }}" == "failure" ]]; then
             echo "::error::Some sprites failed. Successful sprites were committed; rerun this workflow to retry the missing sprites."
             exit 1
           fi
