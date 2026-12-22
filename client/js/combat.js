@@ -108,13 +108,18 @@ export function createCombat(ctx) {
         const s = p.c, img = p.def.img_name, e = manifest[img];
         const w = e?.walk?.[s.facing];
         const list = w && w.rest ? frames(img, "walk", null, s.facing) : null;
-        if (list) return place(p, list[w.rest - 1], w.ax, w.ay);
+        if (list) { s.redraw = false; return place(p, list[w.rest - 1], w.ax, w.ay); }
+        if (w && w.rest) { if (p.node instanceof PIXI.Sprite) s.redraw = true; return; }   // rest frame still loading: keep the current pose
         const idle = idleTexture(img, s.facing);
         if (idle && e) {
             const o = e.frameOrigins?.[String(s.facing)] || e;
+            s.redraw = false;
             return place(p, idle, o.ax ?? e.ax ?? e.w / 2, o.ay ?? e.ay ?? e.h - 8);
         }
-        place(p, null, 0, 0);
+        // Textures are still loading (or this is a placeholder): never move the sprite with a
+        // made-up anchor, that left it a whole sprite away from the unit's real position.
+        if (!(p.node instanceof PIXI.Sprite)) return place(p, null, 0, 0);
+        s.redraw = true;
     }
     function face(p, from, to) {
         const d = screenDelta(from, to);
@@ -159,8 +164,10 @@ export function createCombat(ctx) {
         }
     }
     function snapshot() {
+        // Key by the unit's CURRENT saved tile (it changes when the player moves it), otherwise a stale
+        // key could hand one unit another unit's position and health after a refresh.
         return placed.filter(p => p.c).map(p => ({
-            key: p.c.key, health: p.health, fx: p.c.fx, fy: p.c.fy, facing: p.c.facing, mirror: p.c.mirror, dead: p.c.dead,
+            key: `${Number(p.item[0])}:${p.x},${p.y}`, health: p.health, fx: p.c.fx, fy: p.c.fy, facing: p.c.facing, mirror: p.c.mirror, dead: p.c.dead,
         })).concat(deadKeys.map(key => ({ key, dead: true })));
     }
     const deadKeys = [];
@@ -227,7 +234,7 @@ export function createCombat(ctx) {
     function kill(t) {
         const s = t.c;
         s.dead = true; s.deadAt = clock; s.attacking = null; s.target = null;
-        deadKeys.push(s.key);
+        deadKeys.push(`${Number(t.item[0])}:${t.x},${t.y}`);
         ctx.onDeath(t);
     }
     function float(t, text, color, scale) {
@@ -257,6 +264,7 @@ export function createCombat(ctx) {
         }
         if (p.animating) return;
         separate(p);
+        if (s.redraw && !s.attacking) showRest(p);
 
         if (s.attacking) {
             const a = s.attacking, el = clock - a.t0;
