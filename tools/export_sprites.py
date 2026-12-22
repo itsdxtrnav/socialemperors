@@ -377,7 +377,7 @@ def export_walk(ffdec, name, out_dir, timeout=3000, max_px=100000, label="ANDAR"
 ANIM_LABELS = {"ATAQUE": "attack", "MUERTE": "death", "PICAR": "pick", "APAGANDO": "extinguish"}
 
 
-def export_anims(ffdec, name, out_dir, timeout=3000, max_px=100000):
+def export_anims(ffdec, name, out_dir, timeout=3000, max_px=100000, only_labels=None):
     """Export every other animation of a unit (attack, death, pick/chop/mine, extinguish...).
 
     One folder per animation: <name>/anim/<label>/<facing>/<n>.png. Returns ({LABEL: {facing: {...}}}, None).
@@ -397,7 +397,7 @@ def export_anims(ffdec, name, out_dir, timeout=3000, max_px=100000):
         walk_children(root, name, "ANDAR", labels)
     result, problems = {}, []
     for label in labels:
-        if label in ("QUIETO", "ANDAR"):
+        if label in ("QUIETO", "ANDAR") or (only_labels and label not in only_labels):
             continue
         _, anim, err = export_walk(ffdec, name, out_dir, timeout, max_px, label, os.path.join("anim", label))
         if anim:
@@ -455,7 +455,9 @@ def main():
                          "manifest into <name>/anim/<LABEL>/<facing>/<n>.png; use with --units or --names")
     ap.add_argument("--walk-max-px", type=int, default=100000,
                     help="skip walk cycles whose cropped frames exceed this many pixels (default: 100000, about 316x316; bigger walk cycles cost several MB per unit)")
+    ap.add_argument("--anim-labels", help="with --anims: only these labels, comma separated, e.g. ATAQUE,MUERTE (much faster)")
     args = ap.parse_args()
+    only_labels = set(args.anim_labels.split(",")) if args.anim_labels else None
 
     if args.names:
         names = [n.strip() for n in args.names.split(",") if n.strip()]
@@ -466,7 +468,7 @@ def main():
     manifest_path = os.path.join(args.out, "manifest.json")
     manifest = json.load(open(manifest_path)) if os.path.exists(manifest_path) else {}
     if args.anims:
-        todo = [n for n in names if n in manifest and (args.force or "anims" not in manifest[n])]
+        todo = [n for n in names if n in manifest and "walk" in manifest[n] and (args.force or "anims" not in manifest[n])]
     elif args.walk:
         todo = [n for n in names if n in manifest and (args.force or "walk" not in manifest[n])]
     else:
@@ -487,7 +489,7 @@ def main():
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
         def submit(name):
             if args.anims:
-                return pool.submit(export_anims, args.ffdec, name, args.out, args.timeout, args.walk_max_px)
+                return pool.submit(export_anims, args.ffdec, name, args.out, args.timeout, args.walk_max_px, only_labels)
             if args.walk:
                 return pool.submit(export_walk, args.ffdec, name, args.out, args.timeout, args.walk_max_px)
             return pool.submit(export_one, args.ffdec, name, args.out, args.timeout)
