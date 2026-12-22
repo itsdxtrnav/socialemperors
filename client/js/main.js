@@ -1,6 +1,7 @@
 import * as api from "./api.js";
 import { TILE_W, TILE_H, MAP_SIZE, tileTop, tileCenter, worldToTile, footprintAnchor, footprintPolygon } from "./iso.js";
 import { createCombat } from "./combat.js";
+import { createGathering, isResource as isGatherable, isVillager } from "./gather.js";
 import { SKIN_COLORS, buildTerrain, planDecor } from "./terrain.js";
 
 const SPRITES = "assets/sprites/";
@@ -240,6 +241,7 @@ async function main() {
         onMoved: p => { if (selection.includes(p)) drawRings(); },
         onHealth: p => { if (selectedPanelItem === p) showBottomPanel(p); },
         onDeath: p => {
+            gathering.cancel([p]);
             if (selection.includes(p)) setSelection(selection.filter(u => u !== p));
             if (selectedPanelItem === p) closeBottomPanel();
         },
@@ -247,11 +249,79 @@ async function main() {
     combat.attach();
     app.ticker.add(t => combat.update(t.deltaMS));
 
+    // ---- Villager harvesting (gather.js) ---------------------------------------
+    function removeEntry(entry) {
+        const i = placed.indexOf(entry);
+        if (i >= 0) placed.splice(i, 1);
+        const m = map.items.indexOf(entry.item);
+        if (m >= 0) map.items.splice(m, 1);
+        if (selectedPanelItem === entry) closeBottomPanel();
+        entry.node.destroy({ children: true });
+        footprints.clear();
+        for (const p of placed) footprints.poly(footprintPolygon(p.x, p.y, p.w, p.h)).stroke({ width: 2, color: 0xffffff, alpha: 0.55 });
+        combat.refreshObstacles();
+    }
+    function addEntry(item) {
+        map.items.push(item);
+        return addItem(item).then(() => combat.refreshObstacles());
+    }
+    function poseAt(p, texture, ax, ay, mirrored) {
+        if (!(p.node instanceof PIXI.Sprite) || p.node.destroyed || !texture) return;
+        const at = unitPos(p), c = tileCenter(at.x, at.y);
+        p.node.texture = texture;
+        p.node.scale.x = mirrored ? -1 : 1;
+        p.node.x = mirrored ? c.x + ax : c.x - ax;
+        p.node.y = c.y - ay;
+    }
+    const facingOf = p => unitFacing.get(unitFacingId(p.item[0], p.x, p.y)) || [UNIT_IDLE_FRAME, false];
+    const swingFrames = new Map();   // "img/label/facing" -> textures (null while loading)
+    function swing(p, label, frame) {
+        const [facing, mirrored] = facingOf(p);
+        const meta = manifest[p.def.img_name]?.anims?.[label]?.[String(facing)];
+        if (!meta) return;
+        const key = `${p.def.img_name}/${label}/${facing}`;
+        if (!swingFrames.has(key)) {
+            swingFrames.set(key, null);
+            Promise.all(Array.from({ length: meta.frames }, (_, n) => animTexture(p.def.img_name, label, facing, n + 1)))
+                .then(list => { if (list.every(Boolean)) swingFrames.set(key, list); });
+        }
+        const list = swingFrames.get(key);
+        if (list) poseAt(p, list[frame % list.length], meta.ax, meta.ay, mirrored);
+    }
+    async function showRest(p) {
+        const [facing, mirrored] = facingOf(p);
+        const walk = manifest[p.def.img_name]?.walk?.[String(facing)];
+        if (!walk?.rest) return;
+        const texture = await walkTexture(p.def.img_name, facing, walk.rest);
+        if (!p.moving) poseAt(p, texture, walk.ax, walk.ay, mirrored);
+    }
+    const gathering = createGathering({
+        PIXI, placed, manifest, itemDefs, map, townId, objects, layer: combatLayer,
+        removeEntry, addEntry, updateHud: () => updateHud(), swing, showRest,
+        walk: (p, x, y) => animateUnitMove(p, x, y),
+        face: (p, target) => {
+            const a = unitPos(p), from = tileCenter(a.x, a.y), to = tileCenter(target.x, target.y);
+            rememberUnitFacing(p.item[0], p.x, p.y, facingFor(to.x - from.x, to.y - from.y));
+        },
+        send: commands => api.sendCommands(commands).catch(error => setStatus("Could not save: " + error.message, true)),
+    });
+    app.ticker.add(t => gathering.update(t.deltaMS));
+
     async function refreshVillage() {
         // Pull the authoritative saved map after a command, then redraw only
         // the village layer. Keep the Pixi app, camera, toolbar and page alive.
-        const fresh = await api.getPlayerInfo();
+        // Nothing may be harvested while the saved map is in flight, or the older copy would undo it.
+        gathering.setPaused(true);
+        let fresh;
+        try {
+            await api.settled();
+            fresh = await api.getPlayerInfo();
+        } catch (error) {
+            gathering.setPaused(false);
+            throw error;
+        }
         if (!fresh?.map || !Array.isArray(fresh.map.items)) {
+            gathering.setPaused(false);
             throw new Error("The server returned an invalid village state.");
         }
         Object.assign(map, fresh.map);
@@ -264,6 +334,8 @@ async function main() {
         missing = 0;
         await Promise.all(map.items.map(addItem));
         combat.attach(combatSnapshot);
+        gathering.rebind();
+        gathering.setPaused(false);
         updateAmbient();
 
         updateHud();
@@ -442,7 +514,7 @@ async function main() {
     }
     function hideSelectRect() { rectEl.style.display = "none"; }
     // Where a unit really is: combat moves units continuously, the saved tile is only its home.
-    const unitPos = u => u.c ? { x: u.c.fx, y: u.c.fy } : { x: u.x + (u.offsetX || 0), y: u.y + (u.offsetY || 0) };
+    const unitPos = u => u.c ? { x: u.c.fx, y: u.c.fy } : u.vis ? u.vis : { x: u.x + (u.offsetX || 0), y: u.y + (u.offsetY || 0) };
     function drawRings() {
         selectRings.clear();
         for (const u of selection) {
@@ -515,6 +587,7 @@ async function main() {
             jobs.push({ u, x: c.x, y: c.y, offsetX, offsetY });
         }
         if (!jobs.length) { setStatus("No free tile for these units.", true); return; }
+        gathering.cancel(jobs.map(j => j.u));
         selection = [];
         drawRings();
         closeBottomPanel();
@@ -591,6 +664,7 @@ async function main() {
                     return;
                 }
                 const item = movingItem;
+                gathering.cancel([item]);
                 item.node.alpha = 1;
                 movingItem = null;
                 const walkAnimation = item.def.type === "u"
@@ -686,14 +760,24 @@ async function main() {
                 setStatus(hit.def.name + " has no direct resource collection.", true);
                 return;
             }
+            if (isGatherable(hit.def)) {
+                setStatus("Send a Villager to harvest " + hit.def.name + ".", true);
+                return;
+            }
             await runCommand("Collecting from " + hit.def.name + "…", [["collect_new", hit.x, hit.y, townId, Number(hit.item[0]), 0, 1, 0]]);
             return;
         }
 
         if (squareMode) return;
+        // Villagers selected + tap a tree, stone or gold = queue it for harvesting.
+        if (hit && isGatherable(hit.def) && selection.some(isVillager)) {
+            if (!gathering.order(selection, hit)) setStatus("Your villagers' work queue is full.", true);
+            return;
+        }
         if (hit?.def?.type === "u") {
             // Own units selected + tap an enemy = attack it (original behaviour).
             if (combat.isEnemy(hit)) {
+                gathering.cancel(selection);
                 const n = selection.length ? combat.orderAttack(selection, hit) : 0;
                 if (n) { setStatus(n + (n > 1 ? " units attack " : " unit attacks ") + hit.def.name + "."); return; }
                 setSelection([]); showBottomPanel(hit); return;
@@ -984,7 +1068,7 @@ async function main() {
         }
 
         // Resource buildings: what they earn and who works there.
-        if (num(def.collect) > 0 && !isUnit) {
+        if (num(def.collect) > 0 && !isUnit && !isGatherable(def)) {
             const [ex, ey] = kind === "farm" ? (P.earns || [109, 45.5]) : slots[Math.min(stats.length, 3)];
             const earns = pEl("div", "bp-earns", kind === "farm" ? ex : ex + 1, kind === "farm" ? ey : ey + 1);
             earns.title = "Produces";
@@ -1304,9 +1388,23 @@ async function main() {
     }
 
     async function animateUnitMove(item, targetX, targetY, targetOffsetX = 0, targetOffsetY = 0) {
-        const fromTile = unitPos(item);
+        const fromTile = { ...unitPos(item) };
         const from = tileCenter(fromTile.x, fromTile.y);
+        const token = item.walkToken = (item.walkToken || 0) + 1;
         item.moving = true;
+        item.vis = fromTile;
+        // The server saves the destination straight away, so the model does too; `vis` is where the
+        // sprite is. A second order during the walk then starts from the right place.
+        const fromX = item.x, fromY = item.y;
+        forgetUnitFacing(item.item[0], fromX, fromY);
+        writeUnitOffset(item.item[0], fromX, fromY, targetX, targetY, targetOffsetX, targetOffsetY);
+        item.offsetX = clampSubTile(targetOffsetX);
+        item.offsetY = clampSubTile(targetOffsetY);
+        item.x = targetX;
+        item.y = targetY;
+        item.item[1] = targetX;
+        item.item[2] = targetY;
+        const superseded = () => item.walkToken !== token || item.node.destroyed;
         const to = tileCenter(targetX + targetOffsetX, targetY + targetOffsetY);
         const dx = to.x - from.x;
         const dy = to.y - from.y;
@@ -1340,6 +1438,8 @@ async function main() {
                 ay = origin.ay ?? entry.ay ?? entry.h - 8;
             }
         }
+        if (superseded()) return;
+        if (dist > 0) rememberUnitFacing(item.item[0], targetX, targetY, [facing, mirrored]);
         const sprite = node instanceof PIXI.Sprite && Boolean(entry);
         const place = (cx, cy) => {
             if (sprite) {
@@ -1356,17 +1456,20 @@ async function main() {
         // Duration comes from the unit's speed stat. UNVERIFIED conversion: the
         // client moves `velocity` * 30 px per second (30 fps client); clamped so a
         // wrong guess is never unusable.
-        const velocity = Number(item.def.velocity) || 3;
+        const velocity = isVillager(item) ? gathering.villagerSpeed() : Number(item.def.velocity) || 3;
         const duration = frames || sprite
             ? Math.min(MAX_WALK_MS, Math.max(MIN_WALK_MS, (dist / (velocity * PX_PER_VELOCITY_SECOND)) * 1000))
             : 420;
         const started = performance.now();
         await new Promise(resolve => {
             const tick = now => {
+                if (superseded()) return resolve();
                 const progress = Math.min(1, (now - started) / duration);
                 const t = frames ? progress : 1 - Math.pow(1 - progress, 3);
                 place(from.x + dx * t, from.y + dy * t);
-                if (item.c) { item.c.fx = fromTile.x + (targetX + targetOffsetX - fromTile.x) * t; item.c.fy = fromTile.y + (targetY + targetOffsetY - fromTile.y) * t; }
+                item.vis = { x: fromTile.x + (targetX + targetOffsetX - fromTile.x) * t, y: fromTile.y + (targetY + targetOffsetY - fromTile.y) * t };
+                if (item.c) { item.c.fx = item.vis.x; item.c.fy = item.vis.y; }
+                if (selection.includes(item)) drawRings();
                 if (frames) node.texture = frames[Math.floor((now - started) / (1000 / WALK_FPS)) % frames.length];
                 node.zIndex = startZ + (endZ - startZ) * t;
                 if (progress < 1) requestAnimationFrame(tick);
@@ -1374,6 +1477,7 @@ async function main() {
             };
             requestAnimationFrame(tick);
         });
+        if (superseded()) return;
         if (frames && dist > 0) {
             // Walk cycles end mid-stride: stand in the idle pose of the direction just walked.
             // (Loaded before the walk starts, so the swap happens in the same frame.)
@@ -1390,24 +1494,11 @@ async function main() {
         }
         place(to.x, to.y);
         node.zIndex = endZ;
-        // Remember the walking direction: the unit stands still facing that way afterwards.
-        forgetUnitFacing(item.item[0], item.x, item.y);
-        if (dist > 0) rememberUnitFacing(item.item[0], targetX, targetY, [facing, mirrored]);
-        writeUnitOffset(item.item[0], item.x, item.y, targetX, targetY, targetOffsetX, targetOffsetY);
-        item.offsetX = clampSubTile(targetOffsetX);
-        item.offsetY = clampSubTile(targetOffsetY);
-
-        // The movement tween is optimistic: keep the in-memory village model
-        // in sync with the destination just saved to the server. Otherwise the
-        // next move command still uses the unit's original x/y and the sprite
-        // appears to jump back to its first placement.
-        item.x = targetX;
-        item.y = targetY;
-        item.item[1] = targetX;
-        item.item[2] = targetY;
         item.node.zIndex = (targetX + targetY) * 10 + 7;
         if (item.c) { item.c.fx = targetX + item.offsetX; item.c.fy = targetY + item.offsetY; item.c.drawn = true; }
+        delete item.vis;
         item.moving = false;
+        if (selection.includes(item)) drawRings();
     }
 
     // Plays one of a unit's other original animations (ATAQUE attack, PICAR pick/chop/mine, APAGANDO
@@ -1513,7 +1604,10 @@ async function main() {
     }
 
     app.renderer.on("resize", applyView);
-    window.__se = { combat, playUnitAnimation, app, world, view, placed, centerOn, missing, animateUnitMove, openFriendsPanel, closeBottomPanel }; // handy for debugging in the console
+    await gathering.populate();
+    combat.attach(combat.snapshot());   // gives a newly spawned villager its combat state
+    gathering.regrow();
+    window.__se = { combat, gathering, map, refreshVillage, playUnitAnimation, app, world, view, placed, centerOn, missing, animateUnitMove, openFriendsPanel, closeBottomPanel }; // handy for debugging in the console
 
     if (missing) console.info(`${missing} item(s) drawn as placeholders (sprite not exported yet — see tools/export_sprites.py)`);
 }

@@ -252,7 +252,7 @@ export function createCombat(ctx) {
     function updateUnit(p, dt) {
         const s = p.c;
         if (s.dead) return updateDead(p);
-        if (p.moving) {                       // the player's walk order (STATE_FORCE_MOVE) wins
+        if (p.moving || p.gathering) {        // the player's walk or harvest order wins
             s.target = null; s.forced = false; s.attacking = null; s.resync = true;
             return;
         }
@@ -397,5 +397,7 @@ export function createCombat(ctx) {
         drawOverlays();
     }
 
-    return { attach, snapshot, update, orderAttack, isEnemy, isCombatant, isAlive, calculateDamage };
+    function refreshObstacles() { obstacles = placed.filter(p => p.def.type !== "u"); }
+
+    return { refreshObstacles, attach, snapshot, update, orderAttack, isEnemy, isCombatant, isAlive, calculateDamage };
 }

@@ -38,6 +38,9 @@ export const getNeighborInfo = (user, map = 0) => post("get_player_info.php", { 
 // The Flash client batches commands as: data = "<64 char hash>;<json>"
 let commandCounter = 0;
 let commandQueue = Promise.resolve();
+// Resolves once every command issued so far has reached the server.
+export const settled = () => commandQueue;
+
 export function sendCommands(commands) {
     const payload = {
         ts: Math.floor(Date.now() / 1000),
