@@ -56,6 +56,9 @@ def do_command(USERID, cmd, args):
             apply_cost(save["playerInfo"], map, id, price_multiplier)
             xp = int(get_attribute_from_item_id(id, "xp"))
             map["xp"] = map["xp"] + xp
+            # HTML5 client only: training soldiers also costs food (the Flash client sends 8 args).
+            if len(args) > 8:
+                map["food"] = max(map["food"] - max(int(args[8]), 0), 0)
         map["items"] += [[id, x, y, orientation, collected_at_timestamp, level]]
     
     elif cmd == Constant.CMD_COMPLETE_TUTORIAL:

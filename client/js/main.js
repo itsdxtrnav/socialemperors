@@ -962,6 +962,107 @@ async function main() {
         return btn;
     }
 
+    function startMove(hit) {
+        if (movingItem) movingItem.node.alpha = 1;
+        buildChoice = null; store.hidden = true; selectedWorker = null;
+        interactionMode = "move"; movingItem = hit; hit.node.alpha = 0.55;
+        setModeButtons(); closeBottomPanel();
+        setStatus("Selected " + hit.def.name + ". Tap an empty tile to move it.");
+    }
+
+    // ---- Training panel (original EP_SelfBarracksBuilding / EP_NewBarracksMC) ----------------------
+    // Art is exported by tools/export_train_panel.py; positions are in style.css (.tp-*).
+    const TRAIN = "assets/ui/train/";
+    const FOOD_PER_GOLD_INTRAINING = 2;   // original Config
+    const clockText = seconds => {
+        const two = n => String(n).padStart(2, "0"), h = Math.floor(seconds / 3600);
+        return (h > 0 ? h + ":" : "") + two(Math.floor(seconds % 3600 / 60)) + ":" + two(seconds % 60);
+    };
+    function showTrainPanel(hit, unitDef) {
+        const def = hit.def, num = v => Number(v) || 0;
+        const add = (tag, cls, parent) => {
+            const el = document.createElement(tag);
+            el.className = cls;
+            (parent || bottomPanelContent).appendChild(el);
+            return el;
+        };
+        const art = (name, cls, parent) => {
+            const img = add("img", "tp-" + cls, parent);
+            img.src = TRAIN + name + ".png"; img.alt = "";
+            return img;
+        };
+        const text = (cls, value, parent) => Object.assign(add("div", "tp-" + cls, parent), { textContent: value });
+        const button = (cls, label, onClick, parent) => {
+            const b = add("button", "tp-" + cls, parent);
+            b.type = "button";
+            b.setAttribute("aria-label", label);
+            b.title = onClick ? label : label + " (not available yet)";
+            if (onClick) b.onclick = onClick; else b.disabled = true;
+            return b;
+        };
+
+        thumbImage(def, "tp-portrait", 4.5, 31.45, 90);
+        art("portrait_frame", "portrait-frame");
+        text("name", def.name);
+        const maxLife = num(def.life), health = Math.max(0, Math.min(maxLife, num(hit.health ?? maxLife)));
+        const hpBar = add("img", "tp-hp-bar"); hpBar.src = PANELS + "hp_bar.png"; hpBar.alt = "";
+        const lost = add("div", "tp-hp-lost");
+        const lostW = Math.round(82 * (1 - (maxLife ? health / maxLife : 1)));
+        lost.style.width = lostW + "px";
+        lost.style.left = (93 - lostW) + "px";
+        text("hp", `${health}/${maxLife}`);
+
+        // Cost: the unit's own price, plus twice that in food for soldiers. Villagers only cost their food.
+        const cost = num(unitDef.cost), costType = unitDef.cost_type || "f";
+        const peasant = String(unitDef.groups || "").includes("worker");
+        const food = peasant ? 0 : Math.ceil(cost * FOOD_PER_GOLD_INTRAINING);
+        const stock = type => num(type === "w" ? map.wood : type === "s" ? map.stone : type === "g" ? map.coins : type === "c" ? info.playerInfo.cash : map.food);
+        const train = async () => {
+            const short = stock(costType) < cost + (costType === "f" ? food : 0) || stock("f") < food;
+            if (short) { setStatus("Not enough resources to train " + unitDef.name + ".", true); return; }
+            const free = findFreeTile(hit.x, hit.y, hit.w, hit.h, placed);
+            if (!free) { setStatus("No free tile near this building.", true); return; }
+            await runCommand("Training " + unitDef.name + "…", [["buy", Number(unitDef.id), free.x, free.y, 0, townId, 0, 1, unitDef.type, food]]);
+        };
+
+        text("unit-name", unitDef.name);
+        art("unit_back", "unit-back");
+        thumbImage(unitDef, "tp-unit-thumb", 107.5, 33, 64);
+        art("unit_frame", "unit-frame");
+        button("unit", "Train " + unitDef.name, train);
+
+        const box = button("cost", "Train " + unitDef.name, train);
+        if (!peasant) {
+            const icon = add("img", "tp-price-icon", box); icon.src = "assets/ui/" + (RESOURCE_ICON[costType] || "ico_gold") + ".png"; icon.alt = "";
+            text("price", String(cost), box);
+        }
+        art("cost_food", "food-icon", box);
+        text("food", String(peasant ? cost : food), box);
+        art("clock", "clock", box);
+        // This game's config has no training times, so units appear at once and the queue stays empty.
+        text("time", clockText(num(unitDef.training_time)), box);
+
+        const speedup = button("speedup", "Speed up", null);
+        art("cash", "cash", speedup);
+        text("speedup-cost", "00", speedup);
+        for (let i = 0; i < 5; i++) art("queue_slot", "slot").style.left = (289 + 38.35 * i) + "px";
+
+        const menu = add("div", "tp-menu");
+        menu.hidden = true;
+        art("menu", "menu-back", menu);
+        button("menu-move", "Move", () => startMove(hit), menu);
+        button("menu-rotate", "Rotate", null, menu);
+        button("menu-store", "Store", null, menu);
+        text("lbl-move", "MOVE", menu);
+        text("lbl-rotate", "ROTATE", menu);
+        const tools = button("tools", "Tools", () => {
+            menu.hidden = !menu.hidden;
+            tools.setAttribute("aria-expanded", String(!menu.hidden));
+        });
+        tools.setAttribute("aria-expanded", "false");
+        if (num(def.upgrades_to) > 0) text("lbl-upgrade", "Upgrade", button("upgrade", "Upgrade", null));
+    }
+
     function showBottomPanel(hit) {
         if (!panelLayout) return;
         selectedPanelItem = hit; bottomPanelState = "building"; bottomPanel.classList.add("is-active");
@@ -971,6 +1072,11 @@ async function main() {
         const kind = isUnit ? "house" : panelKind(contextualPanelAsset(hit));
         const L = panelLayout.panels[kind], P = L.parts;
         const num = v => Number(v) || 0;
+
+        // Town Hall and barracks use the original training panel instead of the stats panel.
+        const trainIds = String(def.trains || "").split(/[;,\s]+/).map(Number).filter(Boolean);
+        const trainDef = trainIds.map(id => itemDefs.get(id)).find(Boolean);
+        if ((kind === "townhall" || kind === "barracks") && trainDef) { showTrainPanel(hit, trainDef); return; }
 
         // Portrait: original 90x90 thumbnail under the frame, then the frame art.
         const [px, py] = P.mcImageSelected;
@@ -1024,48 +1130,14 @@ async function main() {
         });
 
         // Buttons from the original panel. Move works; the others wait for their game systems.
-        const moveThis = () => {
-            if (movingItem) movingItem.node.alpha = 1;
-            buildChoice = null; store.hidden = true; selectedWorker = null;
-            interactionMode = "move"; movingItem = hit; hit.node.alpha = 0.55;
-            setModeButtons(); closeBottomPanel();
-            setStatus("Selected " + def.name + ". Tap an empty tile to move it.");
-        };
+        const moveThis = () => startMove(hit);
         // Units have no Move, Flip or Store buttons (they are moved by clicking, like the original).
         if (!isUnit) {
             panelButton("move", panelLayout, "Move", moveThis);
             panelButton("flip", panelLayout, "Flip", null);
-            if (kind !== "townhall") panelButton("store", panelLayout, "Store", null);
+            panelButton("store", panelLayout, "Store", null);
         }
         if (num(def.upgrades_to) > 0) panelButton("upgrade", panelLayout, "Upgrade", null);
-
-        // Training (Town Hall, barracks): the first unit this building trains.
-        const trainIds = String(def.trains || "").split(/[;,\s]+/).map(Number).filter(Boolean);
-        const trainDefs = trainIds.map(id => itemDefs.get(id)).filter(Boolean);
-        if ((kind === "townhall" || kind === "barracks") && trainDefs.length) {
-            const unitDef = trainDefs[0], [tx, ty] = P.mcImageTrainable;
-            thumbImage(unitDef, "bp-train-thumb", tx + 1, ty + 2, 52);
-            const un = pEl("div", "bp-train-name", P.txNombreUnidad[0], P.txNombreUnidad[1]);
-            un.textContent = unitDef.name;
-            const ct = unitDef.cost_type || "f";
-            const available = ct === "w" ? map.wood : ct === "s" ? map.stone : ct === "g" ? map.coins : ct === "c" ? info.playerInfo.cash : map.food;
-            const costRow = pEl("div", "bp-cost", tx, ty + 62);
-            costRow.append(Object.assign(document.createElement("span"), { textContent: "COST:" }),
-                Object.assign(document.createElement("b"), { textContent: String(num(unitDef.cost)) }));
-            const costIcon = document.createElement("img");
-            costIcon.src = "assets/ui/" + (RESOURCE_ICON[ct] || "ico_food") + ".png";
-            costIcon.alt = "";
-            costRow.appendChild(costIcon);
-            const train = pEl("button", "bp-train", tx + 55, ty - 1);
-            train.type = "button";
-            train.setAttribute("aria-label", "Train " + unitDef.name);
-            train.disabled = num(available) < num(unitDef.cost);
-            train.onclick = async () => {
-                const free = findFreeTile(hit.x, hit.y, hit.w, hit.h, placed);
-                if (!free) { setStatus("No free tile near this building.", true); return; }
-                await runCommand("Training " + unitDef.name + "…", [["buy", Number(unitDef.id), free.x, free.y, 0, townId, 0, 1, unitDef.type]]);
-            };
-        }
 
         // Resource buildings: what they earn and who works there.
         if (num(def.collect) > 0 && !isUnit && !isGatherable(def)) {
