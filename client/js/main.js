@@ -73,7 +73,7 @@ async function main() {
     const terrain = await buildTerrain(Number(map.skin) || 0, map.expansions);
     if (terrain) {
         world.addChildAt(terrain.land, 0);
-        world.addChildAt(terrain.patches, 1);
+        // The dirt patches and the scattered flowers/stones are no longer drawn (removed on request).
         ground.visible = false;
     }
 
@@ -229,7 +229,6 @@ async function main() {
 
     setStatus("Drawing village…");
     await Promise.all(map.items.map(addItem));
-    await addAmbient();
     updateAmbient();
     setStatus("");
     const combat = createCombat({

@@ -95,9 +95,50 @@ def load_saved_villages():
         print(f"({map_name}) Ok.")
         __saves[str(USERID)] = save
         modified = migrate_loaded_save(save) # check save version for migration
+        modified = repair_tree_overlaps(save) or modified
         if modified:
             save_session(USERID, immediate=True)
     
+
+
+def repair_tree_overlaps(save: dict) -> bool:
+    """The starter village had trees standing inside the two houses. Move any tree that overlaps another
+    building to the nearest free tile. Returns True when something moved."""
+    try:
+        from get_game_config import game_config
+        defs = {int(i["id"]): i for i in game_config()["items"]}
+        items = save["maps"][0]["items"]
+    except Exception:
+        return False
+    def size(item):
+        d = defs.get(int(item[0]))
+        if not d or d.get("type") == "u":
+            return 0, 0
+        return int(d.get("width") or 1), int(d.get("height") or 1)
+    def hit(x, y, w, h, other):
+        ow, oh = size(other)
+        return ow and x < other[1] + ow and other[1] < x + w and y < other[2] + oh and other[2] < y + h
+    TREE = 19
+    moved = False
+    for item in items:
+        if int(item[0]) != TREE:
+            continue
+        w, h = size(item)
+        if not any(o is not item and int(o[0]) != TREE and hit(item[1], item[2], w, h, o) for o in items):
+            continue
+        done = False
+        for r in range(1, 12):
+            for dx in range(-r, r + 1):
+                for dy in range(-r, r + 1):
+                    if max(abs(dx), abs(dy)) != r or done:
+                        continue
+                    x, y = item[1] + dx, item[2] + dy
+                    if x < 0 or y < 0 or x >= 100 or y >= 100:
+                        continue
+                    if not any(o is not item and hit(x, y, w, h, o) for o in items):
+                        item[1], item[2] = x, y
+                        done = moved = True
+    return moved
 
 # New village
 
@@ -107,6 +148,7 @@ def new_village() -> str:
     assert USERID not in all_userid()
     # Copy init
     village = copy.deepcopy(__initial_village)
+    repair_tree_overlaps(village)
     # Custom values
     village["version"] = version_code
     village["playerInfo"]["pid"] = USERID
