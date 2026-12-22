@@ -1,5 +1,6 @@
 import * as api from "./api.js";
 import { TILE_W, TILE_H, MAP_SIZE, tileTop, tileCenter, worldToTile, footprintAnchor, footprintPolygon } from "./iso.js";
+import { createCombat } from "./combat.js";
 import { SKIN_COLORS, buildTerrain, planDecor } from "./terrain.js";
 
 const SPRITES = "assets/sprites/";
@@ -63,7 +64,9 @@ async function main() {
     const ambient = new PIXI.Container();   // flowers and stones, hidden under anything built on top
     ambient.sortableChildren = true;
     const selectRings = new PIXI.Graphics();
-    world.addChild(ground, ambient, footprints, selectRings, objects);
+    const combatLayer = new PIXI.Container();
+    combatLayer.sortableChildren = true;
+    world.addChild(ground, ambient, footprints, selectRings, objects, combatLayer);
 
     drawGround(ground);
     // The original land blocks plus soft ground variation. Falls back to the flat diamond.
@@ -229,6 +232,21 @@ async function main() {
     await addAmbient();
     updateAmbient();
     setStatus("");
+    const combat = createCombat({
+        PIXI, placed, manifest, layer: combatLayer, mapSize: MAP_SIZE,
+        playerRace: map.race || "h", pxPerVelocity: PX_PER_VELOCITY_SECOND,
+        walkTexture, animTexture, frameTexture, facingFor,
+        getFacing: p => unitFacing.get(unitFacingId(p.item[0], p.x, p.y)) || null,
+        isSelected: p => selection.includes(p),
+        onMoved: p => { if (selection.includes(p)) drawRings(); },
+        onHealth: p => { if (selectedPanelItem === p) showBottomPanel(p); },
+        onDeath: p => {
+            if (selection.includes(p)) setSelection(selection.filter(u => u !== p));
+            if (selectedPanelItem === p) closeBottomPanel();
+        },
+    });
+    combat.attach();
+    app.ticker.add(t => combat.update(t.deltaMS));
 
     async function refreshVillage() {
         // Pull the authoritative saved map after a command, then redraw only
@@ -240,15 +258,17 @@ async function main() {
         Object.assign(map, fresh.map);
         if (fresh.playerInfo) info.playerInfo = fresh.playerInfo;
 
+        const combatSnapshot = combat.snapshot();
         for (const child of objects.removeChildren()) child.destroy({ children: true });
         footprints.clear();
         placed.length = 0;
         missing = 0;
         await Promise.all(map.items.map(addItem));
+        combat.attach(combatSnapshot);
         updateAmbient();
 
         updateHud();
-        window.__se = { ...window.__se, app, world, view, placed, centerOn, missing, animateUnitMove, openFriendsPanel, closeBottomPanel };
+        window.__se = { ...window.__se, combat, app, world, view, placed, centerOn, missing, animateUnitMove, openFriendsPanel, closeBottomPanel };
     }
 
     // ---- HUD ------------------------------------------------------------
@@ -422,10 +442,12 @@ async function main() {
         });
     }
     function hideSelectRect() { rectEl.style.display = "none"; }
+    // Where a unit really is: combat moves units continuously, the saved tile is only its home.
+    const unitPos = u => u.c ? { x: u.c.fx, y: u.c.fy } : { x: u.x + (u.offsetX || 0), y: u.y + (u.offsetY || 0) };
     function drawRings() {
         selectRings.clear();
         for (const u of selection) {
-            const c = tileCenter(u.x + (u.offsetX || 0), u.y + (u.offsetY || 0));
+            const up = unitPos(u), c = tileCenter(up.x, up.y);
             selectRings.ellipse(c.x, c.y, TILE_W * 0.3, TILE_H * 0.3).fill({ color: 0xffffff, alpha: 0.18 }).stroke({ width: 2, color: 0xffffff, alpha: 0.95 });
         }
     }
@@ -442,8 +464,8 @@ async function main() {
     function selectInRect(x1, y1, x2, y2) {
         const l = Math.min(x1, x2), r = Math.max(x1, x2), t = Math.min(y1, y2), b = Math.max(y1, y2);
         const found = placed.filter(p => {
-            if (p.def.type !== "u") return false;
-            const c = tileCenter(p.x, p.y);
+            if (p.def.type !== "u" || combat.isEnemy(p) || !combat.isAlive(p)) return false;
+            const up = unitPos(p), c = tileCenter(up.x, up.y);
             const sx = view.x + c.x * view.scale, sy = view.y + c.y * view.scale;
             const k = view.scale;
             // Unit body box: about a tile wide and 1.5 tiles tall above its feet.
@@ -670,7 +692,15 @@ async function main() {
         }
 
         if (squareMode) return;
-        if (hit?.def?.type === "u") { setSelection([hit]); showBottomPanel(hit); return; }
+        if (hit?.def?.type === "u") {
+            // Own units selected + tap an enemy = attack it (original behaviour).
+            if (combat.isEnemy(hit)) {
+                const n = selection.length ? combat.orderAttack(selection, hit) : 0;
+                if (n) { setStatus(n + (n > 1 ? " units attack " : " unit attacks ") + hit.def.name + "."); return; }
+                setSelection([]); showBottomPanel(hit); return;
+            }
+            setSelection([hit]); showBottomPanel(hit); return;
+        }
         if (!hit && selection.length) {
             const target = tileTargetAt(wx, wy);
             await moveSelection(target.x, target.y, target.offsetX, target.offsetY);
@@ -958,11 +988,12 @@ async function main() {
         const t = worldToTile(wx, wy);
         let best = null;
         for (const p of placed) {
+            if (p.c?.dead) continue;
             // Hit-test against the footprint plus the sprite's own pixels for tall buildings.
             const inFootprint = t.x + 0.5 >= p.x && t.x + 0.5 < p.x + p.w && t.y + 0.5 >= p.y && t.y + 0.5 < p.y + p.h;
             const inSprite = p.node instanceof PIXI.Sprite &&
                 wx >= p.node.x && wx <= p.node.x + p.node.width && wy >= p.node.y && wy <= p.node.y + p.node.height;
-            const unitCenter = p.def.type === "u" ? tileCenter(p.x, p.y) : null;
+            const unitCenter = p.def.type === "u" ? (({ x, y }) => tileCenter(x, y))(unitPos(p)) : null;
             // Give tiny unit sprites a forgiving touch target, including when
             // the exported art is missing and a placeholder is drawn instead.
             const inUnitTarget = unitCenter &&
@@ -1244,7 +1275,9 @@ async function main() {
     }
 
     async function animateUnitMove(item, targetX, targetY, targetOffsetX = 0, targetOffsetY = 0) {
-        const from = tileCenter(item.x + (item.offsetX || 0), item.y + (item.offsetY || 0));
+        const fromTile = unitPos(item);
+        const from = tileCenter(fromTile.x, fromTile.y);
+        item.moving = true;
         const to = tileCenter(targetX + targetOffsetX, targetY + targetOffsetY);
         const dx = to.x - from.x;
         const dy = to.y - from.y;
@@ -1304,6 +1337,7 @@ async function main() {
                 const progress = Math.min(1, (now - started) / duration);
                 const t = frames ? progress : 1 - Math.pow(1 - progress, 3);
                 place(from.x + dx * t, from.y + dy * t);
+                if (item.c) { item.c.fx = fromTile.x + (targetX + targetOffsetX - fromTile.x) * t; item.c.fy = fromTile.y + (targetY + targetOffsetY - fromTile.y) * t; }
                 if (frames) node.texture = frames[Math.floor((now - started) / (1000 / WALK_FPS)) % frames.length];
                 node.zIndex = startZ + (endZ - startZ) * t;
                 if (progress < 1) requestAnimationFrame(tick);
@@ -1343,6 +1377,8 @@ async function main() {
         item.item[1] = targetX;
         item.item[2] = targetY;
         item.node.zIndex = (targetX + targetY) * 10 + 7;
+        if (item.c) { item.c.fx = targetX + item.offsetX; item.c.fy = targetY + item.offsetY; item.c.drawn = true; }
+        item.moving = false;
     }
 
     // Plays one of a unit's other original animations (ATAQUE attack, PICAR pick/chop/mine, APAGANDO
@@ -1360,7 +1396,7 @@ async function main() {
         if (!frames.every(Boolean)) return false;
         item.animating = true;
         const saved = { texture: node.texture, x: node.x, y: node.y, sx: node.scale.x, tx: item.x, ty: item.y };
-        const c = tileCenter(item.x + (item.offsetX || 0), item.y + (item.offsetY || 0));
+        const up = unitPos(item), c = tileCenter(up.x, up.y);
         node.scale.x = mirrored ? -1 : 1;
         node.x = mirrored ? c.x + a.ax : c.x - a.ax;
         node.y = c.y - a.ay;
@@ -1448,7 +1484,7 @@ async function main() {
     }
 
     app.renderer.on("resize", applyView);
-    window.__se = { playUnitAnimation, app, world, view, placed, centerOn, missing, animateUnitMove, openFriendsPanel, closeBottomPanel }; // handy for debugging in the console
+    window.__se = { combat, playUnitAnimation, app, world, view, placed, centerOn, missing, animateUnitMove, openFriendsPanel, closeBottomPanel }; // handy for debugging in the console
 
     if (missing) console.info(`${missing} item(s) drawn as placeholders (sprite not exported yet — see tools/export_sprites.py)`);
 }

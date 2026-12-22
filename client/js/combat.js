@@ -1,0 +1,393 @@
+// Unit combat for the HTML5 client: aggro, chasing, melee and ranged attacks, damage, death.
+//
+// Rules are taken from the decompiled original (battle/IA.as, IsoFightingElement.as):
+//   - damage: attack +- 4 random spread, 10 % crits (x1.5), minus the target's defense, at least 1;
+//   - units are AGGRESSIVE: they pick the nearest enemy within 10 tiles (Config.AGGRO_RANGE), answer
+//     when attacked, and look for a new target when theirs dies;
+//   - a unit that is told to walk (STATE_FORCE_MOVE) ignores enemies until it arrives;
+//   - arrows only hurt if the target is still within 100 px of where the arrow lands.
+// UNVERIFIED against the original: the hit frame inside the attack animation (60 %), the arrow flight
+// speed, whether attack_range counts Euclidean tiles, and the 30 fps conversion of attack_interval.
+//
+// Combat state is local to the page: positions, health and deaths are NOT saved to the server.
+import { tileCenter, TILE_W, TILE_H } from "./iso.js";
+
+const FPS = 30;                 // original client frame rate
+const AGGRO_RANGE = 10;         // Config.AGGRO_RANGE (tiles)
+const CHASE_RANGE = 50;         // IA.iChaseRange
+const PERCENT_CRIT = 10, CRIT_MULTIPLIER = 1.5, VARIANCE_DAMAGE = 8;
+const ARROW_DAMAGE_PX = 100;    // Config.DIST_PIXELS_ARROW_DAMAGE
+const HIT_AT = 0.6;             // fraction of the attack animation where the blow lands (unverified)
+const ARROW_PX_PER_S = 900;     // unverified
+const MELEE_REACH = 1.3;        // tiles between centres for attack_range 1 (diagonal neighbours are 1.41)
+const TILE_STEP_PX = Math.hypot(TILE_W / 2, TILE_H / 2);
+const DEAD_HOLD_MS = 1500, DEAD_FADE_MS = 700;
+const ANGLES = [0, 0.785, -0.785, 1.571, -1.571, 2.356, -2.356].map(a => [Math.cos(a), Math.sin(a)]);
+const LOADING = Symbol("loading"), NONE = Symbol("none");
+
+const num = v => Number(v) || 0;
+
+export function calculateDamage(attack, defense, rnd = Math.random) {
+    const crit = rnd() * 100 < PERCENT_CRIT;
+    const spread = rnd() * VARIANCE_DAMAGE - VARIANCE_DAMAGE / 2;
+    const raw = crit ? (attack + Math.abs(spread)) * CRIT_MULTIPLIER : attack + spread;
+    return { damage: Math.max(1, Math.round(raw - defense)), crit };
+}
+
+export function createCombat(ctx) {
+    const { PIXI, placed, manifest, layer, playerRace } = ctx;
+    const gfx = new PIXI.Graphics();
+    layer.addChild(gfx);
+    const arrows = [];
+    const floaters = [];
+    const cache = new Map();
+    let obstacles = [];
+    let clock = 0;
+
+    // ---- team and stats --------------------------------------------------------
+    const isCombatant = p => p?.def?.type === "u" && num(p.def.attack) > 0 && num(p.def.life) > 0;
+    const isEnemy = p => isCombatant(p) && Boolean(p.def.race) && p.def.race !== playerRace;
+    const isAlive = p => p && p.c && !p.c.dead;
+    const range = p => Math.max(1, num(p.def.attack_range));
+    const tilesPerSecond = p => (num(p.def.velocity) || 3) * ctx.pxPerVelocity / TILE_STEP_PX;
+    const pos = p => ({ x: p.c.fx, y: p.c.fy });
+    const screenDelta = (a, b) => {
+        const ca = tileCenter(a.x, a.y), cb = tileCenter(b.x, b.y);
+        return { x: cb.x - ca.x, y: cb.y - ca.y };
+    };
+
+    // ---- textures (loaded in the background, used synchronously) -------------------
+    function frames(img, kind, label, facing) {
+        const key = `${img}|${kind}|${label}|${facing}`;
+        const hit = cache.get(key);
+        if (hit === LOADING || hit === NONE) return null;
+        if (hit) return hit;
+        const meta = kind === "walk" ? manifest[img]?.walk?.[facing] : manifest[img]?.anims?.[label]?.[facing];
+        if (!meta) { cache.set(key, NONE); return null; }
+        cache.set(key, LOADING);
+        const load = n => kind === "walk" ? ctx.walkTexture(img, facing, n) : ctx.animTexture(img, label, facing, n);
+        Promise.all(Array.from({ length: meta.frames }, (_, i) => load(i + 1))).then(list => {
+            cache.set(key, list.every(Boolean) ? list : NONE);
+        });
+        return null;
+    }
+    function idleTexture(img, facing) {
+        const key = `${img}|idle|${facing}`;
+        const hit = cache.get(key);
+        if (hit === LOADING || hit === NONE) return null;
+        if (hit) return hit;
+        cache.set(key, LOADING);
+        Promise.resolve(ctx.frameTexture(img, facing)).then(t => cache.set(key, t || NONE));
+        return null;
+    }
+    function preload(p) {
+        const img = p.def.img_name;
+        for (let f = 1; f <= 5; f++) {
+            frames(img, "walk", null, f);
+            frames(img, "anim", "ATAQUE", f);
+            frames(img, "anim", "MUERTE", f);
+            idleTexture(img, f);
+        }
+    }
+
+    // ---- drawing a unit pose ---------------------------------------------------------
+    function place(p, tex, ax, ay) {
+        const s = p.c, c = tileCenter(s.fx, s.fy), n = p.node;
+        s.drawn = true;
+        n.zIndex = (s.fx + s.fy) * 10 + 7;
+        if (!(n instanceof PIXI.Sprite)) {
+            n.x = c.x - s.home.x; n.y = c.y - s.home.y;
+            return;
+        }
+        if (tex) n.texture = tex;
+        n.scale.x = s.mirror ? -1 : 1;
+        n.x = s.mirror ? c.x + ax : c.x - ax;
+        n.y = c.y - ay;
+    }
+    function showRest(p) {
+        const s = p.c, img = p.def.img_name, e = manifest[img];
+        const w = e?.walk?.[s.facing];
+        const list = w && w.rest ? frames(img, "walk", null, s.facing) : null;
+        if (list) return place(p, list[w.rest - 1], w.ax, w.ay);
+        const idle = idleTexture(img, s.facing);
+        if (idle && e) {
+            const o = e.frameOrigins?.[String(s.facing)] || e;
+            return place(p, idle, o.ax ?? e.ax ?? e.w / 2, o.ay ?? e.ay ?? e.h - 8);
+        }
+        place(p, null, 0, 0);
+    }
+    function face(p, from, to) {
+        const d = screenDelta(from, to);
+        if (!d.x && !d.y) return;
+        const [facing, mirror] = ctx.facingFor(d.x, d.y);
+        p.c.facing = facing; p.c.mirror = mirror;
+    }
+
+    // ---- obstacles: buildings are solid ----------------------------------------------
+    function blocked(x, y) {
+        const tx = Math.round(x), ty = Math.round(y);
+        if (tx < 0 || ty < 0 || tx >= ctx.mapSize || ty >= ctx.mapSize) return true;
+        for (const b of obstacles) if (tx >= b.x && tx < b.x + b.w && ty >= b.y && ty < b.y + b.h) return true;
+        return false;
+    }
+
+    // ---- setup -------------------------------------------------------------------------
+    // Call after every (re)build of the village. `saved` is the result of snapshot().
+    function attach(saved = []) {
+        obstacles = placed.filter(p => p.def.type !== "u");
+        const byKey = new Map(saved.map(s => [s.key, s]));
+        for (const p of placed.slice()) {
+            if (!isCombatant(p)) continue;
+            const off = { x: p.offsetX || 0, y: p.offsetY || 0 };
+            const kept = ctx.getFacing(p);
+            p.c = {
+                key: `${Number(p.item[0])}:${p.x},${p.y}`,
+                fx: p.x + off.x, fy: p.y + off.y,
+                facing: kept ? kept[0] : 5, mirror: kept ? kept[1] : false,
+                home: tileCenter(p.x + off.x, p.y + off.y),
+                target: null, forced: false, attacking: null, nextAttack: 0, walkT: 0,
+                dead: false, deadAt: 0, ignore: null, ignoreUntil: 0, progress: null,
+            };
+            p.health = num(p.def.life);
+            const s = byKey.get(p.c.key);
+            if (s) {
+                p.health = s.health; Object.assign(p.c, { fx: s.fx, fy: s.fy, facing: s.facing, mirror: s.mirror });
+                if (s.dead) { placed.splice(placed.indexOf(p), 1); p.node.destroy({ children: true }); continue; }
+            }
+            preload(p);
+            if (s) showRest(p);
+        }
+    }
+    function snapshot() {
+        return placed.filter(p => p.c).map(p => ({
+            key: p.c.key, health: p.health, fx: p.c.fx, fy: p.c.fy, facing: p.c.facing, mirror: p.c.mirror, dead: p.c.dead,
+        })).concat(deadKeys.map(key => ({ key, dead: true })));
+    }
+    const deadKeys = [];
+
+    // ---- orders and AI -----------------------------------------------------------------
+    function orderAttack(units, target) {
+        if (!isAlive(target)) return 0;
+        let n = 0;
+        for (const u of units) {
+            if (!isAlive(u) || u === target || isEnemy(u) === isEnemy(target)) continue;
+            Object.assign(u.c, { target, forced: true, ignore: null, progress: null });
+            n++;
+        }
+        return n;
+    }
+    function acquire(p) {
+        const s = p.c, me = pos(p);
+        let best = null, bestD = AGGRO_RANGE;
+        for (const q of placed) {
+            if (!isAlive(q) || !isCombatant(q) || isEnemy(q) === isEnemy(p)) continue;
+            if (s.ignore === q && clock < s.ignoreUntil) continue;
+            const d = Math.hypot(q.c.fx - me.x, q.c.fy - me.y);
+            if (d <= bestD) { best = q; bestD = d; }
+        }
+        s.target = best;
+        s.forced = false;
+    }
+
+    function startAttack(p) {
+        const s = p.c, img = p.def.img_name;
+        face(p, pos(p), pos(s.target));
+        const list = frames(img, "anim", "ATAQUE", s.facing);
+        const meta = manifest[img]?.anims?.ATAQUE?.[s.facing];
+        if (manifest[img]?.anims?.ATAQUE && !list) return;          // still loading: try again next tick
+        s.attacking = { t0: clock, list, meta, hit: false, dur: list ? list.length * 1000 / FPS : 450 };
+        s.nextAttack = clock + Math.max(num(p.def.attack_interval), 1) * 1000 / FPS;
+    }
+    function strike(p) {
+        const s = p.c, t = s.target;
+        if (!isAlive(t)) return;
+        const d = Math.hypot(t.c.fx - s.fx, t.c.fy - s.fy);
+        if (range(p) <= 1) {
+            if (d <= MELEE_REACH + 0.7) hurt(t, p);
+            return;
+        }
+        // Ranged: an arrow that flies to where the target stands now.
+        const from = tileCenter(s.fx, s.fy), to = tileCenter(t.c.fx, t.c.fy);
+        const len = Math.hypot(to.x - from.x, to.y - from.y);
+        arrows.push({
+            x0: from.x, y0: from.y - 40, x1: to.x, y1: to.y - 30, t0: clock,
+            dur: Math.max(120, len / ARROW_PX_PER_S * 1000), shooter: p, target: t, ax: to.x, ay: to.y,
+        });
+    }
+    function hurt(t, attacker) {
+        if (!isAlive(t)) return;
+        const { damage, crit } = calculateDamage(num(attacker.def.attack), num(t.def.defense));
+        t.health = Math.max(0, t.health - damage);
+        float(t, String(damage), isEnemy(t) ? 0xffe14d : 0xff5a4d, crit ? 1.4 : 1);
+        // IA.BeingAttacked: an idle aggressive unit answers whoever hit it.
+        if (!t.c.target && !t.moving && !t.c.forced) t.c.target = attacker;
+        ctx.onHealth(t);
+        if (t.health <= 0) kill(t);
+    }
+    function kill(t) {
+        const s = t.c;
+        s.dead = true; s.deadAt = clock; s.attacking = null; s.target = null;
+        deadKeys.push(s.key);
+        ctx.onDeath(t);
+    }
+    function float(t, text, color, scale) {
+        const label = new PIXI.Text({ text, style: { fontFamily: "Arial", fontWeight: "bold", fontSize: 24, fill: color, stroke: { color: 0x000000, width: 4 } } });
+        label.anchor.set(0.5, 1);
+        label.scale.set(scale);
+        const c = tileCenter(t.c.fx, t.c.fy);
+        label.x = c.x + (Math.random() - 0.5) * 14; label.y = c.y - 70;
+        label.zIndex = 1e6;
+        layer.addChild(label);
+        floaters.push({ label, t0: clock, y0: label.y });
+    }
+
+    // ---- per frame -----------------------------------------------------------------------
+    function updateUnit(p, dt) {
+        const s = p.c;
+        if (s.dead) return updateDead(p);
+        if (p.moving) {                       // the player's walk order (STATE_FORCE_MOVE) wins
+            s.target = null; s.forced = false; s.attacking = null; s.resync = true;
+            return;
+        }
+        if (s.resync) {
+            s.resync = false;
+            s.fx = p.x + (p.offsetX || 0); s.fy = p.y + (p.offsetY || 0);
+            const kept = ctx.getFacing(p);
+            if (kept) { s.facing = kept[0]; s.mirror = kept[1]; }
+        }
+        if (p.animating) return;
+        separate(p);
+
+        if (s.attacking) {
+            const a = s.attacking, el = clock - a.t0;
+            if (!a.hit && el >= a.dur * HIT_AT) { a.hit = true; strike(p); }
+            if (el >= a.dur) { s.attacking = null; showRest(p); }
+            else if (a.list) place(p, a.list[Math.min(a.list.length - 1, Math.floor(el * FPS / 1000))], a.meta.ax, a.meta.ay);
+            return;
+        }
+
+        if (s.target && (!isAlive(s.target) || !placed.includes(s.target))) {
+            const last = s.target.c ? pos(s.target) : pos(p);
+            s.target = null; s.forced = false;
+            acquire(p);                       // IA.TargetDead: aggressive units look for the next enemy
+            if (!s.target) showRest(p);
+            void last;
+        }
+        if (!s.target) acquire(p);
+        if (!s.target) { if (!s.drawn) showRest(p); return; }
+
+        const me = pos(p), tp = pos(s.target);
+        const dx = tp.x - me.x, dy = tp.y - me.y, dist = Math.hypot(dx, dy);
+        if (dist > CHASE_RANGE) { s.target = null; s.forced = false; return; }
+        const reach = range(p) <= 1 ? MELEE_REACH : range(p);
+        if (dist <= reach) {
+            s.progress = null;
+            face(p, me, tp);
+            if (clock >= s.nextAttack) startAttack(p); else showRest(p);
+            return;
+        }
+        // Walk towards the target, steering round buildings.
+        const step = tilesPerSecond(p) * dt / 1000;
+        let moved = false;
+        for (const [ca, sa] of ANGLES) {
+            const ux = (dx * ca - dy * sa) / dist, uy = (dx * sa + dy * ca) / dist;
+            const nx = s.fx + ux * step, ny = s.fy + uy * step;
+            if (blocked(nx, ny)) continue;
+            face(p, { x: s.fx, y: s.fy }, { x: nx, y: ny });
+            s.fx = nx; s.fy = ny; moved = true;
+            break;
+        }
+        if (moved) {
+            s.walkT += dt;
+            const img = p.def.img_name, w = manifest[img]?.walk?.[s.facing];
+            const list = w ? frames(img, "walk", null, s.facing) : null;
+            if (list) place(p, list[Math.floor(s.walkT * FPS / 1000) % list.length], w.ax, w.ay);
+            else showRest(p);
+            ctx.onMoved(p);
+        }
+        // Give up on a target we cannot get closer to (walled in) instead of walking on the spot.
+        if (!s.progress || dist < s.progress.best - 0.25) s.progress = { best: dist, at: clock };
+        else if (clock - s.progress.at > 2000) {
+            s.ignore = s.target; s.ignoreUntil = clock + 6000;
+            s.target = null; s.forced = false; s.progress = null;
+            showRest(p);
+        }
+    }
+    // Units never stand on top of each other: push gently away from anyone closer than 0.6 tile.
+    function separate(p) {
+        const s = p.c;
+        for (const q of placed) {
+            if (q === p || !q.c || q.c.dead || q.moving) continue;
+            const dx = s.fx - q.c.fx, dy = s.fy - q.c.fy, d = Math.hypot(dx, dy);
+            if (d >= 0.6) continue;
+            const push = (0.6 - d) * 0.15, ux = d > 0.001 ? dx / d : 1, uy = d > 0.001 ? dy / d : 0;
+            if (!blocked(s.fx + ux * push, s.fy + uy * push)) { s.fx += ux * push; s.fy += uy * push; s.dirty = true; }
+        }
+        if (s.dirty) { s.dirty = false; if (!s.attacking && !s.target) showRest(p); ctx.onMoved(p); }
+    }
+    function updateDead(p) {
+        const s = p.c, el = clock - s.deadAt, img = p.def.img_name;
+        const w = manifest[img]?.anims?.MUERTE?.[s.facing];
+        const list = w ? frames(img, "anim", "MUERTE", s.facing) : null;
+        if (list) place(p, list[Math.min(list.length - 1, Math.floor(el * FPS / 1000))], w.ax, w.ay);
+        const fadeAt = (list ? list.length * 1000 / FPS : 0) + DEAD_HOLD_MS;
+        if (el > fadeAt) p.node.alpha = Math.max(0, 1 - (el - fadeAt) / DEAD_FADE_MS);
+        if (el > fadeAt + DEAD_FADE_MS) {
+            const i = placed.indexOf(p);
+            if (i >= 0) placed.splice(i, 1);
+            p.node.destroy({ children: true });
+        }
+    }
+
+    function drawOverlays() {
+        gfx.clear();
+        for (const p of placed) {
+            const s = p.c;
+            if (!s || s.dead) continue;
+            const c = tileCenter(s.fx, s.fy);
+            if (isEnemy(p)) gfx.ellipse(c.x, c.y, TILE_W * 0.28, TILE_H * 0.28).stroke({ width: 2, color: 0xff3b30, alpha: 0.7 });
+            const max = num(p.def.life);
+            if (p.health < max || ctx.isSelected(p)) {
+                const w = 42, h = 6, x = c.x - w / 2;
+                const ay = manifest[p.def.img_name]?.walk?.[s.facing]?.ay ?? 80;
+                const y = c.y - ay - 12;
+                const lost = Math.round((w - 2) * (1 - p.health / max));
+                gfx.rect(x - 1, y - 1, w + 2, h + 2).fill(0x000000);
+                gfx.rect(x, y, w, h).fill(0x009933);
+                if (lost > 0) gfx.rect(x + w - 1 - lost, y, lost, h).fill(0xcc0000);
+            }
+        }
+        for (const a of arrows) {
+            const k = Math.min(1, (clock - a.t0) / a.dur);
+            const arc = Math.sin(Math.PI * k) * 40;
+            const x = a.x0 + (a.x1 - a.x0) * k, y = a.y0 + (a.y1 - a.y0) * k - arc;
+            const k2 = Math.max(0, k - 0.05);
+            const x2 = a.x0 + (a.x1 - a.x0) * k2, y2 = a.y0 + (a.y1 - a.y0) * k2 - Math.sin(Math.PI * k2) * 40;
+            gfx.moveTo(x2, y2).lineTo(x, y).stroke({ width: 3, color: 0x4a2d12 });
+            gfx.circle(x, y, 2.5).fill(0xdddddd);
+        }
+    }
+
+    function update(dtMs) {
+        const dt = Math.min(dtMs, 100);
+        clock += dt;
+        for (const p of placed.slice()) if (p.c) updateUnit(p, dt);
+        for (let i = arrows.length - 1; i >= 0; i--) {
+            const a = arrows[i];
+            if (clock - a.t0 < a.dur) continue;
+            arrows.splice(i, 1);
+            if (!isAlive(a.target)) continue;
+            const now = tileCenter(a.target.c.fx, a.target.c.fy);
+            if (Math.hypot(now.x - a.ax, now.y - a.ay) <= ARROW_DAMAGE_PX) hurt(a.target, a.shooter);
+        }
+        for (let i = floaters.length - 1; i >= 0; i--) {
+            const f = floaters[i], k = (clock - f.t0) / 900;
+            if (k >= 1) { f.label.destroy(); floaters.splice(i, 1); continue; }
+            f.label.y = f.y0 - 38 * k;
+            f.label.alpha = k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4;
+        }
+        drawOverlays();
+    }
+
+    return { attach, snapshot, update, orderAttack, isEnemy, isCombatant, isAlive, calculateDamage };
+}
