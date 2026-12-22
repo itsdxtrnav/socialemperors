@@ -250,8 +250,13 @@ button, a { font-family: inherit; -webkit-tap-highlight-color: transparent; }
 #pointer-menu .tool { width: 64px; color: var(--ink); text-shadow: 0 1px 0 #fff8c9; }
 
 /* Friends strip: the original arrow pairs frame the card area; with no friends yet only the ADD ALLY card shows. */
-#btn-add-ally { position: absolute; left: 37px; top: 3px; width: 88px; height: 120px; padding: 0; border: 0; background: none; pointer-events: auto; cursor: default; }
-#btn-add-ally img { display: block; width: 100%; height: 100%; filter: drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
+.ally-card { position: absolute; top: 3px; width: 88px; height: 120px; padding: 0; border: 0; background: none; pointer-events: auto; cursor: pointer;
+    transform-origin: 0 0; transition: transform .09s ease-out; touch-action: manipulation; -webkit-touch-callout: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+.ally-card img { display: block; width: 100%; height: 100%; pointer-events: none; filter: drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
+.ally-card.hot { transform: translate(-4px, -5.4px) scale(1.1); z-index: 3; }
+.ally-card.hot img { filter: drop-shadow(0 4px 4px rgba(0,0,0,.45)); }
+#friends-panel.covered .ally-card { pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .ally-card { transition: none; } }
 
 /* Selection panel content (see showBottomPanel): all positions are in the panel's own coordinates. */
 #bottom-panel-content > * { position: absolute; }

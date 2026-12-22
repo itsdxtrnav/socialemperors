@@ -763,6 +763,36 @@ async function main() {
     }
     syncBottomUiScale();
     window.addEventListener("resize", syncBottomUiScale);
+    // Friends strip: the original shows six cards 88 px apart (FriendsWindow.maxFriends / thumbWidth); a slot
+    // without a friend is an ADD ALLY card. Hovering scales a card 1.1x and nudges it by (-4, -5.4)
+    // (FriendButton.mouseOver); pressing it opens the invite flow, which this client does not have yet.
+    // Touch screens have no hover, so a press (or long press) shows the same raised state.
+    const allyHost = document.getElementById("friends-panel-content");
+    for (let i = 0; i < 6; i++) {
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "ally-card";
+        card.style.left = (37 + 88 * i) + "px";
+        card.setAttribute("aria-label", "Add ally (friends are not available yet)");
+        const art = document.createElement("img");
+        art.src = "assets/ui/ally_add_card.png";
+        art.alt = "";
+        art.draggable = false;
+        card.appendChild(art);
+        const raise = on => card.classList.toggle("hot", on);
+        card.addEventListener("pointerenter", () => raise(true));
+        card.addEventListener("pointerleave", () => raise(false));
+        card.addEventListener("pointerdown", () => raise(true));
+        card.addEventListener("pointerup", () => { if (card.matches(":not(:hover)")) raise(false); });
+        card.addEventListener("pointercancel", () => raise(false));
+        card.addEventListener("contextmenu", e => e.preventDefault());
+        card.addEventListener("click", () => setStatus("Inviting allies is not available yet."));
+        allyHost.appendChild(card);
+    }
+    // The selection panel slides over the strip; keep the cards from catching taps underneath it.
+    new MutationObserver(() => friendsPanel.classList.toggle("covered", bottomPanel.classList.contains("is-active")))
+        .observe(bottomPanel, { attributes: true, attributeFilter: ["class"] });
+
     function closeBottomPanel() {
         selectedPanelItem = null;
         bottomPanelState = "friends";
