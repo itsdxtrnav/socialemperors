@@ -109,14 +109,16 @@ export function createGathering(ctx) {
             if (!isVillager(v)) continue;
             const j = jobs.get(v) || { queue: [], current: null, auto: false, seq: 0, working: false, t0: 0 };
             if (j.auto) { j.queue = []; j.auto = false; }
-            const i = j.queue.indexOf(resource);
-            if (i < 0 && j.queue.length >= limit) continue;
-            if (i >= 0) j.queue.splice(i, 1);
+            // Repeated taps on the same resource are not a toggle/restart.
+            // In particular, do not create overlapping start() calls while a
+            // villager is still walking toward the resource.
+            if (j.current === resource || j.queue.includes(resource)) continue;
+            if (j.queue.length >= limit) continue;
             j.queue.push(resource);
             jobs.set(v, j);
             v.gathering = true;
             n++;
-            if (j.queue.length === 1 || !j.current) start(v);
+            if (!j.current && !j.working) start(v);
         }
         refreshMarks();
         return n;
@@ -160,6 +162,16 @@ export function createGathering(ctx) {
         if (jobs.get(v) !== j || j.seq !== seq) return;   // given another order on the way
         if (!placed.includes(r) || workersOn(r).length >= (num(r.def.unit_capacity) || 4)) {
             j.queue.shift();
+            j.current = null;
+            start(v);
+            return;
+        }
+        // A walk can be superseded by another movement command. Never begin
+        // chopping/mining based only on the requested destination: verify the
+        // villager's actual logical tile is touching the resource first.
+        const touching = () => Math.max(Math.abs(v.x - r.x), Math.abs(v.y - r.y)) <= 1;
+        if (!touching()) {
+            j.current = null;
             start(v);
             return;
         }
@@ -266,6 +278,13 @@ export function createGathering(ctx) {
         const active = new Set();
         for (const [v, j] of jobs) {
             if (!j.working) continue;
+            // Keep the work animation and resource timer strictly proximity-gated.
+            if (!j.current || !placed.includes(j.current) ||
+                Math.max(Math.abs(v.x - j.current.x), Math.abs(v.y - j.current.y)) > 1) {
+                stopWork(v, j);
+                if (j.queue.length) start(v);
+                continue;
+            }
             active.add(j.current);
             const label = fnOf(j.current) === TREE ? "ATAQUE" : "PICAR";
             ctx.swing(v, label, Math.floor((clock - j.t0) * FPS / 1000));
