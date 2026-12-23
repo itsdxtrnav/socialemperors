@@ -68,10 +68,10 @@ button, a { font-family: inherit; -webkit-tap-highlight-color: transparent; }
 /* ---- Buttons: the original blue pill, lime when active -------------------- */
 .pill { border: 0; cursor: pointer; color: #fff; font-size: 15px; letter-spacing: .3px; text-shadow: var(--outline);
     min-width: 104px; height: 42px; padding: 2px 16px 4px; box-sizing: border-box; text-decoration: none; white-space: nowrap;
-    background: url("assets/ui/btn_blue.png") center / 100% 100% no-repeat; display: flex; align-items: center; justify-content: center;
+    background: url("assets/ui/btn_blue.png?v=2") center / 100% 100% no-repeat; display: flex; align-items: center; justify-content: center;
     filter: drop-shadow(0 3px 3px rgba(0,0,0,.4)); transition: transform .08s; }
 .pill:active { transform: translateY(2px); }
-.pill.on, .pill:hover { background-image: url("assets/ui/btn_blue_over.png"); }
+.pill.on, .pill:hover { background-image: url("assets/ui/btn_blue_over.png?v=2"); }
 .pill:disabled { filter: grayscale(.8) drop-shadow(0 3px 3px rgba(0,0,0,.4)); opacity: .7; }
 
 .tool { border: 0; background: none; padding: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center;
@@ -120,6 +120,13 @@ button, a { font-family: inherit; -webkit-tap-highlight-color: transparent; }
 #btn-resume { width: 193px; height: 85px; border: 0; padding: 0; cursor: pointer; background: url("assets/ui/settings/resume.png") center / contain no-repeat; }
 #btn-resume:hover { filter: brightness(1.12); }
 
+/* Enemy camp: countdown under the experience bar and the alert picture. */
+#camp-timer { position: fixed; left: 50%; transform: translateX(-50%); top: calc(var(--safe-top) + 90px * var(--s)); z-index: 3; border: 0; background: none; cursor: pointer;
+    color: #fff; font: 15px "SE Rounded", var(--font); text-shadow: var(--outline); white-space: nowrap; }
+#camp-alert { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: rgba(0, 0, 0, .5); }
+#camp-alert[hidden], #camp-timer[hidden] { display: none; }
+#camp-alert img { max-width: min(92vw, 560px); max-height: 70vh; border-radius: 10px; box-shadow: 0 6px 18px rgba(0, 0, 0, .5); }
+
 /* ---- Messages ------------------------------------------------------------ */
 #status { position: fixed; left: 50%; top: calc(var(--safe-top, 0px) + 96px); transform: translateX(-50%); pointer-events: none; z-index: 6; max-width: min(80vw, 420px); text-align: center;
     color: var(--ink); font-size: 14px; padding: 8px 18px; box-sizing: border-box;
@@ -167,7 +174,7 @@ button, a { font-family: inherit; -webkit-tap-highlight-color: transparent; }
 .goal-row button {
     width: 144px; height: 40px; border: 0; padding: 0 8px 3px;
     color: #fff; font: 700 15px var(--font); text-shadow: var(--outline);
-    background: url("assets/ui/btn_blue_wide.png") center / 100% 100% no-repeat;
+    background: url("assets/ui/btn_blue_wide.png?v=2") center / 100% 100% no-repeat;
     filter: drop-shadow(0 2px 2px rgba(0,0,0,.4));
 }
 #daily-reward {
@@ -222,7 +229,7 @@ button, a { font-family: inherit; -webkit-tap-highlight-color: transparent; }
 #bottom-panel-content .bottom-action {
     display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px;
     width:64px; min-width:64px; height:38px; padding:2px 4px; border:0;
-    background:url("assets/ui/btn_blue.png") center/100% 100% no-repeat;
+    background:url("assets/ui/btn_blue.png?v=2") center/100% 100% no-repeat;
     color:#fff; font:700 10px/1 Arial,sans-serif;
     text-shadow:-1px -1px #55320e,1px -1px #55320e,-1px 1px #55320e,1px 1px #55320e;
 }

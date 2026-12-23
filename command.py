@@ -3,6 +3,7 @@ import json
 from sessions import session, save_session, state_lock
 from get_game_config import get_game_config, get_level_from_xp, get_name_from_item_id, get_attribute_from_mission_id, get_xp_from_level, get_attribute_from_item_id, get_item_from_subcat_functional
 from constants import Constant
+from camps import camp_command, COMMANDS as CAMP_COMMANDS
 from engine import apply_cost, apply_collect, apply_collect_xp, timestamp_now
 
 def get_strategy_type(id):
@@ -99,6 +100,9 @@ def do_command(USERID, cmd, args):
         apply_collect(save["playerInfo"], map, id, resource_multiplier)
         save["playerInfo"]["cash"] = max(save["playerInfo"]["cash"] - cash_to_substract, 0)
     
+    elif cmd in CAMP_COMMANDS:
+        camp_command(save, cmd, args)
+
     elif cmd in (CMD_H5_ACTIVATE, CMD_H5_COLLECT):
         x, y, town_id, item_id = [int(a) for a in args[:4]]
         town = save["maps"][town_id]

@@ -1,6 +1,7 @@
 import * as api from "./api.js";
 import { sfx, initMusic } from "./audio.js";
 import { initSettings } from "./settings.js";
+import { createCamps } from "./camps.js";
 import { TILE_W, TILE_H, MAP_SIZE, tileTop, tileCenter, worldToTile, footprintAnchor, footprintPolygon } from "./iso.js";
 import { createCombat } from "./combat.js";
 import { createGathering, isResource as isGatherable, isVillager } from "./gather.js";
@@ -204,7 +205,8 @@ async function main() {
         }
         node.zIndex = (x + y) * 10 + (isUnit ? w + h + 5 : w + h);
         objects.addChild(node);
-        placed.push({ item, def, node, x, y, w, h, offsetX: subTile.x, offsetY: subTile.y });
+        const camp = (map.h5Camp || []).some(([id, cx, cy]) => id === Number(item[0]) && cx === x && cy === y);
+        placed.push({ item, def, node, x, y, w, h, offsetX: subTile.x, offsetY: subTile.y, camp });
 
         const poly = footprintPolygon(x, y, w, h);
         footprints.poly(poly).stroke({ width: 2, color: 0xffffff, alpha: 0.55 });
@@ -249,6 +251,13 @@ async function main() {
         onHealth: p => { if (selectedPanelItem === p) showBottomPanel(p); },
         onStrike: ranged => sfx(ranged ? "archer" : "sword"),
         onDeath: p => {
+            // Camp soldiers stay dead: the save drops them, like the original's "kill" command.
+            if (p.camp) {
+                const i = map.items.indexOf(p.item);
+                if (i >= 0) map.items.splice(i, 1);
+                api.sendCommands([["kill", p.x, p.y, Number(p.item[0]), townId, "u"]])
+                    .catch(error => setStatus("Could not save: " + error.message, true));
+            }
             sfx(/mujer|woman|female/i.test(p.def.img_name) ? "die_woman" : "die_man");
             gathering.cancel([p]);
             if (selection.includes(p)) setSelection(selection.filter(u => u !== p));
@@ -257,6 +266,34 @@ async function main() {
     });
     combat.attach();
     app.ticker.add(t => combat.update(t.deltaMS));
+
+    // ---- Enemy camps (camps.js) -------------------------------------------------
+    const campTimer = document.getElementById("camp-timer");
+    let campFocus = null;
+    campTimer.onclick = () => { if (campFocus) focusOn(campFocus); };
+    const focusOn = p => { const c = tileCenter(p.x, p.y); centerOn(c.x, c.y); };
+    const camps = createCamps({
+        map, itemDefs, placed, townId, sfx,
+        setStatus: (text, isError) => setStatus(text, isError),
+        run: (message, commands) => runCommand(message, commands),
+        confirm: (message, yes) => confirmBox(message, yes),
+        isBusy: () => busy || !!movingItem || !!buildChoice,
+        isResource: isGatherable,
+        hasSprite: def => !!manifest[def.img_name],
+        freeTile: prize => {   // spots for freed units, one after another
+            const taken = prize.freed || (prize.freed = []);
+            const t = findFreeTile(prize.x, prize.y, prize.w, prize.h, placed.concat(taken)) || { x: prize.x, y: prize.y };
+            taken.push({ x: t.x, y: t.y, w: 1, h: 1 });
+            return [t.x, t.y];
+        },
+        hud: (text, prize) => { campTimer.textContent = text; campTimer.hidden = !text; campFocus = prize; },
+        announce: prize => {   // the original's "enemy camp" alert picture
+            const box = document.getElementById("camp-alert");
+            box.hidden = false;
+            box.querySelector("button").onclick = () => { box.hidden = true; focusOn(prize); };
+        },
+    });
+    app.ticker.add(t => camps.update(t.deltaMS));
     app.ticker.add(() => syncSelectionOutline());
 
     // ---- Villager harvesting (gather.js) ---------------------------------------
@@ -360,6 +397,7 @@ async function main() {
     function population() {
         let used = 0, room = 0;
         for (const p of placed) {
+            if (p.camp) continue;
             const n = Number(p.def.population) || 0;
             if (p.def.type === "u") used += n; else room += n;
             if (isProducer(p.def)) for (const id of workersOf(p)) used += Number(itemDefs.get(id)?.population) || 0;
@@ -718,6 +756,11 @@ async function main() {
             await runCommand("Buying " + buildChoice.name + "…", [["buy", Number(buildChoice.id), x, y, 0, townId, 0, 1, buildChoice.type]]);
             sfx("build");
             return;
+        }
+
+        if (hit?.camp) {   // enemy camp pieces are not yours to move, use or remove
+            if (hit.def.type !== "u") { camps.tap(hit); return; }
+            if (interactionMode !== "inspect") return;
         }
 
         if (interactionMode === "move") {
@@ -1348,7 +1391,7 @@ async function main() {
         if (!bubbleArt) return;
         const show = [];
         for (const p of placed) {
-            if (!isProducer(p.def)) continue;
+            if (p.camp || !isProducer(p.def)) continue;
             const state = stateOf(p);
             if (state.ready || state.needsChoice) show.push([p, state.ready ? p.def.collect_type : "zz"]);
         }
