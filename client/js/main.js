@@ -1807,8 +1807,60 @@ async function main() {
         return FACING_BY_SECTOR[sector] || [5, false];
     }
 
+    // Grid A* for player-issued unit moves. Buildings and resource nodes occupy
+    // their full footprints; diagonal corner cutting is forbidden.
+    function findUnitPath(item, startX, startY, endX, endY) {
+        const sx = Math.round(startX), sy = Math.round(startY);
+        const ex = Math.round(endX), ey = Math.round(endY);
+        const key = (x, y) => x + "," + y;
+        const blocked = (x, y) => x < 0 || y < 0 || x >= MAP_SIZE || y >= MAP_SIZE ||
+            placed.some(p => p !== item && p.def.type !== "u" &&
+                x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h);
+        if (blocked(ex, ey)) return null;
+        const start = key(sx, sy), goal = key(ex, ey);
+        const open = [{ x: sx, y: sy, f: Math.hypot(ex - sx, ey - sy) }];
+        const came = new Map(), cost = new Map([[start, 0]]), closed = new Set();
+        const dirs = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+        while (open.length) {
+            open.sort((a, b) => a.f - b.f);
+            const cur = open.shift(), ck = key(cur.x, cur.y);
+            if (closed.has(ck)) continue;
+            if (ck === goal) {
+                const path = [{ x: ex, y: ey }];
+                let k = goal;
+                while (came.has(k)) {
+                    k = came.get(k);
+                    const [x, y] = k.split(",").map(Number);
+                    path.push({ x, y });
+                }
+                return path.reverse();
+            }
+            closed.add(ck);
+            for (const [dx, dy] of dirs) {
+                const x = cur.x + dx, y = cur.y + dy, nk = key(x, y);
+                if (closed.has(nk) || blocked(x, y)) continue;
+                if (dx && dy && (blocked(cur.x + dx, cur.y) || blocked(cur.x, cur.y + dy))) continue;
+                const nextCost = cost.get(ck) + (dx && dy ? Math.SQRT2 : 1);
+                if (nextCost >= (cost.get(nk) ?? Infinity)) continue;
+                cost.set(nk, nextCost); came.set(nk, ck);
+                open.push({ x, y, f: nextCost + Math.hypot(ex - x, ey - y) });
+            }
+        }
+        return null;
+    }
+
     async function animateUnitMove(item, targetX, targetY, targetOffsetX = 0, targetOffsetY = 0) {
         const fromTile = { ...unitPos(item) };
+        const route = findUnitPath(item, fromTile.x, fromTile.y, targetX, targetY);
+        if (!route) {
+            setStatus("No clear path to that location. Move the unit to an accessible tile.", true);
+            return;
+        }
+        const points = [{ x: fromTile.x, y: fromTile.y }, ...route.slice(1).map(p => ({ x: p.x, y: p.y }))];
+        points[points.length - 1] = { x: targetX + targetOffsetX, y: targetY + targetOffsetY };
+        const lengths = [0];
+        for (let i = 1; i < points.length; i++) lengths[i] = lengths[i - 1] + Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
+        const routeLength = lengths[lengths.length - 1];
         const from = tileCenter(fromTile.x, fromTile.y);
         const token = item.walkToken = (item.walkToken || 0) + 1;
         item.moving = true;
@@ -1893,8 +1945,16 @@ async function main() {
                 if (superseded()) return resolve();
                 const progress = Math.min(1, (now - started) / duration);
                 const t = frames ? progress : 1 - Math.pow(1 - progress, 3);
-                place(from.x + dx * t, from.y + dy * t);
-                item.vis = { x: fromTile.x + (targetX + targetOffsetX - fromTile.x) * t, y: fromTile.y + (targetY + targetOffsetY - fromTile.y) * t };
+                const travelled = routeLength * t;
+                let segment = 1;
+                while (segment < lengths.length - 1 && lengths[segment] < travelled) segment++;
+                const segmentLength = lengths[segment] - lengths[segment - 1] || 1;
+                const segmentT = Math.max(0, Math.min(1, (travelled - lengths[segment - 1]) / segmentLength));
+                const a = points[segment - 1], b = points[segment];
+                const tileX = a.x + (b.x - a.x) * segmentT, tileY = a.y + (b.y - a.y) * segmentT;
+                const screen = tileCenter(tileX, tileY);
+                place(screen.x, screen.y);
+                item.vis = { x: tileX, y: tileY };
                 if (item.c) { item.c.fx = item.vis.x; item.c.fy = item.vis.y; }
                 if (selection.includes(item)) drawRings();
                 if (frames) {
