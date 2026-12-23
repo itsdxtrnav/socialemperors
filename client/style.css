@@ -106,7 +106,9 @@ button, a { font-family: inherit; -webkit-tap-highlight-color: transparent; }
 #settings.is-open #settings-panel { opacity: 1; visibility: visible; pointer-events: auto; transform: scale(1);
     transition: transform 220ms cubic-bezier(.2,.75,.25,1), opacity 160ms ease, visibility 0s; }
 #settings-panel[hidden] { display: grid; }
+#settings-panel::before { content: ""; width: 58px; height: 58px; }
 #settings.is-open #btn-settings { left: 7px; right: auto; top: 7px; }
+#btn-settings { transition: left 220ms cubic-bezier(.2,.75,.25,1), right 220ms cubic-bezier(.2,.75,.25,1), top 220ms cubic-bezier(.2,.75,.25,1); }
 #settings-panel button, #settings-panel a { width: 58px; height: 58px; justify-content: center; color: #fff; text-shadow: var(--outline);
     background: url("assets/ui/btn_blue.png") center / 100% 100% no-repeat; }
 #settings-panel i { width: 42px; height: 42px; background: center / contain no-repeat; filter: drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
