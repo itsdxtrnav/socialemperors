@@ -1861,6 +1861,11 @@ async function main() {
         const lengths = [0];
         for (let i = 1; i < points.length; i++) lengths[i] = lengths[i - 1] + Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
         const routeLength = lengths[lengths.length - 1];
+        const routePixels = points.slice(1).reduce((sum, point, i) => {
+            const previous = points[i];
+            const a = tileCenter(previous.x, previous.y), b = tileCenter(point.x, point.y);
+            return sum + Math.hypot(b.x - a.x, b.y - a.y);
+        }, 0);
         const from = tileCenter(fromTile.x, fromTile.y);
         const token = item.walkToken = (item.walkToken || 0) + 1;
         item.moving = true;
@@ -1937,8 +1942,8 @@ async function main() {
         // wrong guess is never unusable.
         const velocity = isVillager(item) ? gathering.villagerSpeed() : Number(item.def.velocity) || 3;
         const duration = frames || sprite
-            ? Math.min(MAX_WALK_MS, Math.max(MIN_WALK_MS, (dist / (velocity * PX_PER_VELOCITY_SECOND)) * 1000))
-            : 420;
+            ? Math.min(MAX_WALK_MS, Math.max(MIN_WALK_MS, (routePixels / (velocity * PX_PER_VELOCITY_SECOND)) * 1000))
+            : Math.min(MAX_WALK_MS, Math.max(420, (routePixels / (velocity * PX_PER_VELOCITY_SECOND)) * 1000));
         const started = performance.now();
         await new Promise(resolve => {
             const tick = now => {
