@@ -1602,6 +1602,10 @@ async function main() {
     }
 
     // ---- Toolbar and Stage 2 interactions -------------------------------
+    // The three top panels are 712 px wide at scale 1 with their tails overlapped (style.css).
+    const fitHud = () => document.documentElement.style.setProperty("--s", Math.min(1.1, window.innerWidth / 712).toFixed(3));
+    addEventListener("resize", fitHud);
+    fitHud();
     initMusic(map.race || "h");
     initSettings(app);
 

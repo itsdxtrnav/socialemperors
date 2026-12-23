@@ -10,7 +10,7 @@ SWF = os.path.join(ROOT, "assets", "flash", "SocialEmpires1.4.07sec.swf")
 OUT = os.path.join(ROOT, "client", "assets", "ui", "hud")
 FONTS = os.path.join(ROOT, "client", "assets", "fonts")
 ZOOM = 3
-SHAPES = {303: "xp_track", 306: "xp_fill", 309: "xp_star", 313: "add_cash", 315: "cash_pill", 23: "cash_icon"}
+SHAPES = {303: "xp_track", 306: "xp_fill", 309: "xp_star", 313: "add_cash", 315: "cash_pill", 23: "cash_icon", 297: "shield_banner"}
 # GuiMC fonts: 7 = Arial Rounded MT Bold (numbers), 36 = Eras Bold ITC (town name, population).
 FONT_FILES = {7: "arial-rounded.ttf", 36: "eras-bold.ttf"}
 
@@ -26,6 +26,10 @@ with tempfile.TemporaryDirectory() as tmp:
     run("-export", "font", fonts, SWF)
     for cid, name in SHAPES.items():
         Image.open(os.path.join(shapes, f"{cid}.png")).save(os.path.join(OUT, name + ".png"), optimize=True)
+    # "No shield" medallion (GUI/ShieldDisplay.setShieldDisabled loads this separate SWF).
+    medal = os.path.join(tmp, "m")
+    run("-format", "sprite:png", "-zoom", str(ZOOM), "-export", "sprite", medal, os.path.join(ROOT, "assets", "swf", "shieldDisabled.swf"))
+    Image.open(glob.glob(os.path.join(medal, "*shieldDisabled", "1.png"))[0]).save(os.path.join(OUT, "shield_off.png"), optimize=True)
     for cid, name in FONT_FILES.items():
         shutil.copy(glob.glob(os.path.join(fonts, f"{cid}_*.ttf"))[0], os.path.join(FONTS, name))
 print("ok")
