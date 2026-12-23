@@ -74,7 +74,7 @@ button, a { font-family: inherit; -webkit-tap-highlight-color: transparent; }
 .pill.on, .pill:hover { background-image: url("assets/ui/btn_blue_over.png"); }
 .pill:disabled { filter: grayscale(.8) drop-shadow(0 3px 3px rgba(0,0,0,.4)); opacity: .7; }
 
-.tool, #settings-panel button, #settings-panel a { border: 0; background: none; padding: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center;
+.tool { border: 0; background: none; padding: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center;
     gap: 1px; width: 58px; color: #fff; font-size: 12px; text-shadow: var(--outline); text-decoration: none; }
 .tool i { width: 48px; height: 44px; background: center / contain no-repeat; filter: drop-shadow(0 2px 3px rgba(0,0,0,.5)); transition: transform .08s; }
 .tool:active i { transform: translateY(2px); }
@@ -94,31 +94,31 @@ button, a { font-family: inherit; -webkit-tap-highlight-color: transparent; }
 #zoom-thumb { position: absolute; left: 0; width: 100%; height: calc(13px * var(--s)); top: 50%; transform: translateY(-50%); pointer-events: none;
     background: url("assets/ui/zoom_thumb.png") center / 100% 100% no-repeat; }
 
-/* Settings drawer: original exported blue icon art, sliding out from the gear. */
-#settings { position: fixed; right: 10px; top: calc(var(--safe-top) + 94px * var(--s) + 10px); z-index: 3; width: 42px; height: 42px; pointer-events: none; }
-#settings > * { pointer-events: auto; }
-#btn-settings { position: absolute; z-index: 2; right: 0; top: 0; width: 42px; height: 42px; border: 0; padding: 0; cursor: pointer;
-    background: url("assets/ui/gui_settings.png") center / contain no-repeat; filter: drop-shadow(0 2px 3px rgba(0,0,0,.45)); }
-#settings-panel { position: absolute; z-index: 1; right: 0; top: 0; display: grid; grid-template-columns: repeat(3, 58px); grid-auto-rows: 58px;
-    gap: 7px; padding: 7px; box-sizing: border-box; border: 0; opacity: 0; visibility: hidden; pointer-events: none;
-    transform: scale(.72); transform-origin: top right;
-    transition: transform 220ms cubic-bezier(.2,.75,.25,1), opacity 160ms ease, visibility 0s linear 220ms; }
-#settings.is-open #settings-panel { opacity: 1; visibility: visible; pointer-events: auto; transform: scale(1);
-    transition: transform 220ms cubic-bezier(.2,.75,.25,1), opacity 160ms ease, visibility 0s; }
-#settings-panel[hidden] { display: grid; }
-#settings-panel::before { content: ""; width: 58px; height: 58px; }
-#settings.is-open #btn-settings { left: 7px; right: auto; top: 7px; }
-#btn-settings { transition: left 220ms cubic-bezier(.2,.75,.25,1), right 220ms cubic-bezier(.2,.75,.25,1), top 220ms cubic-bezier(.2,.75,.25,1); }
-#settings-panel button, #settings-panel a { width: 58px; height: 58px; justify-content: center; color: #fff; text-shadow: var(--outline);
-    background: url("assets/ui/btn_blue.png") center / 100% 100% no-repeat; }
-#settings-panel i { width: 42px; height: 42px; background: center / contain no-repeat; filter: drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
-#btn-center i { background-image: url("assets/ui/gui_shrink.png"); }
-#btn-grid i { background-image: url("assets/ui/gui_tools.png"); }
-#btn-anim i { background-image: url("assets/ui/btn_glove.png"); }
-#btn-flash i { background-image: url("assets/ui/gui_music.png"); }
-#settings-panel span { display: none; }
-#btn-grid.on i { filter: drop-shadow(0 0 8px #fff27a) drop-shadow(0 2px 2px rgba(0,0,0,.4)) brightness(1.1); }
-@media (prefers-reduced-motion: reduce) { #settings-panel, #settings.is-open #settings-panel { transition: none; } }
+/* Settings: the original options_panel. Closed, only the gear shows at the right edge; it slides
+   60px left (0.5s, easeOutExpo) to show Music, Sound, Full screen and Pause. Sizes are SWF pixels. */
+#settings { position: fixed; right: 0; top: calc(var(--safe-top) + 94px * var(--s) + 6px); z-index: 3; overflow: hidden;
+    width: calc(91px * var(--s)); height: calc(60px * var(--s)); pointer-events: none; }
+#settings-panel { position: relative; width: 91px; height: 60px; zoom: var(--s); transform: translateX(60px);
+    transition: transform .5s cubic-bezier(.16, 1, .3, 1); }
+#settings.is-open #settings-panel { transform: none; }
+.opt { position: absolute; width: 29px; height: 29px; border: 0; padding: 0; cursor: pointer; pointer-events: auto;
+    background: center / 100% 100% no-repeat transparent; }
+.opt:active { filter: brightness(1.1); }
+.opt:disabled { opacity: .5; cursor: default; }
+#btn-settings { left: 0; top: 0; width: 31px; background-image: url("assets/ui/settings/gear.png"); }
+#btn-music { left: 31px; top: 0; }
+#btn-sound { left: 61px; top: 0; }
+#btn-full { left: 31px; top: 30px; }
+#btn-pause { left: 61px; top: 30px; background-image: url("assets/ui/settings/pause.png"); }
+@media (prefers-reduced-motion: reduce) { #settings-panel { transition: none; } }
+
+/* Pause screen: the original 66% black curtain, "GAME PAUSED" in Eras Bold and the resume button. */
+#pause { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+    background: rgba(0, 0, 0, .66); }
+#pause[hidden] { display: none; }
+#pause p { margin: 0; color: #fff; font-family: "SE Eras", var(--font); font-size: min(64px, 11vw); white-space: nowrap; }
+#btn-resume { width: 193px; height: 85px; border: 0; padding: 0; cursor: pointer; background: url("assets/ui/settings/resume.png") center / contain no-repeat; }
+#btn-resume:hover { filter: brightness(1.12); }
 
 /* ---- Messages ------------------------------------------------------------ */
 #status { position: fixed; left: 50%; top: calc(var(--safe-top, 0px) + 96px); transform: translateX(-50%); pointer-events: none; z-index: 6; max-width: min(80vw, 420px); text-align: center;
@@ -143,7 +143,6 @@ button, a { font-family: inherit; -webkit-tap-highlight-color: transparent; }
 /* ---- Small screens ------------------------------------------------------------ */
 @media (max-width: 640px) {
     :root { --s: .68; }
-    #settings { top: calc(var(--safe-top) + 112px); }
     .tool { width: 50px; font-size: 11px; }
     .tool i { width: 42px; height: 38px; }
     .pill { min-width: 78px; font-size: 13px; padding: 2px 10px 4px; height: 38px; }
@@ -172,7 +171,7 @@ button, a { font-family: inherit; -webkit-tap-highlight-color: transparent; }
     filter: drop-shadow(0 2px 2px rgba(0,0,0,.4));
 }
 #daily-reward {
-    position: fixed; z-index: 3; right: 8px; top: calc(var(--safe-top) + 104px);
+    position: fixed; z-index: 3; right: 40px; top: calc(var(--safe-top) + 154px * var(--s) + 16px);
     width: 72px; height: 76px; object-fit: contain;
     filter: drop-shadow(0 2px 3px rgba(0,0,0,.45));
 }
@@ -187,7 +186,7 @@ button, a { font-family: inherit; -webkit-tap-highlight-color: transparent; }
     .goal-row img { width: 42px; height: 42px; }
     .goal-row button { width: 92px; height: 29px; font-size: 11px; }
     #daily-reward { top: calc(var(--safe-top) + 82px); right: 5px; width: 48px; height: 52px; }
-    #settings { top: calc(var(--safe-top) + 145px); right: 5px; }
+    #settings { top: calc(var(--safe-top) + 145px); }
     #zoombar { right: 5px; top: 48%; }
     .tool { width: 44px; font-size: 10px; }
     .tool i { width: 38px; height: 36px; }

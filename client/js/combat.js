@@ -209,6 +209,7 @@ export function createCombat(ctx) {
         const s = p.c, t = s.target;
         if (!isAlive(t)) return;
         const d = Math.hypot(t.c.fx - s.fx, t.c.fy - s.fy);
+        ctx.onStrike?.(range(p) > 1);
         if (range(p) <= 1) {
             if (d <= MELEE_REACH + 0.7) hurt(t, p);
             return;

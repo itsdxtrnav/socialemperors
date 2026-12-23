@@ -47,13 +47,17 @@
         <button type="button" id="zoom-out" aria-label="Zoom out"></button>
     </div>
     <div id="settings" hidden>
-        <button id="btn-settings" type="button" title="Settings" aria-label="Settings" aria-expanded="false"></button>
-        <div id="settings-panel" hidden>
-            <button id="btn-center" type="button" aria-label="Center on town hall"><i></i><span>Center</span></button>
-            <button id="btn-grid" type="button" aria-label="Show grid and footprints"><i></i><span>Grid</span></button>
-            <button id="btn-anim" type="button" aria-label="Play an animation on the selected units"><i></i><span>Attack</span></button>
-            <a id="btn-flash" href="/play.html" aria-label="Play the Flash version"><i></i><span>Flash</span></a>
+        <div id="settings-panel">
+            <button type="button" class="opt" id="btn-settings" title="Settings" aria-label="Settings" aria-expanded="false"></button>
+            <button type="button" class="opt" id="btn-music"></button>
+            <button type="button" class="opt" id="btn-sound"></button>
+            <button type="button" class="opt" id="btn-full"></button>
+            <button type="button" class="opt" id="btn-pause" title="Pause" aria-label="Pause"></button>
         </div>
+    </div>
+    <div id="pause" hidden role="dialog" aria-label="Game paused">
+        <p>GAME PAUSED</p>
+        <button type="button" id="btn-resume" aria-label="Resume game"></button>
     </div>
     <div id="toolbar" hidden></div>
     <div id="bottom-ui-lane" aria-label="Original Social Empires bottom dock">

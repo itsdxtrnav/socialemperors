@@ -1,4 +1,6 @@
 import * as api from "./api.js";
+import { sfx, initMusic } from "./audio.js";
+import { initSettings } from "./settings.js";
 import { TILE_W, TILE_H, MAP_SIZE, tileTop, tileCenter, worldToTile, footprintAnchor, footprintPolygon } from "./iso.js";
 import { createCombat } from "./combat.js";
 import { createGathering, isResource as isGatherable, isVillager } from "./gather.js";
@@ -245,7 +247,9 @@ async function main() {
         isSelected: p => selection.includes(p),
         onMoved: p => { if (selection.includes(p)) drawRings(); },
         onHealth: p => { if (selectedPanelItem === p) showBottomPanel(p); },
+        onStrike: ranged => sfx(ranged ? "archer" : "sword"),
         onDeath: p => {
+            sfx(/mujer|woman|female/i.test(p.def.img_name) ? "die_woman" : "die_man");
             gathering.cancel([p]);
             if (selection.includes(p)) setSelection(selection.filter(u => u !== p));
             if (selectedPanelItem === p) closeBottomPanel();
@@ -292,7 +296,10 @@ async function main() {
                 .then(list => { if (list.every(Boolean)) swingFrames.set(key, list); });
         }
         const list = swingFrames.get(key);
-        if (list) poseAt(p, list[frame % list.length], meta.ax, meta.ay, mirrored);
+        if (!list) return;
+        poseAt(p, list[frame % list.length], meta.ax, meta.ay, mirrored);
+        const cycle = Math.floor(frame / list.length);   // one chop or pick blow per swing
+        if (p.swingCycle !== cycle) { p.swingCycle = cycle; sfx(label === "ATAQUE" ? "lumber" : "stone"); }
     }
     async function showRest(p) {
         const [facing, mirrored] = facingOf(p);
@@ -366,9 +373,12 @@ async function main() {
         setStatus("Not enough housing. Build more houses to train " + unitDef.name + ".", true);
         return false;
     }
+    var shownLevel;   // undefined until the first update
     function updateHud() {
         const levels = config.levels || [];
         const level = Number(map.level) || 1;
+        if (shownLevel && level > shownLevel) sfx("levelup");
+        shownLevel = level;
         const rank = levels[level - 1]?.name;
         const town = info.playerInfo.map_names?.[info.playerInfo.default_map] ?? session.name;
         document.getElementById("hud-name").textContent = String(town);
@@ -706,6 +716,7 @@ async function main() {
                 return;
             }
             await runCommand("Buying " + buildChoice.name + "…", [["buy", Number(buildChoice.id), x, y, 0, townId, 0, 1, buildChoice.type]]);
+            sfx("build");
             return;
         }
 
@@ -1232,6 +1243,7 @@ async function main() {
         if (busy || !state.ready) return;
         const lost = isFarm(def) && Number(map.wood) < replantCost(def);
         closeBottomPanel();
+        sfx("collect");
         return runCommand("Collecting from " + def.name + "…", [["h5_collect", hit.x, hit.y, townId, Number(hit.item[0])]]).then(() => {
             if (lost) setStatus("Not enough wood to replant: the " + def.name + " is gone.", true);
             else setStatus("+" + state.amount + " " + RESOURCE_NAME[def.collect_type]);
@@ -1528,21 +1540,8 @@ async function main() {
     }
 
     // ---- Toolbar and Stage 2 interactions -------------------------------
-    document.getElementById("btn-center").onclick = () => centerOn(start.x, start.y);
-    const gridBtn = document.getElementById("btn-grid");
-    gridBtn.onclick = () => {
-        footprints.visible = !footprints.visible;
-        gridBtn.classList.toggle("on", footprints.visible);
-    };
-
-    const settingsBtn = document.getElementById("btn-settings");
-    const settingsPanel = document.getElementById("settings-panel");
-    settingsPanel.hidden = false;
-    settingsBtn.onclick = () => {
-        const open = !document.getElementById("settings").classList.contains("is-open");
-        document.getElementById("settings").classList.toggle("is-open", open);
-        settingsBtn.setAttribute("aria-expanded", String(open));
-    };
+    initMusic(map.race || "h");
+    initSettings(app);
 
     // The bottom dock holds the original tool tiles (index.html). The pointer tile opens a small menu with
     // Fast Collect and Move, like the original multi-tool menu; Workers mode is reached from the building panel.
@@ -1773,6 +1772,7 @@ async function main() {
         pointerBtn.classList.toggle("on", interactionMode !== "inspect" && interactionMode !== "workers");
     }
     buildBtn.onclick = () => {
+        sfx("menu");
         buildChoice = null;
         movingItem = null;
         interactionMode = "inspect";
@@ -2011,7 +2011,7 @@ async function main() {
     // Plays one of a unit's other original animations (ATAQUE attack, PICAR pick/chop/mine, APAGANDO
     // extinguish fire, MUERTE death) in the direction the unit is facing, then returns to its idle pose.
     // The sheets come from tools/export_sprites.py --anims (manifest "anims"). Nothing in the game calls
-    // this yet except the settings "Attack/Pick/Fire/Death" button; battles, harvesting and fires will use it.
+    // this yet except the window.__se debug hook; fires will use it.
     async function playUnitAnimation(item, label, { loops = 1, hold = 0 } = {}) {
         const node = item.node;
         const anim = manifest[item.def.img_name]?.anims?.[label];
@@ -2048,18 +2048,6 @@ async function main() {
         item.animating = false;
         return true;
     }
-    const ANIM_CYCLE = [["ATAQUE", "Attack"], ["PICAR", "Pick"], ["APAGANDO", "Fire"], ["MUERTE", "Death"]];
-    let animStep = 0;
-    document.getElementById("btn-anim").onclick = () => {
-        const [label] = ANIM_CYCLE[animStep];
-        const targets = selection.length ? selection : placed.filter(p => p.def.type === "u");
-        const playable = targets.filter(p => manifest[p.def.img_name]?.anims?.[label]);
-        if (!playable.length) setStatus("Select a Villager first (only Villagers have these animations so far).", true);
-        playable.forEach(p => playUnitAnimation(p, label, { loops: label === "MUERTE" ? 1 : 2, hold: label === "MUERTE" ? 700 : 0 }));
-        animStep = (animStep + 1) % ANIM_CYCLE.length;
-        document.querySelector("#btn-anim span").textContent = ANIM_CYCLE[animStep][1];
-    };
-
     async function runCommand(message, commands, afterSave = null) {
         busy = true;
         if (afterSave) {
