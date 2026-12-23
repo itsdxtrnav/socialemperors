@@ -1,0 +1,497 @@
+Original source: assets/flash/SocialEmpires0926bsec.swf
+ActionScript files matching movement/pathfinding terms:
+
+--- scripts/com/socialpoint/astar/IsoNode.as ---
+1: package com.socialpoint.astar
+18: public var walkable:Boolean;
+25: this.walkable = true;
+
+--- scripts/com/socialpoint/astar/AStar.as ---
+1: package com.socialpoint.astar
+9: public class AStar
+40: public function AStar(param1:uint, param2:uint)
+62: _loc2_.walkable = true;
+110: _loc2_.walkable = false;
+239: _loc4_ = !_loc7_.walkable || !_loc8_.walkable;
+241: if(param1.walkable && this.dOpen[param1] != true && this.dClosed[param1] != true && !_loc4_)
+260: else if(param1.walkable && this.dClosed[param1] != true && !_loc4_)
+271: public function findPath(param1:uint, param2:uint, param3:uint, param4:uint, param5:IsoUnit, param6:Boolean = false) : void
+310: if(this.startNode.walkable == false)
+314: if(this.destNode.walkable == false)
+364: if(Boolean(this.mNodes[_loc6_][_loc7_].walkable) && !this.paintedNodes[_loc8_])
+385: if(_loc7_ > 0 && !this.paintedNodes[_loc8_] && Boolean(this.mNodes[_loc7_ - 1][_loc6_].walkable))
+391: if(_loc6_ > 0 && !this.paintedNodes[_loc8_] && Boolean(this.mNodes[_loc7_][_loc6_ - 1].walkable))
+397: if(_loc6_ < 99 && !this.paintedNodes[_loc8_] && Boolean(this.mNodes[_loc7_][_loc6_ + 1].walkable))
+403: if(_loc7_ < 99 && !this.paintedNodes[_loc8_] && Boolean(this.mNodes[_loc7_ + 1][_loc6_].walkable))
+
+--- scripts/GUI/GuiManager.as ---
+372: this.bgBar.iconMenuWorld.pvpButton.addEventListener(MouseEvent.MOUSE_OUT,this.removeTooltipWorld);
+374: this.bgBar.iconMenuWorld.questButton.addEventListener(MouseEvent.MOUSE_OUT,this.removeTooltipWorld);
+376: this.bgBar.iconMenuWorld.survivalButton.addEventListener(MouseEvent.MOUSE_OUT,this.removeTooltipWorld);
+378: this.bgBar.iconMenuWorld.tournamentButton.addEventListener(MouseEvent.MOUSE_OUT,this.removeTooltipWorld);
+456: public function removeTooltipWorld(param1:Event) : void
+
+--- scripts/GUI/UnitTooltip.as ---
+46: TextFieldUtil.setHTML(this.tt.mcSpeed.txSpeed,_loc2_.velocity);
+
+--- scripts/GUI/AdminPanel.as ---
+411: _loc2_.moveTo(Math.floor(Math.random() * 15),Math.floor(Math.random() * 15));
+449: private function onCreateCollision(param1:MouseEvent) : void
+1402: public function onDebugAStar(param1:MouseEvent) : void
+1405: Base.Main.bDebugAStar = !Base.Main.bDebugAStar;
+1860: public function onToggleCollisions(param1:MouseEvent) : void
+1862: Base.Main.bDebugBypassConstructCollisions = !Base.Main.bDebugBypassConstructCollisions;
+1863: if(Base.Main.bDebugBypassConstructCollisions)
+1865: Tracing.Trace("Checking collisions for constructing: enabled");
+1869: Tracing.Trace("Checking collisions for constructing: disabled");
+
+--- scripts/GUI/RecuadroInfo.as ---
+318: _loc2_.removeEventListener(MouseEvent.MOUSE_OUT,this.removeTooltip);
+319: _loc2_.addEventListener(MouseEvent.MOUSE_OUT,this.removeTooltip);
+523: TextFieldUtil.setHTML(this.extendedPortrait.mcSpeed.txSpeed,_loc2_.velocity);
+570: TextFieldUtil.setHTML(this.extendedPortrait.mcSpeed.txSpeed,elementInfo.velocity);
+1346: this.extendedPortrait.mcAttack.addEventListener(MouseEvent.MOUSE_OUT,this.removeTooltip);
+1352: this.extendedPortrait.mcDefense.addEventListener(MouseEvent.MOUSE_OUT,this.removeTooltip);
+1358: this.extendedPortrait.mcRange.addEventListener(MouseEvent.MOUSE_OUT,this.removeTooltip);
+1364: this.extendedPortrait.mcSpeed.addEventListener(MouseEvent.MOUSE_OUT,this.removeTooltip);
+1370: this.extendedPortrait.mcPop.addEventListener(MouseEvent.MOUSE_OUT,this.removeTooltip);
+1455: public function removeTooltip(param1:Event) : void
+1622: TextFieldUtil.setHTML(this.extendedPortrait.menu.mcSpeed.txSpeed,_loc4_.velocity);
+
+--- scripts/GUI/InfoButtonOver.as ---
+168: TextFieldUtil.setHTML(this.menu.mcSpeed.txSpeed,_loc2_.velocity);
+484: TextFieldUtil.setHTML(this.menu.mcSpeed.txSpeed,_loc2_.velocity);
+
+--- scripts/battle/IARockdriller.as ---
+135: this.uUnit.uiSpeed = 0;
+152: this.uUnit.uiSpeed = 12;
+242: this.uUnit.uiSpeed = 0;
+283: this.uUnit.uiSpeed = 12;
+295: this.uUnit.uiSpeed = 0;
+
+--- scripts/battle/IACartAlly.as ---
+50: this.moveToNextStep();
+72: this.moveToNextStep();
+81: private function moveToNextStep(... rest) : void
+121: this.moveToNextStep();
+165: "onComplete":this.moveToNextStep
+
+--- scripts/battle/TournamentIA.as ---
+117: _loc2_.moveTo(_loc3_.tx,_loc3_.ty);
+130: _loc2_.moveTo(_loc3_.tx,_loc3_.ty);
+535: _loc1_.uiSpeed = _loc1_.buildingReference.building.velocity;
+549: _loc1_ = Math.min(_loc1_,_loc2_.buildingReference.building.velocity);
+556: _loc2_.uiSpeed = _loc1_;
+
+--- scripts/battle/IASandDriller.as ---
+37: this.uUnit.uiSpeed = this.SPEED;
+45: this.uUnit.uiSpeed = this.SPEED;
+
+--- scripts/battle/collectiveai/HeavySiegeCollectiveAI.as ---
+176: Base.Main.scene.moveTo(iSpawnTx,iSpawnTy,false,-1,true,0,function():void
+196: Base.Main.scene.moveTo(iSpawnTx,iSpawnTy,false,-1,true,1000,param1);
+
+--- scripts/quest/QuestSurvival.as ---
+321: IsoUnit(_loc9_).uiSpeed = 2;
+
+--- scripts/quest/QuestBossDragon.as ---
+265: this.eBoss.buildingReference.building.velocity = _loc4_;
+266: this.eBoss.uiSpeed = _loc4_;
+
+--- scripts/quest/QuestBossDragon2.as ---
+309: param1.buildingReference.building.velocity = _loc2_;
+310: param1.uiSpeed = _loc2_;
+372: _loc1_.moveTo(_loc2_ - 6,_loc3_ - 6,true,0.3,false,1500);
+403: scene.moveTo(tx,ty,true,0.5,true,2000);
+
+--- scripts/quest/CQuestElfosEnt.as ---
+312: this.scene.moveTo(this.firstDoor.buildingReference.tx,this.firstDoor.buildingReference.ty,true,1,true,3500,function():void
+
+--- scripts/quest/CQuestNeptunoCleopatra.as ---
+354: this.scene.moveTo(door.buildingReference.tx,door.buildingReference.ty,true,-1,true,2000,function():void
+447: self.scene.moveTo(element.buildingReference.tx,element.buildingReference.ty,true,1,true,3500,function():void
+
+--- scripts/quest/CustomQuest.as ---
+616: this.scene.moveTo(treasure.buildingReference.tx,treasure.buildingReference.ty,true,1,true,2000,function():void
+775: this.scene.moveTo(this.messenger.buildingReference.tx,this.messenger.buildingReference.ty,false,-1,true,2000,function():void
+
+--- scripts/quest/CQuestChinosDragon.as ---
+354: this.scene.moveTo(this.boss.buildingReference.tx,this.boss.buildingReference.ty,true,-1,true,3500,function():void
+
+--- scripts/quest/CustomQuestNew.as ---
+492: this.scene.moveTo(this.cinematicDef.tx,this.cinematicDef.ty,true,0.6,true,2000,this.cinematicDef.callbackArrive,this.cinematicDef.callbackReturn,"");
+548: this.scene.moveTo(this.treasurePos.tx,this.treasurePos.ty,true,-1,true,1000,function():void
+930: this.scene.moveTo(this.messenger.buildingReference.tx,this.messenger.buildingReference.ty,false,-1,true,2000,this.messengerLiteral == 0 ? null : function():void
+937: this.scene.moveTo(this.treasurePos.tx,this.treasurePos.ty,false,-1,true,2000,null,null);
+
+--- scripts/popups/PopupDragons.as ---
+454: this.removeTooltip();
+465: this.removeTooltip();
+468: private function removeTooltip() : void
+
+--- scripts/popups/PopupAttackFinished.as ---
+96: results_mc.gold.addEventListener(MouseEvent.MOUSE_OUT,this.removeTooltip);
+98: results_mc.xp.addEventListener(MouseEvent.MOUSE_OUT,this.removeTooltip);
+125: results_mc.hp.addEventListener(MouseEvent.MOUSE_OUT,this.removeTooltip);
+599: public function removeTooltip(param1:Event) : void
+
+--- scripts/popups/PopupAllUnits.as ---
+270: this.removeTooltip();
+346: private function removeTooltip() : void
+366: this.removeTooltip();
+376: this.removeTooltip();
+411: TextFieldUtil.setHTML(this.tooltip.mcSpeed.txSpeed,unidadItem.velocity);
+568: this.removeTooltip();
+
+--- scripts/popups/PopupSuperMistery.as ---
+214: this.removeTooltip();
+230: this.removeTooltip();
+233: private function removeTooltip() : void
+
+--- scripts/popups/PopupMonstersNest.as ---
+329: this.removeTooltip();
+340: this.removeTooltip();
+343: private function removeTooltip() : void
+
+--- scripts/core/Config.as ---
+206: public static const ASTAR_BAN_TIME_MIN:uint = 1000;
+208: public static const ASTAR_BAN_TIME_MAX:uint = 5000;
+
+--- scripts/core/Base.as ---
+11: import com.socialpoint.astar.AStar;
+121: public var bDebugAStar:Boolean = false;
+139: public var bDebugBypassConstructCollisions:Boolean = false;
+481: private var arUnitatsColisio:Array = [];
+659: public var objAstar:AStar;
+1796: if(this.objAstar != null)
+1798: this.objAstar = null;
+1800: this.objAstar = new AStar(Config.EI_MAP_WIDTH,Config.EI_MAP_HEIGHT);
+1801: this.objAstar.initNodes();
+2091: Base.Main.objAstar.pintarMapa();
+3665: IsoUnit(_loc6_).IA_MoveToDoAction(_loc7_[_loc5_].x,_loc7_[_loc5_].y,param2);
+4132: Base.Main.objAstar.addNodes(_loc5_);
+4136: Base.Main.objAstar.addNodes(_loc5_);
+4159: Base.Main.objAstar.addNodes(_loc4_);
+4183: Base.Main.objAstar.removeNodes(_loc4_);
+4207: Base.Main.objAstar.addNodes(_loc4_);
+4230: Base.Main.objAstar.removeNodes(_loc4_);
+5002: if(!this.bDebugBypassConstructCollisions)
+6082: Tracing.Trace("Processing Map and searching for collisions.");
+6100: this.arUnitatsColisio = [];
+6214: Tracing.Trace("BUILDING COLLISION! Item: " + _loc6_.name + ", tile: (" + _loc4_.tx + ", " + _loc4_.ty + "). Item might be moved to storage later on.");
+6224: Tracing.Trace("UNIT COLLISION! Item: " + _loc6_.name + ", tile: (" + _loc15_ + ", " + _loc16_ + "). Unit will be relocated later on.");
+6226: this.arUnitatsColisio.push(_loc8_.serverItem);
+6257: if(!this.arUnitatsColisio || !this.arUnitatsColisio.length)
+6261: Tracing.Trace("Relocating " + this.arUnitatsColisio.length + " units that are colliding.");
+6262: _loc11_ = this.arUnitatsColisio.length;
+6266: _loc4_ = int(this.arUnitatsColisio[_loc1_][0]);
+6267: _loc2_ = int(this.arUnitatsColisio[_loc1_][1]);
+6268: _loc3_ = int(this.arUnitatsColisio[_loc1_][2]);
+6285: "args":[_loc2_,_loc3_,_loc4_,_loc9_.tx,_loc9_.ty,0,this.townID,"Colisio #" + (_loc1_ + 1)]
+7314: _loc6_.moveTo(_loc5_.x,_loc5_.y);
+7323: _loc6_.moveTo(_loc5_.x,_loc5_.y);
+7429: this.scene.moveTo(Base.Iso.eTreasureChest.buildingReference.tx,Base.Iso.eTreasureChest.buildingReference.ty,true,0.5,true,2000,function():void
+
+--- scripts/core/MapInitializer.as ---
+1328: param1.moveTo(_loc2_.tx,_loc2_.ty);
+1548: Base.Main.scene.moveTo(travelPos.x,travelPos.y,true,0.5,true,2000,arriveFunc,null,"");
+
+--- scripts/core/TutorialMain.as ---
+43: private var uiSpeed:Number = 10;
+165: if(Math.abs(Base.Main.topX - this.destX) > this.uiSpeed)
+169: _loc4_ = this.uiSpeed * _loc2_;
+173: _loc4_ = this.uiSpeed * _loc2_;
+180: if(Math.abs(Base.Main.topY - this.destY) > this.uiSpeed)
+184: _loc5_ = this.uiSpeed * _loc3_;
+188: _loc5_ = this.uiSpeed * _loc3_;
+
+--- scripts/core/Scene.as ---
+198: public function moveTo(param1:int, param2:int, param3:Boolean, param4:Number = -1, param5:Boolean = true, param6:int = 2000, param7:Function = null, param8:Function = null, param9:String = "") : void
+335: this.moveTo(this.initialTx,this.initialTy,false,-1,this.pause,1,this.callbackReturn,null);
+374: this.moveTo(this.initialTx,this.initialTy,false,-1,this.pause,1,this.callbackReturn,null);
+
+--- scripts/core/statics/StaticData.as ---
+68: public var velocity:int;
+142: this.velocity = param1.velocity;
+
+--- scripts/core/magic/SpellSpeedIncreaser.as ---
+29: var _loc2_:int = IsoUnit(param1).uiSpeed * STATE_MULTIPLIER[spellLevel - 1];
+30: IsoUnit(param1).uiSpeed = _loc2_;
+31: param1.buildingReference.building.velocity = _loc2_;
+38: var _loc2_:int = int(param1.buildingReference.building.__object.velocity);
+39: IsoUnit(param1).uiSpeed = _loc2_;
+40: param1.buildingReference.building.velocity = _loc2_;
+
+--- scripts/core/isoengine/IsoEngine.as ---
+1494: public function isTileWalkable(param1:int, param2:int) : Boolean
+2817: private function _attackFormationAreTilesWalkable(param1:int, param2:int, param3:BuildingReference) : Boolean
+2822: return this.isTileWalkable(param1,param1);
+2914: if((this.isTileWalkable(_loc9_,_loc10_) || param2.indexOf(Base.Main.tileArray[_loc11_]) >= 0) && !_loc23_[_loc11_] && (!_loc25_[_loc9_] || !_loc25_[_loc9_][_loc10_]))
+2933: if((this.isTileWalkable(_loc9_,_loc10_) || param2.indexOf(Base.Main.tileArray[_loc11_]) >= 0) && !_loc23_[_loc11_] && (!_loc25_[_loc9_] || !_loc25_[_loc9_][_loc10_]))
+2961: if((this.isTileWalkable(_loc9_,_loc10_) || param2.indexOf(Base.Main.tileArray[_loc11_]) >= 0) && !_loc23_[_loc11_] && (!_loc25_[_loc9_] || !_loc25_[_loc9_][_loc10_]))
+2976: if((this.isTileWalkable(_loc9_,_loc10_) || param2.indexOf(Base.Main.tileArray[_loc11_]) >= 0) && !_loc23_[_loc11_] && (!_loc25_[_loc9_] || !_loc25_[_loc9_][_loc10_]))
+3742: _loc4_.buildingReference.building.velocity = this.iVillagerSpeed;
+3745: _loc4_.uiSpeed = this.iVillagerSpeed;
+3782: param1.buildingReference.building.velocity = this.iVillagerSpeed;
+3785: param1.uiSpeed = this.iVillagerSpeed;
+
+--- scripts/core/isoengine/IsoElement.as ---
+6: import com.socialpoint.astar.*;
+300: IsoUnit(this).uiSpeed = this.buildingReference.building.velocity;
+754: Base.Main.objAstar.removeNodes([[this.buildingReference.ty,this.buildingReference.tx]]);
+2110: public function moveTo(param1:int, param2:int, param3:Boolean = true) : *
+2121: "args":[IsoUnit(this).iLastPosSentToServerX,IsoUnit(this).iLastPosSentToServerY,this.buildingReference.building.id,param1,param2,this.buildingReference.frame,Base.Main.townID,"moveTo"]
+2128: "args":[this.buildingReference.tx,this.buildingReference.ty,this.buildingReference.building.id,param1,param2,this.buildingReference.frame,Base.Main.townID,"moveTo"]
+
+--- scripts/core/isoengine/IsoUnit.as ---
+46: public var uiSpeed:uint;
+116: public var bCasEspecialAStar:Boolean = false;
+1949: if((this.myMove[0] != 0 || this.myMove[1] != 0) && this.uiSpeed > 0)
+2104: if(Math.abs(x - this.nextPathX) > this.uiSpeed)
+2108: _loc19_ = x - this.uiSpeed * _loc17_;
+2112: _loc19_ = x + this.uiSpeed * _loc17_;
+2119: if(Math.abs(y - this.nextPathY) > this.uiSpeed)
+2123: _loc20_ = y - this.uiSpeed * _loc18_;
+2127: _loc20_ = y + this.uiSpeed * _loc18_;
+2376: this.bCasEspecialAStar = false;
+2430: Base.Main.objAstar.findPath(this.buildingReference.tx,this.buildingReference.ty,_loc12_,_loc13_,this,true);
+2431: if(Base.Main.bDebugAStar)
+2433: Base.Main.DebugDrawPath(Base.Main.objAstar.walkPath);
+2435: if((this.aNodes = Base.Main.objAstar.walkPath).length > 0)
+2452: this.bCasEspecialAStar = true;
+2481: Base.Main.objAstar.findPath(this.buildingReference.tx,this.buildingReference.ty,_loc8_.tx,_loc8_.ty,this,true);
+2482: this.aNodes = Base.Main.objAstar.walkPath;
+2485: if(Base.Main.bDebugAStar)
+2487: Base.Main.DebugDrawPath(Base.Main.objAstar.walkPath);
+2506: Base.Main.objAstar.findPath(this.buildingReference.tx,this.buildingReference.ty,_loc8_.tx,_loc8_.ty,this,true);
+2507: this.aNodes = Base.Main.objAstar.walkPath;
+2510: if(Base.Main.bDebugAStar)
+2512: Base.Main.DebugDrawPath(Base.Main.objAstar.walkPath);
+2550: Base.Main.objAstar.findPath(this.buildingReference.tx,this.buildingReference.ty,_loc12_,_loc13_,this,true);
+2551: if(Base.Main.bDebugAStar)
+2553: Base.Main.DebugDrawPath(Base.Main.objAstar.walkPath);
+2555: this.aNodes = Base.Main.objAstar.walkPath;
+2987: Base.Main.objAstar.findPath(this.buildingReference.tx,this.buildingReference.ty,param1,param2,this);
+2988: if(Base.Main.bDebugAStar)
+2990: Base.Main.DebugDrawPath(Base.Main.objAstar.walkPath);
+2992: this.aNodes = Base.Main.objAstar.walkPath;
+3004: this.bCasEspecialAStar = false;
+3009: public function IA_MoveToDoAction(param1:int, param2:int, param3:IsoInteractiveElement) : Boolean
+3025: Base.Main.objAstar.findPath(this.buildingReference.tx,this.buildingReference.ty,param1,param2,this);
+3026: if(Base.Main.bDebugAStar)
+3028: Base.Main.DebugDrawPath(Base.Main.objAstar.walkPath);
+3030: this.aNodes = Base.Main.objAstar.walkPath;
+3540: this.uiSpeed = 7;
+3544: this.uiSpeed = 10;
+3563: _loc3_ = x - this.uiSpeed * _loc1_;
+3568: _loc3_ = x + this.uiSpeed * _loc1_;
+3573: _loc4_ = y - this.uiSpeed * _loc2_;
+3578: _loc4_ = y + this.uiSpeed * _loc2_;
+
+--- scripts/core/isoengine/IsoSpecialUnit.as ---
+611: public function hasTarget() : Boolean
+694: _loc8_.moveTo(_loc5_,_loc6_,false);
+835: this.moveTo(this.teleportTx,this.teleportTy);
+
+--- scripts/core/isoengine/isounits/IsoDoubleHeadDragon2.as ---
+70: uiSpeed = this.TORNING_SPEED;
+116: uiSpeed = this.buildingReference.building.velocity;
+
+--- scripts/core/isoengine/isounits/IsoGodGenesisIron.as ---
+43: this.arAttacks[0] = new SpecialUnitAttack(0,-1,this.TIME_CASTING,this.TIME_COOLDOWN,"Mega Slash","2169_genesisIronGod_button1","No target within range",this.throwAxe,hasTarget);
+44: this.arAttacks[1] = new SpecialUnitAttack(1,-1,this.TIME_CASTING,this.TIME_COOLDOWN,"Ultra Fireball","2169_genesisIronGod_button4","No target within range",this.throwSwords,hasTarget);
+
+--- scripts/core/isoengine/isounits/IsoExtremeGoldenDragon.as ---
+27: this.arAttacks[0] = new SpecialUnitAttack(0,-1,this.TIME_CASTING,this.TIME_COOLDOWN,"Mega Slash","2174_goldenExtremeDragon_button1","No target within range",this.ballsAttack,hasTarget);
+
+--- scripts/core/isoengine/isounits/IsoHellDragon.as ---
+42: this.arAttacks[0] = new SpecialUnitAttack(0,-1,this.TIME_CASTING,this.TIME_COOLDOWN,"Energy Balls","2129_1","No target within range",this.attackEnergyBalls,hasTarget);
+43: this.arAttacks[1] = new SpecialUnitAttack(1,-1,this.TIME_CASTING,this.TIME_COOLDOWN,"Hell Invocation","2129_2","No target within range",this.attackHellInvocation,hasTarget);
+
+--- scripts/core/isoengine/isounits/IsoFourWingDragon.as ---
+94: uiSpeed *= 3;
+115: uiSpeed = buildingReference.building.velocity;
+
+--- scripts/core/isoengine/isounits/IsoGoldenDynastyDragon.as ---
+43: this.arAttacks[0] = new SpecialUnitAttack(0,-1,this.TIME_CASTING,this.TIME_COOLDOWN,"Shoot Balls","bolas_dragon_2069","No targets in range",this.attack_energyBalls,hasTarget);
+44: this.arAttacks[1] = new SpecialUnitAttack(1,-1,this.TIME_CASTING,this.TIME_COOLDOWN,"Horn Attack","dale_cabeza_2069","No targets in range",this.attack_hornAttack,hasTarget);
+
+--- scripts/core/isoengine/isounits/IsoColossusHeaven.as ---
+31: this.arAttacks[1] = new SpecialUnitAttack(1,-1,this.TIME_CASTING,this.TIME_COOLDOWN,"Ultra Fireball","2094_2","No target within range",this.megaSwordSmash,hasTarget);
+
+--- scripts/core/isoengine/isounits/IsoGoldenDragon.as ---
+32: private var saveUiSpeed:uint;
+126: uiSpeed *= this.SCALE_GIANT_DRAGON;
+152: uiSpeed = this.buildingReference.building.velocity;
+170: uiSpeed = this.TORNING_SPEED;
+220: uiSpeed = this.buildingReference.building.velocity;
+
+--- scripts/core/isoengine/isounits/IsoGodElementalEvil.as ---
+34: this.arAttacks[0] = new SpecialUnitAttack(0,-1,this.TIME_CASTING,this.TIME_COOLDOWN,"Mega Slash","evil_god_1","No target within range",this.weaponSmash,this.hasTarget);
+41: override public function hasTarget() : Boolean
+
+--- scripts/core/isoengine/isounits/IsoColossusFire.as ---
+28: this.arAttacks[0] = new SpecialUnitAttack(0,-1,this.TIME_CASTING,this.TIME_COOLDOWN,"Mega Slash","2077_2","No target within range",this.groundSmash,hasTarget);
+29: this.arAttacks[1] = new SpecialUnitAttack(1,-1,this.TIME_CASTING,this.TIME_COOLDOWN,"Ultra Fireball","2077_1","No target within range",this.flamesAttack,hasTarget);
+
+--- scripts/core/isoengine/isounits/IsoExtremeSoulDragon.as ---
+32: this.arAttacks[0] = new SpecialUnitAttack(0,-1,this.TIME_CASTING,this.TIME_COOLDOWN,"Soul Skulls","2193_soulExtremeDragon_1","No valid target within range",this.skullsAttack,this.hasTarget);
+42: override public function hasTarget() : Boolean
+45: return super.hasTarget();
+
+--- scripts/core/isoengine/isounits/IsoExtremeBullDragon.as ---
+36: this.arAttacks[0] = new SpecialUnitAttack(0,-1,this.TIME_CASTING,this.TIME_COOLDOWN,"Mega Slash","2180_special_1","No target within range",this.throwIceBalls,hasTarget);
+37: this.arAttacks[1] = new SpecialUnitAttack(1,-1,this.TIME_CASTING,this.TIME_COOLDOWN,"Ultra Fireball","2180_special_2","No target within range",this.invisibleAttack,hasTarget);
+
+--- scripts/core/isoengine/isounits/IsoSwapMonster.as ---
+43: this.arAttacks[0] = new SpecialUnitAttack(0,-1,this.TIME_CASTING,this.TIME_COOLDOWN,"","2137_1","No valid target within range",this.chewEnemy,this.hasTargetToChew);
+48: private function hasTargetToChew() : Boolean
+
+--- scripts/core/isoengine/isounits/IsoSnakeDragonElec.as ---
+40: this.arAttacks[0] = new SpecialUnitAttack(0,-1,TIME_CASTING,TIME_COOLDOWN,"Blue Rays","btn_bluerays_2016","No targets in range",this.startBlueRayAttack,hasTarget);
+
+--- scripts/core/isoengine/isounits/IsoGodElementalSoul.as ---
+63: this.arAttacks[0] = new SpecialUnitAttack(0,-1,this.TIME_CASTING,this.TIME_COOLDOWN,"Mega Slash","2089_1","No target within range",this.megaShot,this.hasTarget);
+70: override public function hasTarget() : Boolean
+
+--- scripts/core/isoengine/isounits/IsoExtremeElectricDragon.as ---
+27: this.arAttacks[0] = new SpecialUnitAttack(0,-1,this.TIME_CASTING,this.TIME_COOLDOWN,"Mega Slash","2171_electricExtremeDragon_button1","No target within range",this.ballsAttack,hasTarget);
+
+--- scripts/core/isoengine/isounits/IsoGodGenesisShadow.as ---
+44: this.arAttacks[0] = new SpecialUnitAttack(0,-1,this.TIME_CASTING,this.TIME_COOLDOWN,"Mega Slash","2160_1","No target within range",this.weaponSmash,hasTarget);
+
+--- scripts/core/isoengine/isounits/IsoAntimatterGolem.as ---
+23: this.arAttacks[0] = new SpecialUnitAttack(0,-1,this.TIME_CASTING,this.TIME_COOLDOWN,"Mega Slash","2098_ataque_golpe","No target within range",this.fistSmashAttack,hasTarget);
+
+--- scripts/core/isoengine/isounits/IsoNeonEpicDragon.as ---
+13: import core.attacks.specials.WaypointAreaSpecialAttack;
+33: this.specialAttack1 = new WaypointAreaSpecialAttack(this,["proyectilePointespecial"],Constants.ANIMATION_ATTACKING_SPECIAL1,[10,15,25,35,45,55,65],_loc5_,13,5);
+
+--- scripts/core/isoengine/isounits/IsoGoldenEpicDragon.as ---
+74: this.arAttacks[0] = new SpecialUnitAttack(0,-1,this.TIME_CASTING,this.TIME_COOLDOWN,"Energy Balls","2196_goldenEpicDragon_button_1","No valid target within range",this.energyBallsAttack,this.hasTarget);
+84: override public function hasTarget() : Boolean
+87: return super.hasTarget();
+
+--- scripts/core/isoengine/isounits/IsoExtremeFireDragon.as ---
+28: this.arAttacks[0] = new SpecialUnitAttack(0,-1,this.TIME_CASTING,this.TIME_COOLDOWN,"Mega Slash","2177_1","No target within range",this.throwFireballs,hasTarget);
+29: this.arAttacks[1] = new SpecialUnitAttack(1,-1,this.TIME_CASTING,this.TIME_COOLDOWN,"Ultra Fireball","2177_2","No target within range",this.fireRain,hasTarget);
+
+--- scripts/core/isoengine/isounits/IsoShogunEpicDragon.as ---
+14: import core.attacks.specials.WaypointAreaSpecialAttack;
+40: this.specialAttack2 = new WaypointAreaSpecialAttack(this,["proyectilePointespecial","proyectilePointespecial2"],Constants.ANIMATION_ATTACKING_SPECIAL2,[20,30,40,50,60,70,75],_loc7_,13,5).withMultiAttackPoint(true).withDamageShared(true);
+44: addSpecialUnitAttack(new SpecialUnitAttackCreator(0).withAttackName("Energy Balls").withImageThumbName("2217_shogunEpicDragon_button_1").withCantMessage("No valid target within range").withOnAttack(this.specialAttack1.execute).withCanAttack(hasTarget));
+
+--- scripts/core/isoengine/isounits/IsoMedievalEtherMessiah.as ---
+48: this.arAttacks[0] = new SpecialUnitAttack(0,-1,this.TIME_CASTING,this.TIME_COOLDOWN,"Mega Slash","2101_botones_ataques_sw1","No target within range",this.axeMultiAttack,hasTarget);
+
+--- scripts/core/isoengine/isounits/IsoColossusForest.as ---
+40: this.arAttacks[0] = new SpecialUnitAttack(0,-1,this.TIME_CASTING,this.TIME_COOLDOWN,"Mega Slash","1_2080","No target within range",this.superWip,this.hasTarget);
+41: this.arAttacks[1] = new SpecialUnitAttack(1,-1,this.TIME_CASTING,this.TIME_COOLDOWN,"Ultra Fireball","2_2080","No target within range",this.eatEnemies,this.hasTargetsToEat);
+50: override public function hasTarget() : Boolean
+62: private function hasTargetsToEat() : Boolean
+
+--- scripts/core/isoengine/isounits/IsoExtremeForestDragon.as ---
+60: this.arAttacks[0] = new SpecialUnitAttack(0,-1,this.TIME_CASTING,this.TIME_COOLDOWN,"Mega Slash","2186_forestExtremeDragon_button_1","No valid target within range",this.throwKillerPlantsBeam,hasTarget);
+61: this.arAttacks[1] = new SpecialUnitAttack(1,-1,this.TIME_CASTING,this.TIME_COOLDOWN,"Ultra Fireball","2186_forestExtremeDragon_button_2","No target within range",this.plantsAttack,hasTarget);
+
+--- scripts/core/isoengine/isounits/IsoGodElementalWater.as ---
+33: this.arAttacks[0] = new SpecialUnitAttack(0,-1,this.TIME_CASTING,this.TIME_COOLDOWN,"Mega Slash","2085_1","No target within range",this.groundSmash,hasTarget);
+34: this.arAttacks[1] = new SpecialUnitAttack(1,-1,this.TIME_CASTING,this.TIME_COOLDOWN,"Ultra Fireball","2085_2","No target within range",this.pokeEnemies,this.hasTargetsToEat);
+40: private function hasTargetsToEat() : Boolean
+
+--- scripts/core/isoengine/isounits/IsoRedBahamutDragon.as ---
+80: uiSpeed = 114;
+93: uiSpeed = buildingReference.building.velocity;
+
+--- scripts/core/isoengine/isounits/IsoMinotaurGladiator.as ---
+35: this.arAttacks[1] = new SpecialUnitAttack(1,-1,this.TIME_CASTING,this.TIME_COOLDOWN,"Ultra Fireball","red2_2075","No target within range",this.weaponSmash,hasTarget);
+
+--- scripts/core/isoengine/isounits/IsoStarDragon.as ---
+35: this.arAttacks[0] = new SpecialUnitAttack(0,-1,this.TIME_CASTING,this.TIME_COOLDOWN,"Shoot Balls","btn1_2063","No targets in range",this.attack_energyBalls,hasTarget);
+36: this.arAttacks[1] = new SpecialUnitAttack(1,-1,this.TIME_CASTING,this.TIME_COOLDOWN,"Falling Stars Rain","btn2_2063","No targets in range",this.attack_fallingStars,hasTarget);
+
+--- scripts/core/isoengine/isounits/IsoJewelEpicDragon.as ---
+52: this.arAttacks[0] = new SpecialUnitAttack(0,-1,this.TIME_CASTING,this.TIME_COOLDOWN,"Ruby Energy Balls","2205_jewelEpicDragon_button_1","No valid target within range",this.energyBallsSpecialAttack.execute,hasTarget);
+
+--- scripts/core/isoengine/isounits/IsoOrcSpectrum.as ---
+34: this.arAttacks[0] = new SpecialUnitAttack(0,-1,this.TIME_CASTING,this.TIME_COOLDOWN,"Fireball Attack","button1_2062","No targets in range",this.attack_fireball,hasTarget);
+
+--- scripts/core/isoengine/isounits/IsoSkyBahamutDragon.as ---
+33: this.arAttacks[0] = new SpecialUnitAttack(0,-1,this.TIME_CASTING,this.TIME_COOLDOWN,"Shoot Balls","btn_sky_balls","No targets in range",this.attack_energyBalls,hasTarget);
+34: this.arAttacks[1] = new SpecialUnitAttack(1,-1,this.TIME_CASTING,this.TIME_COOLDOWN,"Ultra Fireball","btn_sky_feathers","No target within range",this.attack_gayFeathers,hasTarget);
+
+--- scripts/core/isoengine/isounits/IsoGodGenesisWind.as ---
+35: this.arAttacks[0] = new SpecialUnitAttack(0,-1,this.TIME_CASTING,this.TIME_COOLDOWN,"Mega Slash","2156_1","No target within range",this.megaArrow,hasTarget);
+
+--- scripts/core/isoengine/isounits/IsoBigLure.as ---
+27: this.arAttacks[0] = new SpecialUnitAttack(0,-1,this.TIME_CASTING,this.TIME_COOLDOWN,"Mega Slash","biglure_button","No target within range",this.attractEnemies,this.hasTarget);
+30: override public function hasTarget() : Boolean
+
+--- scripts/core/isoengine/isounits/IsoGodElementalEarth.as ---
+39: this.arAttacks[0] = new SpecialUnitAttack(0,-1,this.TIME_CASTING,this.TIME_COOLDOWN,"Ultra Fireball","2148_1","No target within range",this.pokeEnemies,this.hasTargetsToEat);
+46: private function hasTargetsToEat() : Boolean
+
+--- scripts/core/isoengine/isounits/IsoSkullEpicDragon.as ---
+51: addSpecialUnitAttack(new SpecialUnitAttackCreator(0).withAttackName("Energy Balls").withImageThumbName("2214_skullEpicDragon_button_1").withCantMessage("No valid target within range").withOnAttack(this.specialAttack1.execute).withCanAttack(hasTarget));
+52: addSpecialUnitAttack(new SpecialUnitAttackCreator(1).withAttackName("Attack").withImageThumbName("2214_skullEpicDragon_button_2").withOnAttack(this.specialAttack2.execute).withCantMessage("No valid target within range").withCanAttack(hasTarget));
+
+--- scripts/core/isoengine/isounits/IsoMedievalSamurai.as ---
+35: this.arAttacks[0] = new SpecialUnitAttack(0,-1,this.TIME_CASTING,this.TIME_COOLDOWN,"Mega Slash","2102_1_v2","No target within range",this.weaponSmash,hasTarget);
+
+--- scripts/core/isoengine/isounits/IsoExtremeFrostDragon.as ---
+34: this.arAttacks[1] = new SpecialUnitAttack(1,-1,this.TIME_CASTING,this.TIME_COOLDOWN,"Ultra Fireball","2183_special_2","No target within range",this.iceSpikes,hasTarget);
+
+--- scripts/core/isoengine/isounits/IsoSnakeDragon.as ---
+32: this.arAttacks[0] = new SpecialUnitAttack(0,-1,TIME_CASTING,TIME_COOLDOWN,"Red Rays","btn_rayo_ojos_2013","No targets in range",this.startRedRayAttack,hasTarget);
+
+--- scripts/core/isoengine/isounits/IsoGodGenesisIce.as ---
+31: this.arAttacks[0] = new SpecialUnitAttack(0,-1,this.TIME_CASTING,this.TIME_COOLDOWN,"Mega Slash","2167_1","No target within range",this.weaponSlash,hasTarget);
+
+--- scripts/core/isoengine/isounits/IsoBlackEpicDragon.as ---
+61: this.arAttacks[0] = new SpecialUnitAttack(0,-1,this.TIME_CASTING,this.TIME_COOLDOWN,"Energy Balls","2199_blackEpicDragon_button_1","No valid target within range",this.energyBallsAttack,this.hasTarget);
+71: override public function hasTarget() : Boolean
+74: return super.hasTarget();
+
+--- scripts/core/isoengine/isounits/IsoGodElementalRed.as ---
+39: this.arAttacks[0] = new SpecialUnitAttack(0,-1,this.TIME_CASTING,this.TIME_COOLDOWN,"Mega Slash","red3_2075","No target within range",this.weaponSlash,hasTarget);
+40: this.arAttacks[1] = new SpecialUnitAttack(1,-1,this.TIME_CASTING,this.TIME_COOLDOWN,"Ultra Fireball","red2_2075","No target within range",this.megaBall,hasTarget);
+
+--- scripts/core/isoengine/isounits/IsoGodElementalForest.as ---
+37: this.arAttacks[0] = new SpecialUnitAttack(0,-1,this.TIME_CASTING,this.TIME_COOLDOWN,"Mega Slash","1_2079","No target within range",this.hammerSmash,hasTarget);
+
+--- scripts/core/isoengine/delegates/MamutDelegate.as ---
+49: this._originalSpeed = this._self.uiSpeed;
+84: _loc3_.uiSpeed = this._originalSpeed * 2;
+111: this._self.uiSpeed = this._originalSpeed;
+159: this._self.uiSpeed = this._originalSpeed;
+
+--- scripts/core/isoengine/delegates/ScarabRiderDelegate.as ---
+75: IsoUnit(__self).uiSpeed = __self.buildingReference.building.velocity;
+134: _loc2_.uiSpeed = 114;
+
+--- scripts/core/isoengine/delegates/ChamaleonDelegate.as ---
+118: this.unit.uiSpeed = this.unitToAbsorbe.uiSpeed;
+126: this.unit.buildingReference.building.velocity = this.unitToAbsorbe.uiSpeed;
+197: this.unit.uiSpeed = this.unit.buildingReference.building.__object.velocity;
+203: this.unit.buildingReference.building.velocity = this.unit.buildingReference.building.__object.velocity;
+
+--- scripts/core/isoengine/delegates/MinionWhirlwindDelegate.as ---
+37: setTimeout(this.moveTowardsEnemies,this.detectionInterval * 1000);
+70: private function moveTowardsEnemies() : void
+
+--- scripts/core/isoengine/delegates/TinyWaterGodDelegate.as ---
+49: if(this.hasTargetsToEat())
+81: private function hasTargetsToEat() : Boolean
+
+--- scripts/core/attacks/specials/WaypointAreaSpecialAttack.as ---
+10: public class WaypointAreaSpecialAttack extends AbstractAreaSpecialAttack
+15: public function WaypointAreaSpecialAttack(param1:IsoSpecialUnit, param2:Array, param3:int, param4:Array, param5:AbstractDamage, param6:int, param7:int)
+23: var _loc1_:Point = this.getWayPoint(this.namesArray[0]);
+38: _loc3_ = this.getWayPoint(this.namesArray[_loc2_]);
+48: private function getWayPoint(param1:String) : Point
+55: var wayPointName:String = param1;
+60: attackPointMC = this.findContainersByName(container,wayPointName) as MovieClip;
+
+Copied source files:
+scripts/core/isoengine/IsoEngine.as
+scripts/core/isoengine/IsoUnit.as
