@@ -1529,9 +1529,11 @@ async function main() {
 
     const settingsBtn = document.getElementById("btn-settings");
     const settingsPanel = document.getElementById("settings-panel");
+    settingsPanel.hidden = false;
     settingsBtn.onclick = () => {
-        settingsPanel.hidden = !settingsPanel.hidden;
-        settingsBtn.setAttribute("aria-expanded", String(!settingsPanel.hidden));
+        const open = !document.getElementById("settings").classList.contains("is-open");
+        document.getElementById("settings").classList.toggle("is-open", open);
+        settingsBtn.setAttribute("aria-expanded", String(open));
     };
 
     // The bottom dock holds the original tool tiles (index.html). The pointer tile opens a small menu with
