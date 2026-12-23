@@ -94,21 +94,29 @@ button, a { font-family: inherit; -webkit-tap-highlight-color: transparent; }
 #zoom-thumb { position: absolute; left: 0; width: 100%; height: calc(13px * var(--s)); top: 50%; transform: translateY(-50%); pointer-events: none;
     background: url("assets/ui/zoom_thumb.png") center / 100% 100% no-repeat; }
 
-/* Settings: the original gear opens a small panel of blue buttons. */
-#settings { position: fixed; right: 10px; top: calc(var(--safe-top) + 94px * var(--s) + 10px); z-index: 3; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
+/* Settings drawer: original exported blue icon art, sliding out from the gear. */
+#settings { position: fixed; right: 10px; top: calc(var(--safe-top) + 94px * var(--s) + 10px); z-index: 3; width: 42px; height: 42px; pointer-events: none; }
 #settings > * { pointer-events: auto; }
-#btn-settings { width: 42px; height: 42px; border: 0; padding: 0; cursor: pointer; background: url("assets/ui/gui_settings.png") center / contain no-repeat;
-    filter: drop-shadow(0 2px 3px rgba(0,0,0,.45)); image-rendering: auto; }
-#settings-panel { display: flex; flex-direction: column; gap: 8px; padding: 8px 6px; border: 3px solid var(--wood); border-radius: 12px;
-    background: linear-gradient(var(--parchment-light), var(--parchment-dark)); box-shadow: 0 4px 8px rgba(0,0,0,.45); }
-#settings-panel button, #settings-panel a { width: 64px; color: var(--ink); text-shadow: 0 1px 0 #fff8c9; }
-#settings-panel i { width: 34px; height: 34px; background: center / contain no-repeat; filter: drop-shadow(0 2px 2px rgba(0,0,0,.4)); }
+#btn-settings { position: absolute; z-index: 2; right: 0; top: 0; width: 42px; height: 42px; border: 0; padding: 0; cursor: pointer;
+    background: url("assets/ui/gui_settings.png") center / contain no-repeat; filter: drop-shadow(0 2px 3px rgba(0,0,0,.45)); }
+#settings-panel { position: absolute; z-index: 1; right: 0; top: 0; display: grid; grid-template-columns: repeat(3, 58px); grid-auto-rows: 58px;
+    gap: 7px; padding: 7px; box-sizing: border-box; border: 0; opacity: 0; visibility: hidden; pointer-events: none;
+    transform: scale(.72); transform-origin: top right;
+    transition: transform 220ms cubic-bezier(.2,.75,.25,1), opacity 160ms ease, visibility 0s linear 220ms; }
+#settings.is-open #settings-panel { opacity: 1; visibility: visible; pointer-events: auto; transform: scale(1);
+    transition: transform 220ms cubic-bezier(.2,.75,.25,1), opacity 160ms ease, visibility 0s; }
+#settings-panel[hidden] { display: grid; }
+#settings.is-open #btn-settings { left: 7px; right: auto; top: 7px; }
+#settings-panel button, #settings-panel a { width: 58px; height: 58px; justify-content: center; color: #fff; text-shadow: var(--outline);
+    background: url("assets/ui/btn_blue.png") center / 100% 100% no-repeat; }
+#settings-panel i { width: 42px; height: 42px; background: center / contain no-repeat; filter: drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
 #btn-center i { background-image: url("assets/ui/gui_shrink.png"); }
 #btn-grid i { background-image: url("assets/ui/gui_tools.png"); }
 #btn-anim i { background-image: url("assets/ui/btn_glove.png"); }
-#btn-flash i { background-image: url("assets/ui/gui_music.png"); display: none; }
-#btn-flash span, #settings-panel span { font-size: 12px; }
+#btn-flash i { background-image: url("assets/ui/gui_music.png"); }
+#settings-panel span { display: none; }
 #btn-grid.on i { filter: drop-shadow(0 0 8px #fff27a) drop-shadow(0 2px 2px rgba(0,0,0,.4)) brightness(1.1); }
+@media (prefers-reduced-motion: reduce) { #settings-panel, #settings.is-open #settings-panel { transition: none; } }
 
 /* ---- Messages ------------------------------------------------------------ */
 #status { position: fixed; left: 50%; top: calc(var(--safe-top, 0px) + 96px); transform: translateX(-50%); pointer-events: none; z-index: 6; max-width: min(80vw, 420px); text-align: center;
