@@ -244,10 +244,21 @@ button, a { font-family: inherit; -webkit-tap-highlight-color: transparent; }
 #btn-world { left: 648.02px; top: 64.05px; width: 43px; height: 46px; background-image: url("assets/ui/dock_world.png"); }
 #btn-gift { left: 701px; top: 68.6px; width: 44px; height: 40px; background-image: url("assets/ui/dock_gift.png"); }
 /* Pointer menu (Fast collect / Move), opens above the pointer tile like the original multi-tool menu. */
-#pointer-menu { position: absolute; left: 578px; bottom: 118px; display: flex; flex-direction: column; gap: 6px; padding: 8px 6px; pointer-events: auto;
-    border: 3px solid var(--wood); border-radius: 12px; background: linear-gradient(var(--parchment-light), var(--parchment-dark)); box-shadow: 0 4px 8px rgba(0,0,0,.45); }
+/* Original tool menu (GuiMC.iconMenu), art and positions from SocialEmpires1.4.07sec.swf. */
+#pointer-menu { position: absolute; left: 577px; top: -198px; width: 70px; height: 221px; pointer-events: auto; background: url("assets/ui/tools/menu.png") 0 0 / 100% 100% no-repeat; z-index: 5; }
 #pointer-menu[hidden] { display: none; }
-#pointer-menu .tool { width: 64px; color: var(--ink); text-shadow: 0 1px 0 #fff8c9; }
+#pointer-menu button { position: absolute; left: 0; width: 70px; height: 62px; padding: 0; border: 0; background: none; cursor: pointer; }
+#pointer-menu button img { position: absolute; left: 50%; transform: translateX(-50%); }
+#pointer-menu button span { position: absolute; left: -10px; right: -10px; bottom: 0; text-align: center; white-space: nowrap; font: 700 11px/13px Arial, sans-serif; color: #fff;
+    text-shadow: -1px -1px 0 #1d1209, 1px -1px 0 #1d1209, -1px 1px 0 #1d1209, 1px 1px 0 #1d1209; }
+#pointer-menu button:hover img, #pointer-menu button.on img { filter: brightness(1.12) drop-shadow(0 0 3px #fff27a); }
+#pointer-menu .pm-collect { top: 6px; } #pointer-menu .pm-collect img { top: 3px; }
+#pointer-menu .pm-remove { top: 66px; } #pointer-menu .pm-remove img { top: 2px; }
+#pointer-menu .pm-multi { top: 126px; height: 68px; } #pointer-menu .pm-multi img { top: 2px; height: 52px; }
+.wt-box.confirm { width: min(340px, calc(100vw - 16px)); }
+.wt-box.confirm h2 { margin: 6px 4px 14px; font-size: 16px; }
+.wt-box.confirm .wt-select { justify-self: center; }
+.wt-select.no { border-color: #7d1f12; background: linear-gradient(#c8503c, #962c1c); }
 
 /* Friends strip: the original arrow pairs frame the card area; with no friends yet only the ADD ALLY card shows. */
 .ally-card { position: absolute; top: 3px; width: 88px; height: 120px; padding: 0; border: 0; background: none; pointer-events: auto; cursor: pointer;

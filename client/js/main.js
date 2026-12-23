@@ -770,6 +770,11 @@ async function main() {
             return;
         }
 
+        if (interactionMode === "remove") {
+            if (hit) removeItem(hit);
+            return;
+        }
+
         if (interactionMode === "collect") {
             if (!hit) return;
             if (Number(hit.def.collect) <= 0) {
@@ -1287,6 +1292,44 @@ async function main() {
         }
     });
 
+    // Remove tool (original Base.bulldozeBuilding): sells for a twentieth of the price, nothing for
+    // cash items. Units and the Town Hall stay; villagers inside step out first.
+    const DIVISOR_SELL = 20;
+    function removeItem(hit) {
+        const def = hit.def;
+        if (busy || def.type === "u") return;
+        if (Number(def.subcat_functional) === 135) { setStatus("The Town Hall can't be removed.", true); return; }
+        const run = async () => {
+            if (busy || !placed.includes(hit)) return;
+            const commands = [], taken = [];
+            for (const id of isProducer(def) ? workersOf(hit) : []) {
+                const free = findFreeTile(hit.x, hit.y, hit.w, hit.h, placed.concat(taken));
+                if (!free) { setStatus("No free tile for the villagers inside.", true); return; }
+                taken.push({ x: free.x, y: free.y, w: 1, h: 1 });
+                commands.push(["pop_unit", hit.x, hit.y, townId, id, free.x, free.y, 0]);
+            }
+            commands.push(["sell", hit.x, hit.y, Number(hit.item[0]), townId, 0, "BULLDOZE"]);
+            await runCommand("Removing " + def.name + "…", commands);
+        };
+        const cost = Number(def.cost) || 0;
+        if (cost <= 0) { run(); return; }
+        const refund = def.cost_type === "c" ? 0 : Math.floor(cost / DIVISOR_SELL);
+        const name = { g: "gold", w: "wood", s: "stone", f: "food", c: "cash" }[def.cost_type] || "resources";
+        confirmBox(`Sell ${def.name} for ${refund} ${name}?`, run);
+    }
+    function confirmBox(message, onYes) {
+        document.getElementById("confirm-box")?.remove();
+        const el = (tag, cls, parent, text) => parent.appendChild(Object.assign(document.createElement(tag), { className: cls, textContent: text || "" }));
+        const cover = el("div", "wt-cover", document.body); cover.id = "confirm-box";
+        const box = el("div", "wt-box confirm", cover);
+        el("h2", "", box, message);
+        const row = el("div", "wt-grid", box);
+        const yes = el("button", "wt-select", row, "Yes"), no = el("button", "wt-select no", row, "No");
+        yes.type = no.type = "button";
+        yes.onclick = () => { cover.remove(); onYes(); };
+        no.onclick = () => cover.remove();
+    }
+
     function showBottomPanel(hit) {
         if (!panelLayout) return;
         selectedPanelItem = hit; bottomPanelState = "building"; bottomPanel.classList.add("is-active");
@@ -1440,7 +1483,27 @@ async function main() {
     toolbar.append(workersBtn);
     const pointerBtn = document.getElementById("btn-pointer");
     const pointerMenu = document.getElementById("pointer-menu");
-    pointerMenu.append(collectBtn, moveBtn);
+    // The original tool menu (GuiMC.iconMenu): Fast Collect, Remove, Multi Tool.
+    const toolItem = (btn, cls, label) => {
+        btn.id = ""; btn.className = "pm-" + cls; btn.title = label;
+        btn.replaceChildren(Object.assign(document.createElement("img"), { src: `assets/ui/tools/${cls}.png`, alt: "" }),
+            Object.assign(document.createElement("span"), { textContent: label }));
+        return btn;
+    };
+    const removeBtn = toolItem(document.createElement("button"), "remove", "Remove");
+    const multiBtn = toolItem(document.createElement("button"), "multi", "Multi Tool");
+    removeBtn.type = multiBtn.type = "button";
+    toolItem(collectBtn, "collect", "Fast Collect");
+    pointerMenu.append(collectBtn, removeBtn, multiBtn);
+    function setTool(mode) {
+        interactionMode = mode; buildChoice = null; store.hidden = true; selectedWorker = null;
+        if (movingItem) { movingItem.node.alpha = 1; movingItem = null; }
+        squareMode = false; syncSquare();
+        setSelection([]); closeBottomPanel(); setModeButtons();
+        setStatus(mode === "collect" ? "Tap a finished building to collect." : mode === "remove" ? "Tap a building, tree or rock to remove it." : "");
+    }
+    removeBtn.onclick = () => setTool("remove");
+    multiBtn.onclick = () => setTool("inspect");
     function setPointerMenu(open) {
         pointerMenu.hidden = !open;
         pointerBtn.setAttribute("aria-expanded", String(open));
@@ -1629,8 +1692,14 @@ async function main() {
         moveBtn.classList.toggle("on", interactionMode === "move");
         workersBtn.classList.toggle("on", interactionMode === "workers");
         collectBtn.classList.toggle("on", interactionMode === "collect");
+        removeBtn.classList.toggle("on", interactionMode === "remove");
+        multiBtn.classList.toggle("on", interactionMode === "inspect");
+        // The dock button shows the tool in hand.
+        pointerBtn.style.backgroundImage = interactionMode === "collect" || interactionMode === "remove"
+            ? `url("assets/ui/tools/${interactionMode}.png")` : "";
+        pointerBtn.style.backgroundSize = pointerBtn.style.backgroundImage ? "contain" : "";
         buildBtn.classList.toggle("on", store.hidden === false || !!buildChoice);
-        pointerBtn.classList.toggle("on", interactionMode === "move" || interactionMode === "collect");
+        pointerBtn.classList.toggle("on", interactionMode !== "inspect" && interactionMode !== "workers");
     }
     buildBtn.onclick = () => {
         buildChoice = null;
@@ -1662,15 +1731,7 @@ async function main() {
         setModeButtons();
         setStatus(interactionMode === "workers" ? "Tap the Town Hall to train a Villager, or select a Villager to assign it." : "");
     };
-    collectBtn.onclick = () => {
-        buildChoice = null;
-        movingItem = null;
-        selectedWorker = null;
-        store.hidden = true;
-        interactionMode = interactionMode === "collect" ? "inspect" : "collect";
-        setModeButtons();
-        setStatus(interactionMode === "collect" ? "Tap a resource building to collect." : "");
-    };
+    collectBtn.onclick = () => setTool("collect");
     store.querySelector("#store-close").onclick = () => { store.hidden = true; buildChoice = null; setModeButtons(); };
 
     // Screen direction -> [sprite facing, mirrored]. Unit sheets only draw facings
