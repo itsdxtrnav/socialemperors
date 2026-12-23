@@ -856,7 +856,12 @@ async function main() {
             if (combat.isEnemy(hit)) {
                 gathering.cancel(selection);
                 const n = selection.length ? combat.orderAttack(selection, hit) : 0;
-                if (n) { setStatus(n + (n > 1 ? " units attack " : " unit attacks ") + hit.def.name + "."); return; }
+                if (n) {
+                    highlightedItem = hit;
+                    drawRings();
+                    setStatus(n + (n > 1 ? " units attack " : " unit attacks ") + hit.def.name + ".");
+                    return;
+                }
                 setSelection([]); showBottomPanel(hit); return;
             }
             setSelection([hit]); showBottomPanel(hit); return;
