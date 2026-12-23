@@ -541,11 +541,19 @@ async function main() {
         selectRings.clear();
         const targets = [...new Set([...selection, ...(highlightedItem ? [highlightedItem] : [])])];
         for (const p of targets) {
-            if (p.def?.type === "u" && !combat.isEnemy(p)) {
-                const up = unitPos(p), center = tileCenter(up.x, up.y);
-                // The original uses a yellow ground marker for friendly units.
-                selectRings.ellipse(center.x, center.y, TILE_W * 0.28, TILE_H * 0.28)
-                    .stroke({ width: 2, color: 0xffd21f, alpha: 0.95 });
+            if (p.def?.type === "u") {
+                if (!combat.isEnemy(p)) {
+                    const up = unitPos(p), center = tileCenter(up.x, up.y);
+                    // Original friendly units retain their yellow ground selection ring.
+                    selectRings.ellipse(center.x, center.y, TILE_W * 0.28, TILE_H * 0.28)
+                        .stroke({ width: 2, color: 0xffd21f, alpha: 0.95 });
+                }
+            } else {
+                // Original building/resource selection marker: a white diamond at the
+                // object's ground footprint, not a circle around the sprite's center.
+                const diamond = footprintPolygon(p.x, p.y, p.w, p.h);
+                selectRings.poly(diamond).stroke({ width: 5, color: 0x1d2118, alpha: 0.9 });
+                selectRings.poly(diamond).stroke({ width: 2.5, color: 0xffffff, alpha: 1 });
             }
         }
         for (const [p, copies] of outlineCopies) {
