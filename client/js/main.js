@@ -1779,7 +1779,14 @@ async function main() {
         let frames = null;
         if (walk && node instanceof PIXI.Sprite) {
             const loaded = await Promise.all(Array.from({ length: walk.frames }, (_, n) => walkTexture(item.def.img_name, facing, n + 1)));
-            if (loaded.every(Boolean)) frames = loaded;
+            // FFDec exports can include a zero-sized/invalid texture for an individual
+            // directional frame. Assigning that texture makes the whole Pixi sprite
+            // disappear for a frame when the walk direction changes. Keep only
+            // drawable frames; the previous pose stays on screen until this set is ready.
+            const drawable = loaded.filter(texture => texture && texture.valid !== false &&
+                (texture.width > 0 || texture.orig?.width > 0) &&
+                (texture.height > 0 || texture.orig?.height > 0));
+            if (drawable.length) frames = drawable;
         }
         // Rest on a standing frame of the same walk cycle (manifest walk[facing].rest): the separate idle
         // frames turn the head differently, which looked like the unit changing direction.
@@ -1829,7 +1836,12 @@ async function main() {
                 item.vis = { x: fromTile.x + (targetX + targetOffsetX - fromTile.x) * t, y: fromTile.y + (targetY + targetOffsetY - fromTile.y) * t };
                 if (item.c) { item.c.fx = item.vis.x; item.c.fy = item.vis.y; }
                 if (selection.includes(item)) drawRings();
-                if (frames) node.texture = frames[Math.floor((now - started) / (1000 / WALK_FPS)) % frames.length];
+                if (frames) {
+                    const nextFrame = frames[Math.floor((now - started) / (1000 / WALK_FPS)) % frames.length];
+                    // Never replace a visible pose with a texture Pixi has not validated.
+                    if (nextFrame?.valid !== false && (nextFrame?.width > 0 || nextFrame?.orig?.width > 0) &&
+                        (nextFrame?.height > 0 || nextFrame?.orig?.height > 0)) node.texture = nextFrame;
+                }
                 node.zIndex = startZ + (endZ - startZ) * t;
                 if (progress < 1) requestAnimationFrame(tick);
                 else resolve();
