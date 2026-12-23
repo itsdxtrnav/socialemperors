@@ -1,0 +1,2213 @@
+import * as api from "./api.js";
+import { TILE_W, TILE_H, MAP_SIZE, tileTop, tileCenter, worldToTile, footprintAnchor, footprintPolygon } from "./iso.js";
+import { createCombat } from "./combat.js";
+import { createGathering, isResource as isGatherable, isVillager } from "./gather.js";
+import { isProducer, isFarm, workersOf, productionState, replantCost, durationText, earnings,
+    COLLECT_SECONDS, COLLECT_MULTIPLIER, RESOURCE_NAME } from "./produce.js";
+import { SKIN_COLORS, buildTerrain, planDecor } from "./terrain.js";
+
+const SPRITES = "assets/sprites/";
+const UNIT_IDLE_FRAME = 5;
+const WALK_FPS = 30;                // the original client ran at 30 fps
+const PX_PER_VELOCITY_SECOND = 30;  // UNVERIFIED: px/s per point of the `velocity` stat
+const MIN_WALK_MS = 400;
+const MAX_WALK_MS = 5000;
+const statusEl = document.getElementById("status");
+
+let statusTimer = 0;
+function setStatus(text, isError = false) {
+    statusEl.textContent = text;
+    statusEl.className = isError ? "error" : "";
+    statusEl.hidden = !text;
+    // Hints and errors fade by themselves; only "Loading…" stays until cleared.
+    clearTimeout(statusTimer);
+    if (text && text !== "Loading…") statusTimer = setTimeout(() => { statusEl.hidden = true; }, isError ? 3500 : 2200);
+}
+
+async function main() {
+    setStatus("Loading…");
+    const session = await api.loadSession();
+    const [config, info, manifest] = await Promise.all([
+        api.getGameConfig(),
+        api.getPlayerInfo(),
+        fetch(SPRITES + "manifest.json").then(r => (r.ok ? r.json() : {})).catch(() => ({})),
+    ]);
+
+    const itemDefs = new Map(config.items.map(i => [Number(i.id), i]));
+    const map = info.map;
+    const townId = Number(info.playerInfo.default_map) || 0;
+    let buildChoice = null;
+    let interactionMode = "inspect";
+    let movingItem = null;
+    let selectedWorker = null;
+    let selectedPanelItem = null;
+    let bottomPanelState = "friends"; // friends | building
+    let busy = false;
+
+    // ---- Pixi app -------------------------------------------------------
+    const app = new PIXI.Application();
+    await app.init({
+        resizeTo: window,
+        background: SKIN_COLORS[Number(map.skin) || 0] ?? SKIN_COLORS[0],
+        antialias: false,
+        resolution: Math.min(window.devicePixelRatio || 1, 2),
+        autoDensity: true,
+        powerPreference: "high-performance",
+    });
+    document.body.prepend(app.canvas);
+
+    const world = new PIXI.Container();
+    app.stage.addChild(world);
+
+    const ground = new PIXI.Graphics();
+    const footprints = new PIXI.Graphics();
+    footprints.visible = false;
+    const objects = new PIXI.Container();
+    objects.sortableChildren = true;
+    const ambient = new PIXI.Container();   // flowers and stones, hidden under anything built on top
+    ambient.sortableChildren = true;
+    const selectRings = new PIXI.Graphics();
+    // Sprite silhouettes sit immediately behind the real objects, so only the
+    // expanded alpha edge is visible as the original game's white selection rim.
+    const selectionOutline = new PIXI.Container();
+    const combatLayer = new PIXI.Container();
+    combatLayer.sortableChildren = true;
+    world.addChild(ground, ambient, footprints, selectRings, selectionOutline, objects, combatLayer);
+
+    drawGround(ground);
+    // The original land blocks plus soft ground variation. Falls back to the flat diamond.
+    const terrain = await buildTerrain(Number(map.skin) || 0, map.expansions);
+    if (terrain) {
+        world.addChildAt(terrain.land, 0);
+        // The dirt patches and the scattered flowers/stones are no longer drawn (removed on request).
+        ground.visible = false;
+    }
+
+    // ---- Items ----------------------------------------------------------
+    const textures = new Map(); // "img/frame" -> Texture | null
+    async function frameTexture(img, frame) {
+        const key = `${img}/${frame}`;
+        if (!textures.has(key)) {
+            textures.set(key, PIXI.Assets.load(`${SPRITES}${img}/${frame}.png`).catch(() => null));
+        }
+        return textures.get(key);
+    }
+
+    function walkTexture(img, facing, frame) {
+        const key = `${img}/walk/${facing}/${frame}`;
+        if (!textures.has(key)) {
+            textures.set(key, PIXI.Assets.load(`${SPRITES}${img}/walk/${facing}/${frame}.png`).catch(() => null));
+        }
+        return textures.get(key);
+    }
+
+    function animTexture(img, label, facing, frame) {
+        const key = `${img}/anim/${label}/${facing}/${frame}`;
+        if (!textures.has(key)) {
+            textures.set(key, PIXI.Assets.load(`${SPRITES}${img}/anim/${label}/${facing}/${frame}.png`).catch(() => null));
+        }
+        return textures.get(key);
+    }
+
+    const placed = []; // { item, def, node }
+    // Persist each unit's last facing so a village reload does not reset it to the front pose.
+    const UNIT_FACING_KEY = "social-empires-unit-facing-v1";
+    let savedUnitFacing = {};
+    try { savedUnitFacing = JSON.parse(localStorage.getItem(UNIT_FACING_KEY) || "{}") || {}; } catch { savedUnitFacing = {}; }
+    const unitFacingId = (id, x, y) => `${townId}:${Number(id)}:${Number(x)},${Number(y)}`;
+    const unitFacing = new Map(Object.entries(savedUnitFacing).filter(([key]) => key.startsWith(townId + ":")));
+    function rememberUnitFacing(id, x, y, facing) {
+        const key = unitFacingId(id, x, y);
+        unitFacing.set(key, facing);
+        savedUnitFacing[key] = facing;
+        try { localStorage.setItem(UNIT_FACING_KEY, JSON.stringify(savedUnitFacing)); } catch { /* storage may be unavailable */ }
+    }
+    function forgetUnitFacing(id, x, y) {
+        const key = unitFacingId(id, x, y);
+        unitFacing.delete(key);
+        delete savedUnitFacing[key];
+        try { localStorage.setItem(UNIT_FACING_KEY, JSON.stringify(savedUnitFacing)); } catch { /* storage may be unavailable */ }
+    }
+    // Persist sub-tile unit offsets locally; the server continues storing integer tile anchors.
+    const UNIT_OFFSET_KEY = "social-empires-unit-subtile-offsets-v1";
+    let unitOffsets = {};
+    try { unitOffsets = JSON.parse(localStorage.getItem(UNIT_OFFSET_KEY) || "{}") || {}; } catch { unitOffsets = {}; }
+    const unitOffsetId = (id, x, y) => `${townId}:${Number(id)}:${Number(x)},${Number(y)}`;
+    const clampSubTile = n => Math.max(-0.49, Math.min(0.49, Number(n) || 0));
+    function readUnitOffset(id, x, y) {
+        const value = unitOffsets[unitOffsetId(id, x, y)] || {};
+        return { x: clampSubTile(value.x), y: clampSubTile(value.y) };
+    }
+    function writeUnitOffset(id, fromX, fromY, toX, toY, offsetX, offsetY) {
+        delete unitOffsets[unitOffsetId(id, fromX, fromY)];
+        const x = clampSubTile(offsetX), y = clampSubTile(offsetY);
+        const key = unitOffsetId(id, toX, toY);
+        if (Math.abs(x) < 0.0001 && Math.abs(y) < 0.0001) delete unitOffsets[key];
+        else unitOffsets[key] = { x, y };
+        try { localStorage.setItem(UNIT_OFFSET_KEY, JSON.stringify(unitOffsets)); } catch { /* storage may be unavailable */ }
+    }
+    function tileTargetAt(wx, wy) {
+        const point = worldToTile(wx, wy);
+        const x = Math.round(point.x), y = Math.round(point.y);
+        return { x, y, offsetX: clampSubTile(point.x - x), offsetY: clampSubTile(point.y - y) };
+    }
+    let missing = 0;
+
+    async function addItem(item) {
+        const def = itemDefs.get(Number(item[0]));
+        if (!def) return;
+        const [, x, y, orientation] = item;
+        const isUnit = def.type === "u";
+        const w = isUnit ? 1 : Number(def.width) || 1;
+        const h = isUnit ? 1 : Number(def.height) || 1;
+        const entry = manifest[def.img_name];
+        const subTile = isUnit ? readUnitOffset(item[0], x, y) : { x: 0, y: 0 };
+        let node;
+
+        if (entry) {
+            const frames = entry.frames;
+            // Buildings use frame 2 as the mirrored version. Unit sheets are laid out as
+            // animation * 5 + facing (facing 1 = back ... 5 = front), so frame 5 is the
+            // idle animation facing the camera.
+            const kept = isUnit ? unitFacing.get(unitFacingId(item[0], x, y)) : null;
+            const frame = isUnit ? Math.min(kept ? kept[0] : UNIT_IDLE_FRAME, frames) : (Number(orientation) % 2 === 1 && frames > 1 ? 2 : 1);
+            const restWalk = isUnit ? entry.walk?.[String(kept ? kept[0] : UNIT_IDLE_FRAME)] : null;
+            const restTex = restWalk?.rest ? await walkTexture(def.img_name, kept ? kept[0] : UNIT_IDLE_FRAME, restWalk.rest) : null;
+            const tex = restTex || await frameTexture(def.img_name, frame);
+            if (tex) {
+                node = new PIXI.Sprite(tex);
+                if (isUnit && restTex) {
+                    const c = tileCenter(x + subTile.x, y + subTile.y);
+                    node.position.set(c.x - restWalk.ax, c.y - restWalk.ay);
+                    if (kept?.[1]) { node.scale.x = -1; node.x = c.x + restWalk.ax; }
+                } else if (isUnit) {
+                    const c = tileCenter(x + subTile.x, y + subTile.y);
+                    // Each directional idle frame can have a different visible-content
+                    // origin in the original SWF. Use that frame's exported registration
+                    // point instead of reusing frame 1's anchor.
+                    const origin = entry.frameOrigins?.[String(frame)] || entry;
+                    const ax = origin.ax ?? entry.ax ?? entry.w / 2;
+                    const ay = origin.ay ?? entry.ay ?? entry.h - 8;
+                    node.position.set(c.x - ax, c.y - ay);
+                    if (kept?.[1]) { node.scale.x = -1; node.x = c.x + ax; }   // mirrored facings are drawn flipped
+                } else {
+                    const a = footprintAnchor(x, y, w, h);
+                    node.position.set(a.left, a.bottom - entry.h);
+                }
+            }
+        }
+        if (!node) {
+            node = placeholder(def, x, y, w, h, isUnit, subTile.x, subTile.y);
+            missing++;
+        }
+        node.zIndex = (x + y) * 10 + (isUnit ? w + h + 5 : w + h);
+        objects.addChild(node);
+        placed.push({ item, def, node, x, y, w, h, offsetX: subTile.x, offsetY: subTile.y });
+
+        const poly = footprintPolygon(x, y, w, h);
+        footprints.poly(poly).stroke({ width: 2, color: 0xffffff, alpha: 0.55 });
+    }
+
+    // ---- Ambient decoration (original flower and stone sprites) -------------
+    const decor = [];
+    async function addAmbient() {
+        if (!terrain) return;
+        for (const spot of planDecor(terrain.blocks)) {
+            const entry = manifest[spot.img];
+            const tex = entry && await frameTexture(spot.img, 1);
+            if (!tex) continue;
+            const node = new PIXI.Sprite(tex);
+            const a = footprintAnchor(spot.x, spot.y, 1, 1);
+            node.position.set(a.left, a.bottom - entry.h);
+            node.zIndex = spot.x + spot.y;
+            ambient.addChild(node);
+            decor.push({ ...spot, node });
+        }
+    }
+    function updateAmbient() {
+        const taken = new Set();
+        for (const p of placed) {
+            if (p.def.type === "u") continue;
+            for (let dx = 0; dx < p.w; dx++) for (let dy = 0; dy < p.h; dy++) taken.add((p.x + dx) + "," + (p.y + dy));
+        }
+        for (const d of decor) d.node.visible = !taken.has(d.x + "," + d.y);
+    }
+
+    setStatus("Drawing village…");
+    await Promise.all(map.items.map(addItem));
+    updateAmbient();
+    setStatus("");
+    const combat = createCombat({
+        PIXI, placed, manifest, layer: combatLayer, mapSize: MAP_SIZE,
+        playerRace: map.race || "h", pxPerVelocity: PX_PER_VELOCITY_SECOND,
+        walkTexture, animTexture, frameTexture, facingFor,
+        getFacing: p => unitFacing.get(unitFacingId(p.item[0], p.x, p.y)) || null,
+        isSelected: p => selection.includes(p),
+        onMoved: p => { if (selection.includes(p)) drawRings(); },
+        onHealth: p => { if (selectedPanelItem === p) showBottomPanel(p); },
+        onDeath: p => {
+            gathering.cancel([p]);
+            if (selection.includes(p)) setSelection(selection.filter(u => u !== p));
+            if (selectedPanelItem === p) closeBottomPanel();
+        },
+    });
+    combat.attach();
+    app.ticker.add(t => combat.update(t.deltaMS));
+    app.ticker.add(() => syncSelectionOutline());
+
+    // ---- Villager harvesting (gather.js) ---------------------------------------
+    function removeEntry(entry) {
+        const i = placed.indexOf(entry);
+        if (i >= 0) placed.splice(i, 1);
+        const m = map.items.indexOf(entry.item);
+        if (m >= 0) map.items.splice(m, 1);
+        if (selectedPanelItem === entry) closeBottomPanel();
+        entry.node.destroy({ children: true });
+        footprints.clear();
+        for (const p of placed) footprints.poly(footprintPolygon(p.x, p.y, p.w, p.h)).stroke({ width: 2, color: 0xffffff, alpha: 0.55 });
+        combat.refreshObstacles();
+    }
+    function addEntry(item) {
+        map.items.push(item);
+        return addItem(item).then(() => combat.refreshObstacles());
+    }
+    function poseAt(p, texture, ax, ay, mirrored) {
+        if (!(p.node instanceof PIXI.Sprite) || p.node.destroyed || !texture) return;
+        const at = unitPos(p), c = tileCenter(at.x, at.y);
+        p.node.texture = texture;
+        p.node.scale.x = mirrored ? -1 : 1;
+        p.node.x = mirrored ? c.x + ax : c.x - ax;
+        p.node.y = c.y - ay;
+    }
+    const facingOf = p => unitFacing.get(unitFacingId(p.item[0], p.x, p.y)) || [UNIT_IDLE_FRAME, false];
+    const swingFrames = new Map();   // "img/label/facing" -> textures (null while loading)
+    function swing(p, label, frame) {
+        const [facing, mirrored] = facingOf(p);
+        const meta = manifest[p.def.img_name]?.anims?.[label]?.[String(facing)];
+        if (!meta) return;
+        const key = `${p.def.img_name}/${label}/${facing}`;
+        if (!swingFrames.has(key)) {
+            swingFrames.set(key, null);
+            Promise.all(Array.from({ length: meta.frames }, (_, n) => animTexture(p.def.img_name, label, facing, n + 1)))
+                .then(list => { if (list.every(Boolean)) swingFrames.set(key, list); });
+        }
+        const list = swingFrames.get(key);
+        if (list) poseAt(p, list[frame % list.length], meta.ax, meta.ay, mirrored);
+    }
+    async function showRest(p) {
+        const [facing, mirrored] = facingOf(p);
+        const walk = manifest[p.def.img_name]?.walk?.[String(facing)];
+        if (!walk?.rest) return;
+        const texture = await walkTexture(p.def.img_name, facing, walk.rest);
+        if (!p.moving) poseAt(p, texture, walk.ax, walk.ay, mirrored);
+    }
+    const gathering = createGathering({
+        PIXI, placed, manifest, itemDefs, map, townId, objects, layer: combatLayer,
+        removeEntry, addEntry, updateHud: () => updateHud(), swing, showRest,
+        walk: (p, x, y) => animateUnitMove(p, x, y),
+        face: (p, target) => {
+            const a = unitPos(p), from = tileCenter(a.x, a.y), to = tileCenter(target.x, target.y);
+            rememberUnitFacing(p.item[0], p.x, p.y, facingFor(to.x - from.x, to.y - from.y));
+        },
+        send: commands => api.sendCommands(commands).catch(error => setStatus("Could not save: " + error.message, true)),
+    });
+    app.ticker.add(t => gathering.update(t.deltaMS));
+
+    async function refreshVillage() {
+        // Pull the authoritative saved map after a command, then redraw only
+        // the village layer. Keep the Pixi app, camera, toolbar and page alive.
+        // Nothing may be harvested while the saved map is in flight, or the older copy would undo it.
+        gathering.setPaused(true);
+        let fresh;
+        try {
+            await api.settled();
+            fresh = await api.getPlayerInfo();
+        } catch (error) {
+            gathering.setPaused(false);
+            throw error;
+        }
+        if (!fresh?.map || !Array.isArray(fresh.map.items)) {
+            gathering.setPaused(false);
+            throw new Error("The server returned an invalid village state.");
+        }
+        Object.assign(map, fresh.map);
+        if (fresh.playerInfo) info.playerInfo = fresh.playerInfo;
+
+        const combatSnapshot = combat.snapshot();
+        for (const child of objects.removeChildren()) child.destroy({ children: true });
+        footprints.clear();
+        placed.length = 0;
+        missing = 0;
+        await Promise.all(map.items.map(addItem));
+        combat.attach(combatSnapshot);
+        gathering.rebind();
+        gathering.setPaused(false);
+        updateAmbient();
+
+        updateHud();
+        window.__se = { ...window.__se, combat, app, world, view, placed, centerOn, missing, animateUnitMove, openFriendsPanel, closeBottomPanel };
+    }
+
+    // ---- HUD ------------------------------------------------------------
+    // Units take up housing, including villagers inside farms, mills and mines.
+    function population() {
+        let used = 0, room = 0;
+        for (const p of placed) {
+            const n = Number(p.def.population) || 0;
+            if (p.def.type === "u") used += n; else room += n;
+            if (isProducer(p.def)) for (const id of workersOf(p)) used += Number(itemDefs.get(id)?.population) || 0;
+        }
+        return { used, room };
+    }
+    // The original refuses to train past the housing limit.
+    function hasHousingFor(unitDef) {
+        const { used, room } = population();
+        if (used + (Number(unitDef.population) || 0) <= room) return true;
+        setStatus("Not enough housing. Build more houses to train " + unitDef.name + ".", true);
+        return false;
+    }
+    function updateHud() {
+        const levels = config.levels || [];
+        const level = Number(map.level) || 1;
+        const rank = levels[level - 1]?.name;
+        const town = info.playerInfo.map_names?.[info.playerInfo.default_map] ?? session.name;
+        document.getElementById("hud-name").textContent = String(town);
+        document.getElementById("hud-level").title = rank ? `Level ${level} · ${rank}` : `Level ${level}`;
+        document.getElementById("hud-level-num").textContent = level;
+        // Experience bar: progress between this level's requirement and the next one.
+        const xp = Number(map.xp) || 0;
+        const from = Number(levels[level - 1]?.exp_required) || 0;
+        const to = levels[level] ? Number(levels[level].exp_required) : null;
+        const pct = to ? Math.max(0, Math.min(1, (xp - from) / (to - from))) : 1;
+        document.getElementById("hud-xp-fill").style.width = (pct * 174).toFixed(1) + "px";   // the original mask is 174px wide
+        document.getElementById("hud-xp-text").textContent = to ? `${xp.toLocaleString()} / ${to.toLocaleString()}` : xp.toLocaleString();
+        const amounts = { coins: map.coins, wood: map.wood, stone: map.stone, food: map.food, cash: info.playerInfo.cash };
+        for (const [name, value] of Object.entries(amounts)) {
+            const el = document.getElementById("res-" + name);
+            if (el) el.textContent = (Number(value) || 0).toLocaleString();
+        }
+        // Population: what the units take up against the housing the buildings give (def.population).
+        // Unverified against the original rules (construction state and unit_capacity are ignored).
+        const { used, room } = population();
+        const pop = document.getElementById("hud-pop");
+        pop.textContent = `${used}/${room}`;
+        pop.classList.toggle("over", used > room);
+    }
+    for (const id of ["hud", "zoombar", "settings"]) document.getElementById(id).hidden = false;
+    updateHud();
+
+    // ---- Camera: drag to pan, wheel / pinch to zoom -----------------------
+    const view = { x: 0, y: 0, scale: 0.5 };
+    const MIN_SCALE = 0.12, MAX_SCALE = 1.6;
+
+    function applyView() {
+        world.position.set(view.x, view.y);
+        world.scale.set(view.scale);
+        syncZoomThumb();
+    }
+
+    function centerOn(wx, wy, scale = view.scale) {
+        view.scale = scale;
+        view.x = app.screen.width / 2 - wx * scale;
+        view.y = app.screen.height / 2 - wy * scale;
+        applyView();
+    }
+
+    function zoomAt(sx, sy, factor) {
+        const next = Math.min(MAX_SCALE, Math.max(MIN_SCALE, view.scale * factor));
+        const k = next / view.scale;
+        view.x = sx - (sx - view.x) * k;
+        view.y = sy - (sy - view.y) * k;
+        view.scale = next;
+        applyView();
+    }
+
+    function townHallCenter() {
+        const hall = placed.find(p => p.def.name === "Town Hall") ?? placed[0];
+        if (!hall) return tileCenter(MAP_SIZE / 2, MAP_SIZE / 2);
+        const t = tileTop(hall.x + hall.w / 2, hall.y + hall.h / 2);
+        return { x: t.x, y: t.y };
+    }
+
+    // ---- Zoom slider (original art): top = closest, bottom = farthest, logarithmic like the wheel -------
+    const zoomTrack = document.getElementById("zoom-track");
+    const zoomThumb = document.getElementById("zoom-thumb");
+    const zoomFraction = () => (Math.log(view.scale) - Math.log(MIN_SCALE)) / (Math.log(MAX_SCALE) - Math.log(MIN_SCALE));
+    function syncZoomThumb() {
+        zoomThumb.style.top = ((1 - Math.max(0, Math.min(1, zoomFraction()))) * 100).toFixed(1) + "%";
+    }
+    function zoomToFraction(f) {
+        const scale = Math.exp(Math.log(MIN_SCALE) + Math.max(0, Math.min(1, f)) * (Math.log(MAX_SCALE) - Math.log(MIN_SCALE)));
+        zoomAt(app.screen.width / 2, app.screen.height / 2, scale / view.scale);
+    }
+    let zoomDrag = false;
+    const zoomFromEvent = e => {
+        const r = zoomTrack.getBoundingClientRect();
+        zoomToFraction(1 - (e.clientY - r.top) / r.height);
+    };
+    zoomTrack.addEventListener("pointerdown", e => { zoomDrag = true; zoomTrack.setPointerCapture(e.pointerId); zoomFromEvent(e); });
+    zoomTrack.addEventListener("pointermove", e => { if (zoomDrag) zoomFromEvent(e); });
+    for (const type of ["pointerup", "pointercancel"]) zoomTrack.addEventListener(type, () => { zoomDrag = false; });
+    document.getElementById("zoom-in").onclick = () => zoomAt(app.screen.width / 2, app.screen.height / 2, 1.25);
+    document.getElementById("zoom-out").onclick = () => zoomAt(app.screen.width / 2, app.screen.height / 2, 0.8);
+
+    const start = townHallCenter();
+    centerOn(start.x, start.y, Math.min(0.5, Math.max(0.2, app.screen.width / 2400)));
+    syncZoomThumb();
+
+    const canvas = app.canvas;
+    const pointers = new Map();
+    let dragMoved = false, pinchDist = 0, selectDrag = false;
+
+    canvas.addEventListener("pointerdown", e => {
+        canvas.setPointerCapture(e.pointerId);
+        pointers.set(e.pointerId, {
+            x: e.clientX, y: e.clientY,
+            startX: e.clientX, startY: e.clientY,
+            dragging: false,
+        });
+        dragMoved = false;
+        selectDrag = false;
+        if (pointers.size === 2) { pinchDist = pointerDistance(); hideSelectRect(); }
+        else if (!busy && !buildChoice && interactionMode === "inspect" && e.button !== 2) {
+            // Like the original: pressing a unit (or using the Square tool / Space)
+            // draws a selection rectangle instead of panning the map.
+            const wx = (e.clientX - view.x) / view.scale, wy = (e.clientY - view.y) / view.scale;
+            const under = pickItem(wx, wy);
+            if (squareMode || under?.def?.type === "u") pointers.get(e.pointerId).select = true;
+        }
+    });
+    canvas.addEventListener("pointermove", e => {
+        const p = pointers.get(e.pointerId);
+        if (!p) return;
+        const dx = e.clientX - p.x, dy = e.clientY - p.y;
+        p.x = e.clientX; p.y = e.clientY;
+        if (pointers.size === 1) {
+            // Ignore tiny finger jitter so a tap still selects small units.
+            const totalMove = Math.hypot(e.clientX - p.startX, e.clientY - p.startY);
+            if (!p.dragging && totalMove >= 7) {
+                p.dragging = true;
+                dragMoved = true;
+            }
+            if (p.select) {
+                if (p.dragging) { selectDrag = true; drawSelectRect(p.startX, p.startY, e.clientX, e.clientY); }
+            } else if (p.dragging) {
+                view.x += dx; view.y += dy;
+                applyView();
+            }
+        } else if (pointers.size === 2) {
+            const d = pointerDistance();
+            const [a, b] = [...pointers.values()];
+            if (pinchDist > 0) zoomAt((a.x + b.x) / 2, (a.y + b.y) / 2, d / pinchDist);
+            pinchDist = d;
+            dragMoved = true;
+        }
+    });
+    const release = e => {
+        const p = pointers.get(e.pointerId);
+        if (p?.select && selectDrag && e.type === "pointerup") {
+            const w = Math.abs(e.clientX - p.startX), h = Math.abs(e.clientY - p.startY);
+            // The original ignores rectangles 3 px or smaller.
+            if (w > 3 && h > 3) selectInRect(p.startX, p.startY, e.clientX, e.clientY);
+            squareMode = false;
+            syncSquare();
+        }
+        hideSelectRect();
+        selectDrag = false;
+        pointers.delete(e.pointerId); pinchDist = 0;
+    };
+    canvas.addEventListener("pointerup", release);
+    canvas.addEventListener("pointercancel", release);
+
+    // ---- Unit selection (original behaviour) ----------------------------------
+    const MAX_SELECTED = 20; // Config.MAX_SELECTED_OBJECTS in the original client
+    let selection = [];
+    const rectEl = document.createElement("div");
+    rectEl.id = "select-rect";
+    document.body.appendChild(rectEl);
+    function drawSelectRect(x1, y1, x2, y2) {
+        Object.assign(rectEl.style, {
+            display: "block", left: Math.min(x1, x2) + "px", top: Math.min(y1, y2) + "px",
+            width: Math.abs(x2 - x1) + "px", height: Math.abs(y2 - y1) + "px",
+        });
+    }
+    function hideSelectRect() { rectEl.style.display = "none"; }
+    // Where a unit really is: combat moves units continuously, the saved tile is only its home.
+    const unitPos = u => u.c ? { x: u.c.fx, y: u.c.fy } : u.vis ? u.vis : { x: u.x + (u.offsetX || 0), y: u.y + (u.offsetY || 0) };
+    let highlightedItem = null;
+    const outlineCopies = new Map();
+    const OUTLINE_OFFSETS = [[-1.5,0],[1.5,0],[0,-1.5],[0,1.5],[-1.1,-1.1],[1.1,-1.1],[-1.1,1.1],[1.1,1.1]];
+    function drawRings() {
+        selectRings.clear();
+        const targets = [...new Set([...selection, ...(highlightedItem ? [highlightedItem] : [])])];
+        for (const p of targets) {
+            if (p.def?.type === "u" && !combat.isEnemy(p)) {
+                const up = unitPos(p), center = tileCenter(up.x, up.y);
+                // The original uses a yellow ground marker for friendly units.
+                selectRings.ellipse(center.x, center.y, TILE_W * 0.28, TILE_H * 0.28)
+                    .stroke({ width: 2, color: 0xffd21f, alpha: 0.95 });
+            }
+        }
+        for (const [p, copies] of outlineCopies) {
+            if (!targets.includes(p)) {
+                for (const sprite of copies) sprite.destroy();
+                outlineCopies.delete(p);
+            }
+        }
+        for (const p of targets) {
+            if (!(p.node instanceof PIXI.Sprite)) continue;
+            let copies = outlineCopies.get(p);
+            if (!copies) {
+                copies = OUTLINE_OFFSETS.map(() => {
+                    const sprite = new PIXI.Sprite(p.node.texture);
+                    sprite.tint = 0xffffff;
+                    sprite.alpha = 1;
+                    selectionOutline.addChild(sprite);
+                    return sprite;
+                });
+                outlineCopies.set(p, copies);
+            }
+        }
+        syncSelectionOutline();
+    }
+    function syncSelectionOutline() {
+        const targets = new Set([...selection, ...(highlightedItem ? [highlightedItem] : [])]);
+        for (const [p, copies] of outlineCopies) {
+            if (!targets.has(p) || !(p.node instanceof PIXI.Sprite) || p.node.destroyed) continue;
+            const node = p.node;
+            for (let i = 0; i < copies.length; i++) {
+                const outline = copies[i], [dx, dy] = OUTLINE_OFFSETS[i];
+                outline.texture = node.texture;
+                outline.anchor.copyFrom(node.anchor);
+                outline.scale.copyFrom(node.scale);
+                outline.rotation = node.rotation;
+                outline.alpha = node.alpha;
+                outline.x = node.x + dx;
+                outline.y = node.y + dy;
+                outline.visible = node.visible;
+            }
+        }
+    }
+    function setSelection(list) {
+        selection = list.slice(0, MAX_SELECTED);
+        drawRings();
+        if (selection.length > 1) {
+            closeBottomPanel();
+            setStatus(selection.length + " units selected. Tap an empty tile to move them.");
+        } else if (selection.length === 1) {
+            setStatus("");
+        }
+    }
+    function selectInRect(x1, y1, x2, y2) {
+        const l = Math.min(x1, x2), r = Math.max(x1, x2), t = Math.min(y1, y2), b = Math.max(y1, y2);
+        const found = placed.filter(p => {
+            if (p.def.type !== "u" || combat.isEnemy(p) || !combat.isAlive(p)) return false;
+            const up = unitPos(p), c = tileCenter(up.x, up.y);
+            const sx = view.x + c.x * view.scale, sy = view.y + c.y * view.scale;
+            const k = view.scale;
+            // Unit body box: about a tile wide and 1.5 tiles tall above its feet.
+            return sx + TILE_W * 0.3 * k >= l && sx - TILE_W * 0.3 * k <= r &&
+                   sy + TILE_H * 0.3 * k >= t && sy - TILE_H * 1.5 * k <= b;
+        });
+        setSelection(found);
+        if (found.length === 1) showBottomPanel(found[0]);
+        else if (!found.length) closeBottomPanel();
+    }
+    // Square tool (dock) and Space key switch rectangle selection on for one drag.
+    let squareMode = false;
+    const squareBtn = document.getElementById("btn-square");
+    squareBtn.disabled = false;
+    squareBtn.title = "Select several units (Space)";
+    function syncSquare() {
+        squareBtn.classList.toggle("on", squareMode);
+        canvas.style.cursor = squareMode ? "crosshair" : "";
+    }
+    squareBtn.onclick = () => {
+        squareMode = !squareMode;
+        syncSquare();
+        setStatus(squareMode ? "Drag a rectangle over your units." : "");
+    };
+    window.addEventListener("keydown", e => {
+        if (e.target.matches?.("input, textarea")) return;
+        if (e.code === "Space" && interactionMode === "inspect" && !buildChoice) { e.preventDefault(); if (!e.repeat) squareBtn.onclick(); }
+        else if (e.code === "Escape" && (selection.length || squareMode)) { squareMode = false; syncSquare(); setSelection([]); setStatus(""); }
+    });
+
+    // Send every selected unit to the clicked tile, spread over nearby free tiles.
+    async function moveSelection(tx, ty, offsetX = 0, offsetY = 0) {
+        const units = selection.slice();
+        const taken = new Set();
+        const isFree = (x, y) => x >= 0 && y >= 0 && x < MAP_SIZE && y < MAP_SIZE && !taken.has(x + "," + y) &&
+            !placed.some(p => x < p.x + p.w && x + 1 > p.x && y < p.y + p.h && y + 1 > p.y);
+        if (!isFree(tx, ty)) { setStatus("That space is occupied. Choose an empty tile.", true); return; }
+        const cands = [];
+        for (let r = 0; r <= 6 && cands.length < units.length * 3; r++)
+            for (let x = tx - r; x <= tx + r; x++) for (let y = ty - r; y <= ty + r; y++)
+                if (Math.max(Math.abs(x - tx), Math.abs(y - ty)) === r && isFree(x, y)) cands.push({ x, y });
+        const jobs = [];
+        for (const u of units.sort((a, b) => Math.hypot(a.x - tx, a.y - ty) - Math.hypot(b.x - tx, b.y - ty))) {
+            const i = cands.findIndex(c => !taken.has(c.x + "," + c.y));
+            if (i < 0) break;
+            const c = cands.splice(i, 1)[0];
+            taken.add(c.x + "," + c.y);
+            jobs.push({ u, x: c.x, y: c.y, offsetX, offsetY });
+        }
+        if (!jobs.length) { setStatus("No free tile for these units.", true); return; }
+        gathering.cancel(jobs.map(j => j.u));
+        selection = [];
+        drawRings();
+        closeBottomPanel();
+        const ids = jobs.map(j => ({ id: Number(j.u.item[0]), x: j.x, y: j.y }));
+        await runCommand(jobs.length > 1 ? "Moving " + jobs.length + " units…" : "Moving " + jobs[0].u.def.name + "…",
+            jobs.map(j => ["move", j.u.x, j.u.y, Number(j.u.item[0]), j.x, j.y, 0, townId, "MouseUsed"]),
+            () => Promise.all(jobs.map(j => animateUnitMove(j.u, j.x, j.y, j.offsetX, j.offsetY))));
+        // Units stay selected after moving, as in the original.
+        setSelection(ids.map(d => placed.find(p => p.def.type === "u" && p.x === d.x && p.y === d.y && Number(p.item[0]) === d.id)).filter(Boolean));
+    }
+    canvas.addEventListener("wheel", e => {
+        e.preventDefault();
+        zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0015));
+    }, { passive: false });
+
+    function pointerDistance() {
+        const [a, b] = [...pointers.values()];
+        return Math.hypot(a.x - b.x, a.y - b.y);
+    }
+
+    // ---- Tap an item to see what it is ------------------------------------
+    const tip = document.createElement("div");
+    tip.id = "tooltip";
+    document.body.appendChild(tip);
+    canvas.addEventListener("click", async e => {
+        if (dragMoved || busy) return;
+        const wx = (e.clientX - view.x) / view.scale, wy = (e.clientY - view.y) / view.scale;
+        const hit = pickItem(wx, wy);
+        tip.style.display = "none";
+
+        if (buildChoice) {
+            const tile = worldToTile(wx, wy);
+            const x = Math.round(tile.x), y = Math.round(tile.y);
+            const w = Math.max(1, Number(buildChoice.width) || 1);
+            const h = Math.max(1, Number(buildChoice.height) || 1);
+            if (x < 0 || y < 0 || x + w > MAP_SIZE || y + h > MAP_SIZE) {
+                setStatus("That building would be outside the village.", true);
+                return;
+            }
+            if (placed.some(p => x < p.x + p.w && x + w > p.x && y < p.y + p.h && y + h > p.y)) {
+                setStatus("That space is occupied. Choose an empty area.", true);
+                return;
+            }
+            await runCommand("Buying " + buildChoice.name + "…", [["buy", Number(buildChoice.id), x, y, 0, townId, 0, 1, buildChoice.type]]);
+            return;
+        }
+
+        if (interactionMode === "move") {
+            if (hit) {
+                // Tapping another object switches the selection; tapping the
+                // selected object again cancels it. This is especially useful
+                // for small unit sprites on touch screens.
+                if (movingItem) movingItem.node.alpha = 1;
+                if (movingItem === hit) {
+                    movingItem = null;
+                    setStatus("Move selection cleared. Tap a unit or building to select it.");
+                    return;
+                }
+                movingItem = hit;
+                movingItem.node.alpha = 0.55;
+                const kind = hit.def.type === "u" ? "unit" : "building";
+                setStatus("Selected " + hit.def.name + " (" + kind + "). Tap an empty tile to move it.");
+                return;
+            }
+            if (movingItem) {
+                const target = tileTargetAt(wx, wy);
+                const x = target.x, y = target.y;
+                if (x < 0 || y < 0 || x + movingItem.w > MAP_SIZE || y + movingItem.h > MAP_SIZE) {
+                    setStatus("That destination is outside the village.", true);
+                    return;
+                }
+                if (placed.some(p => p !== movingItem && x < p.x + p.w && x + movingItem.w > p.x && y < p.y + p.h && y + movingItem.h > p.y)) {
+                    setStatus("That space is occupied. Choose an empty area.", true);
+                    return;
+                }
+                const item = movingItem;
+                gathering.cancel([item]);
+                item.node.alpha = 1;
+                movingItem = null;
+                const walkAnimation = item.def.type === "u"
+                    ? () => animateUnitMove(item, x, y, target.offsetX, target.offsetY)
+                    : null;
+                await runCommand("Moving " + item.def.name + "…", [["move", item.x, item.y, Number(item.item[0]), x, y, 0, townId, "MouseUsed"]], walkAnimation);
+                return;
+            }
+            setStatus("Choose a unit or building, then tap an empty destination tile.");
+            return;
+        }
+
+        if (interactionMode === "workers") {
+            const isWorker = item => item?.def?.type === "u" &&
+                String(item.def.groups || "").split(/\s+/).includes("worker");
+            const isWorkplace = item => item?.def?.type === "b" &&
+                Number(item.def.unit_capacity || 0) > 0 &&
+                [121, 122, 123, 124, 125, 126, 127, 128].includes(Number(item.def.subcat_functional));
+            const storedWorkers = item => Array.isArray(item?.item?.[6]) ? item.item[6] : [];
+
+            if (selectedWorker) {
+                if (!isWorkplace(hit)) {
+                    setStatus("Select a farm, ranch, mine, mill, or resource node.", true);
+                    return;
+                }
+                const assigned = storedWorkers(hit);
+                const capacity = Number(hit.def.unit_capacity || 0);
+                if (assigned.length >= capacity) {
+                    setStatus(hit.def.name + " is full (" + assigned.length + "/" + capacity + ").", true);
+                    return;
+                }
+                const worker = selectedWorker;
+                selectedWorker = null;
+                await runCommand("Assigning villager to " + hit.def.name + "…", [["push_unit", worker.x, worker.y, Number(worker.item[0]), hit.x, hit.y, townId]]);
+                return;
+            }
+
+            if (isWorker(hit)) {
+                selectedWorker = hit;
+                setStatus("Selected Villager. Tap a farm, ranch, mine, or mill to assign it.");
+                return;
+            }
+
+            // Town Hall's config explicitly lists unit 500 in its "trains" field.
+            // The existing buy command creates the trained unit and charges its food cost.
+            if (hit?.def?.type === "b" && Number(hit.def.subcat_functional) === 135) {
+                const trainIds = String(hit.def.trains || "").split(/[;,\s]+/).map(Number).filter(Boolean);
+                const villagerId = trainIds.find(id => itemDefs.get(id)?.groups?.split(/\s+/).includes("worker"));
+                if (!villagerId) {
+                    setStatus(hit.def.name + " has no configured worker training option.", true);
+                    return;
+                }
+                const villagerDef = itemDefs.get(villagerId);
+                const foodCost = Number(villagerDef.cost || 0);
+                if (Number(map.food) < foodCost) {
+                    setStatus("Training a villager costs " + foodCost + " food; you have " + Number(map.food) + ".", true);
+                    return;
+                }
+                if (!hasHousingFor(villagerDef)) return;
+                const freeTile = findFreeTile(hit.x, hit.y, hit.w, hit.h, placed);
+                if (!freeTile) {
+                    setStatus("No free tile near the Town Hall to place a villager.", true);
+                    return;
+                }
+                await runCommand("Training Villager I…", [["buy", villagerId, freeTile.x, freeTile.y, 0, townId, 0, 1, villagerDef.type]]);
+                return;
+            }
+
+            if (isWorkplace(hit)) {
+                const assigned = storedWorkers(hit);
+                const workerId = assigned.find(id => {
+                    const def = itemDefs.get(Number(id));
+                    return def?.type === "u" && String(def.groups || "").split(/\s+/).includes("worker");
+                });
+                if (workerId === undefined) {
+                    setStatus(hit.def.name + " has no assigned villagers.");
+                    return;
+                }
+                const freeTile = findFreeTile(hit.x, hit.y, hit.w, hit.h, placed);
+                if (!freeTile) {
+                    setStatus("No free tile nearby to place the villager.", true);
+                    return;
+                }
+                await runCommand("Removing villager from " + hit.def.name + "…", [["pop_unit", hit.x, hit.y, townId, Number(workerId), freeTile.x, freeTile.y, 0]]);
+                return;
+            }
+            setStatus("Tap a Villager to assign it, or tap a staffed resource building to remove a villager.");
+            return;
+        }
+
+        if (interactionMode === "remove") {
+            if (hit) removeItem(hit);
+            return;
+        }
+
+        if (interactionMode === "collect") {
+            if (!hit) return;
+            if (Number(hit.def.collect) <= 0) {
+                setStatus(hit.def.name + " has no direct resource collection.", true);
+                return;
+            }
+            if (isGatherable(hit.def)) {
+                setStatus("Send a Villager to harvest " + hit.def.name + ".", true);
+                return;
+            }
+            if (isProducer(hit.def)) {
+                if (stateOf(hit).ready) await collectFrom(hit);
+                else setStatus(hit.def.name + " is not ready yet.", true);
+                return;
+            }
+            await runCommand("Collecting from " + hit.def.name + "…", [["collect_new", hit.x, hit.y, townId, Number(hit.item[0]), 0, 1, 0]]);
+            return;
+        }
+
+        if (squareMode) return;
+        // Villagers selected + tap a tree, stone or gold = queue it for harvesting.
+        if (hit && isGatherable(hit.def) && selection.some(isVillager)) {
+            if (!gathering.order(selection, hit)) setStatus("Your villagers' work queue is full.", true);
+            return;
+        }
+        if (hit?.def?.type === "u") {
+            // Own units selected + tap an enemy = attack it (original behaviour).
+            if (combat.isEnemy(hit)) {
+                gathering.cancel(selection);
+                const n = selection.length ? combat.orderAttack(selection, hit) : 0;
+                if (n) {
+                    highlightedItem = hit;
+                    drawRings();
+                    setStatus(n + (n > 1 ? " units attack " : " unit attacks ") + hit.def.name + ".");
+                    return;
+                }
+                setSelection([]); showBottomPanel(hit); return;
+            }
+            setSelection([hit]); showBottomPanel(hit); return;
+        }
+        if (!hit && selection.length) {
+            const target = tileTargetAt(wx, wy);
+            await moveSelection(target.x, target.y, target.offsetX, target.offsetY);
+            return;
+        }
+        // Villagers selected + tap a farm, mill or mine = they go in to work.
+        if (hit && isProducer(hit.def) && selection.some(isVillager)) { await sendWorkers(selection.filter(isVillager), hit); return; }
+        setSelection([]);
+        if (!hit) { closeBottomPanel(); return; }
+        showBottomPanel(hit);
+        if (isProducer(hit.def)) {
+            const state = stateOf(hit);
+            if (state.ready) await collectFrom(hit);
+            else if (state.needsChoice) openWorkTimes(hit);
+        }
+    });
+
+    // Parchment info plaque, like the original unit and building tooltips.
+    function showInfo(hit) {
+        const def = hit.def;
+        const isUnit = def.type === "u";
+        const main = document.createElement("div");
+        main.className = "info-main";
+        const thumb = document.createElement("img");
+        thumb.className = "info-thumb";
+        thumb.alt = "";
+        thumb.src = thumbUrl(def);
+        thumb.onerror = () => thumb.remove();
+        const text = document.createElement("div");
+        const title = document.createElement("div");
+        title.className = "info-title";
+        title.textContent = def.name;
+        const sub = document.createElement("div");
+        sub.className = "info-sub";
+        sub.textContent = isUnit ? `Unit · tile ${hit.x},${hit.y}` : `Building · ${hit.w}×${hit.h} · tile ${hit.x},${hit.y}`;
+        text.append(title, sub);
+        main.append(thumb, text);
+        const stats = document.createElement("div");
+        stats.className = "info-stats";
+        for (const [label, key] of [["HP", "life"], ["ATTACK", "attack"], ["DEFENSE", "defense"]]) {
+            const value = Number(def[key]);
+            if (!value) continue;
+            const box = document.createElement("span");
+            const b = document.createElement("b");
+            b.textContent = value.toLocaleString();
+            const small = document.createElement("small");
+            small.textContent = label;
+            box.append(b, small);
+            stats.appendChild(box);
+        }
+        tip.replaceChildren(main);
+        if (stats.childElementCount) tip.appendChild(stats);
+    }
+
+    function thumbUrl(def) {
+        // Use the PNG exported from the original SWF, never a CDN thumbnail or CSS substitute.
+        return SPRITES + encodeURIComponent(def.img_name) + "/1.png";
+    }
+
+    const friendsPanel = document.getElementById("friends-panel");
+    const bottomPanel = document.getElementById("bottom-panel");
+    const bottomPanelContent = document.getElementById("bottom-panel-content");
+    const bottomPanelArt = document.getElementById("bottom-panel-art");
+    function syncBottomUiScale() {
+        const scale = Math.min(1, window.innerWidth / 760);
+        document.documentElement.style.setProperty("--ui-scale", String(scale));
+        document.getElementById("bottom-ui-lane").style.setProperty("--ui-scale", String(scale));
+    }
+    syncBottomUiScale();
+    window.addEventListener("resize", syncBottomUiScale);
+    // Friends strip: the original shows six cards 88 px apart (FriendsWindow.maxFriends / thumbWidth); a slot
+    // without a friend is an ADD ALLY card. Hovering scales a card 1.1x and nudges it by (-4, -5.4)
+    // (FriendButton.mouseOver); pressing it opens the invite flow, which this client does not have yet.
+    // Touch screens have no hover, so a press (or long press) shows the same raised state.
+    const allyHost = document.getElementById("friends-panel-content");
+    for (let i = 0; i < 6; i++) {
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "ally-card";
+        card.style.left = (37 + 88 * i) + "px";
+        card.setAttribute("aria-label", "Add ally (friends are not available yet)");
+        const art = document.createElement("img");
+        art.src = "assets/ui/ally_add_card.png";
+        art.alt = "";
+        art.draggable = false;
+        card.appendChild(art);
+        const raise = on => card.classList.toggle("hot", on);
+        card.addEventListener("pointerenter", () => raise(true));
+        card.addEventListener("pointerleave", () => raise(false));
+        card.addEventListener("pointerdown", () => raise(true));
+        card.addEventListener("pointerup", () => { if (card.matches(":not(:hover)")) raise(false); });
+        card.addEventListener("pointercancel", () => raise(false));
+        card.addEventListener("contextmenu", e => e.preventDefault());
+        card.addEventListener("click", () => setStatus("Inviting allies is not available yet."));
+        allyHost.appendChild(card);
+    }
+    // The selection panel slides over the strip; keep the cards from catching taps underneath it.
+    new MutationObserver(() => friendsPanel.classList.toggle("covered", bottomPanel.classList.contains("is-active")))
+        .observe(bottomPanel, { attributes: true, attributeFilter: ["class"] });
+
+    function closeBottomPanel() {
+        selectedPanelItem = null;
+        highlightedItem = null;
+        drawRings();
+        bottomPanelState = "friends";
+        bottomPanel.classList.remove("is-active");
+        bottomPanelArt.removeAttribute("src");
+        bottomPanelContent.replaceChildren();
+    }
+    function openFriendsPanel() { closeBottomPanel(); }
+
+    function panelAction(label, onClick, icon = null) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "bottom-action";
+        if (icon) {
+            const image = document.createElement("img");
+            image.src = "assets/ui/" + icon + ".png";
+            image.alt = "";
+            button.appendChild(image);
+        }
+        const text = document.createElement("span");
+        text.textContent = label;
+        button.appendChild(text);
+        if (onClick) button.onclick = onClick;
+        return button;
+    }
+
+    function contextualPanelAsset(hit) {
+        const id = Number(hit.def.id), fn = Number(hit.def.subcat_functional);
+        if ([1233,1255,1394].includes(id)) return "panel_dragon_nest";
+        if (fn === 135) return "panel_townhall";
+        if ([121,122,123,124,138].includes(fn)) return "panel_farm";
+        if ([231,311,321,331,341,133].includes(fn)) return "panel_barracks";
+        return "panel_house";
+    }
+    // ---- Selection panel -------------------------------------------------------------------------------
+    // Built from clean pieces of the original EP_*_MC panels (tools/export_panels.py): frame, buttons and stat
+    // icons are original art; the thumbnail, name, stats and HP are drawn here. Positions come from the SWF
+    // (client/assets/ui/panels/layout.json), in the panel's own coordinates.
+    const PANELS = "assets/ui/panels/";
+    const THUMBS = "/default01.static.socialpointgames.com/static/socialempires/buildingthumbs/";
+    let panelLayout = null;
+    fetch(PANELS + "layout.json").then(r => r.json()).then(j => { panelLayout = j; }).catch(() => {});
+    const RESOURCE_ICON = { w: "ico_wood", f: "ico_food", s: "ico_stone", g: "ico_gold", c: "ico_cash" };
+    const panelKind = asset => ({ panel_townhall: "townhall", panel_farm: "farm", panel_barracks: "barracks", panel_dragon_nest: "nest" }[asset] || "house");
+
+    function pEl(tag, cls, x, y, parent = bottomPanelContent) {
+        const el = document.createElement(tag);
+        el.className = cls;
+        el.style.left = x + "px";
+        el.style.top = y + "px";
+        parent.appendChild(el);
+        return el;
+    }
+    function pImg(src, cls, x, y, w, h) {
+        const img = pEl("img", cls, x, y);
+        img.alt = "";
+        if (w) img.style.width = w + "px";
+        if (h) img.style.height = h + "px";
+        img.src = src;
+        return img;
+    }
+    function thumbImage(def, cls, x, y, size) {
+        const img = pImg(THUMBS + encodeURIComponent(def.img_name) + ".jpg", cls, x, y, size, size);
+        img.alt = def.name;
+        // Fall back to the exported sprite if a thumbnail is missing.
+        img.onerror = () => {
+            img.onerror = () => img.remove();
+            img.src = SPRITES + encodeURIComponent(def.img_name) + "/" + Math.min(UNIT_IDLE_FRAME, manifest[def.img_name]?.frames || 1) + ".png";
+            img.style.objectFit = "contain";
+        };
+        return img;
+    }
+    function panelButton(key, layout, label, onClick) {
+        const b = layout.buttons[key];
+        const btn = pEl("button", "bp-btn", b.left, b.top);
+        btn.type = "button";
+        btn.style.width = b.width + "px";
+        btn.style.height = b.height + "px";
+        btn.style.backgroundImage = `url("${PANELS}btn_${key}.png")`;
+        btn.setAttribute("aria-label", label);
+        btn.title = onClick ? label : label + " (not available yet)";
+        if (onClick) btn.onclick = onClick; else btn.disabled = true;
+        return btn;
+    }
+
+    function startMove(hit) {
+        if (movingItem) movingItem.node.alpha = 1;
+        buildChoice = null; store.hidden = true; selectedWorker = null;
+        interactionMode = "move"; movingItem = hit; hit.node.alpha = 0.55;
+        setModeButtons(); closeBottomPanel();
+        setStatus("Selected " + hit.def.name + ". Tap an empty tile to move it.");
+    }
+
+    // ---- Training panel (original EP_SelfBarracksBuilding / EP_NewBarracksMC) ----------------------
+    // Art is exported by tools/export_train_panel.py; positions are in style.css (.tp-*).
+    const TRAIN = "assets/ui/train/";
+    const FOOD_PER_GOLD_INTRAINING = 2;   // original Config
+    const clockText = seconds => {
+        const two = n => String(n).padStart(2, "0"), h = Math.floor(seconds / 3600);
+        return (h > 0 ? h + ":" : "") + two(Math.floor(seconds % 3600 / 60)) + ":" + two(seconds % 60);
+    };
+    // What the original's building panels share: portrait, name, HP, tools menu and upgrade arrow.
+    function panelKit(hit) {
+        const def = hit.def, num = v => Number(v) || 0;
+        const add = (tag, cls, parent) => {
+            const el = document.createElement(tag);
+            el.className = cls;
+            (parent || bottomPanelContent).appendChild(el);
+            return el;
+        };
+        const art = (name, cls, parent) => {
+            const img = add("img", "tp-" + cls, parent);
+            img.src = TRAIN + name + ".png"; img.alt = "";
+            return img;
+        };
+        const text = (cls, value, parent) => Object.assign(add("div", "tp-" + cls, parent), { textContent: value });
+        const button = (cls, label, onClick, parent) => {
+            const b = add("button", "tp-" + cls, parent);
+            b.type = "button";
+            b.setAttribute("aria-label", label);
+            b.title = onClick ? label : label + " (not available yet)";
+            if (onClick) b.onclick = onClick; else b.disabled = true;
+            return b;
+        };
+
+        thumbImage(def, "tp-portrait", 4.5, 31.45, 90);
+        art("portrait_frame", "portrait-frame");
+        text("name", def.name);
+        const maxLife = num(def.life), health = Math.max(0, Math.min(maxLife, num(hit.health ?? maxLife)));
+        const hpBar = add("img", "tp-hp-bar"); hpBar.src = PANELS + "hp_bar.png"; hpBar.alt = "";
+        const lost = add("div", "tp-hp-lost");
+        const lostW = Math.round(82 * (1 - (maxLife ? health / maxLife : 1)));
+        lost.style.width = lostW + "px";
+        lost.style.left = (93 - lostW) + "px";
+        text("hp", `${health}/${maxLife}`);
+        const menu = add("div", "tp-menu");
+        menu.hidden = true;
+        art("menu", "menu-back", menu);
+        button("menu-move", "Move", () => startMove(hit), menu);
+        button("menu-rotate", "Rotate", null, menu);
+        button("menu-store", "Store", null, menu);
+        text("lbl-move", "MOVE", menu);
+        text("lbl-rotate", "ROTATE", menu);
+        const tools = button("tools", "Tools", () => {
+            menu.hidden = !menu.hidden;
+            tools.setAttribute("aria-expanded", String(!menu.hidden));
+        });
+        tools.setAttribute("aria-expanded", "false");
+        if (num(def.upgrades_to) > 0) text("lbl-upgrade", "Upgrade", button("upgrade", "Upgrade", null));
+        return { add, art, text, button };
+    }
+
+    function showTrainPanel(hit, unitDef) {
+        const def = hit.def, num = v => Number(v) || 0;
+        const { add, art, text, button } = panelKit(hit);
+
+        // Cost: the unit's own price, plus twice that in food for soldiers. Villagers only cost their food.
+        const cost = num(unitDef.cost), costType = unitDef.cost_type || "f";
+        const peasant = String(unitDef.groups || "").includes("worker");
+        const food = peasant ? 0 : Math.ceil(cost * FOOD_PER_GOLD_INTRAINING);
+        const stock = type => num(type === "w" ? map.wood : type === "s" ? map.stone : type === "g" ? map.coins : type === "c" ? info.playerInfo.cash : map.food);
+        const train = async () => {
+            if (busy || !hasHousingFor(unitDef)) return;
+            const short = stock(costType) < cost + (costType === "f" ? food : 0) || stock("f") < food;
+            if (short) { setStatus("Not enough resources to train " + unitDef.name + ".", true); return; }
+            const free = findFreeTile(hit.x, hit.y, hit.w, hit.h, placed);
+            if (!free) { setStatus("No free tile near this building.", true); return; }
+            await runCommand("Training " + unitDef.name + "…", [["buy", Number(unitDef.id), free.x, free.y, 0, townId, 0, 1, unitDef.type, food]]);
+        };
+
+        text("unit-name", unitDef.name);
+        art("unit_back", "unit-back");
+        thumbImage(unitDef, "tp-unit-thumb", 107.5, 33, 64);
+        art("unit_frame", "unit-frame");
+        button("unit", "Train " + unitDef.name, train);
+
+        const box = button("cost", "Train " + unitDef.name, train);
+        if (!peasant) {
+            const icon = add("img", "tp-price-icon", box); icon.src = "assets/ui/" + (RESOURCE_ICON[costType] || "ico_gold") + ".png"; icon.alt = "";
+            text("price", String(cost), box);
+        }
+        art("cost_food", "food-icon", box);
+        text("food", String(peasant ? cost : food), box);
+        art("clock", "clock", box);
+        // This game's config has no training times, so units appear at once and the queue stays empty.
+        text("time", clockText(num(unitDef.training_time)), box);
+
+        const speedup = button("speedup", "Speed up", null);
+        art("cash", "cash", speedup);
+        text("speedup-cost", "00", speedup);
+        for (let i = 0; i < 5; i++) art("queue_slot", "slot").style.left = (289 + 38.35 * i) + "px";
+
+    }
+
+    // ---- Farms, mills and mines (produce.js; original EP_SelfResourceBuilding / EP_Farm_MC) -----
+    const PRODUCTION = "assets/ui/production/";
+    const variableIds = new Set([].concat(config.globals?.COLLECT_VARIABLE_IDS || []).map(Number));
+    const stateOf = entry => productionState(entry, variableIds);
+    const resourceIcon = def => "assets/ui/" + (RESOURCE_ICON[def.collect_type] || "ico_gold") + ".png";
+    let panelTick = null;   // refreshes the open production panel's progress bar
+
+    function showProductionPanel(hit) {
+        const def = hit.def, kit = panelKit(hit);
+        const { add, art, text, button } = kit;
+        const produced = (name, cls, parent) => { const img = art("bar_back", cls, parent); img.src = PRODUCTION + name + ".png"; return img; };
+        const state = stateOf(hit);
+
+        const earns = add("div", "tp-earns");
+        earns.textContent = "Earns:";
+        const icon = add("img", "tp-earns-icon"); icon.src = resourceIcon(def); icon.alt = RESOURCE_NAME[def.collect_type];
+        text("earns-value", String(state.workers ? state.amount : earnings(def, 1)));
+        if (isFarm(def)) text("replant", `Replant: ${replantCost(def)} wood`);
+
+        const barBack = produced("bar_back", "bar-back"), fill = produced("bar_fill", "bar-fill");
+        const percent = text("percent", ""), left = text("time-left", "");
+        const speedup = button("hurry", "Speed up", null);
+        speedup.textContent = "Speed Up";
+        const main = button("work", "", null);
+        const update = () => {
+            const now = stateOf(hit);
+            const busyBar = now.working;
+            for (const el of [barBack, fill, percent, left]) el.hidden = !busyBar;
+            fill.style.clipPath = `inset(0 ${(100 * (1 - now.progress)).toFixed(1)}% 0 0)`;
+            percent.textContent = Math.floor(100 * now.progress) + "%";
+            left.textContent = now.ready ? "Ready!" : durationText(now.duration - now.elapsed);
+            speedup.hidden = !busyBar || now.ready;
+            main.hidden = !(now.ready || now.needsChoice);
+            main.textContent = now.ready ? "Collect" : "Choose time";
+            main.disabled = false; main.title = main.textContent;
+        };
+        main.onclick = () => stateOf(hit).ready ? collectFrom(hit) : openWorkTimes(hit);
+        update();
+        panelTick = update;
+
+        // Villagers inside: tap one to send them back out.
+        const inside = workersOf(hit);
+        for (let i = 0; i < state.capacity; i++) {
+            const x = 275.9 + (i % 3) * 42.4, y = 33.95 + Math.floor(i / 3) * 42.4;
+            const slot = button("worker", inside[i] ? "Take this villager out" : "Free place", inside[i] ? () => removeWorker(hit, inside[i]) : null);
+            slot.title = inside[i] ? "Take this villager out" : "Free place";
+            slot.style.left = x + "px"; slot.style.top = y + "px";
+            if (inside[i] && itemDefs.get(inside[i])) {
+                const face = document.createElement("img");
+                face.src = THUMBS + encodeURIComponent(itemDefs.get(inside[i]).img_name) + ".jpg"; face.alt = "";
+                slot.appendChild(face);
+            }
+        }
+        text("capacity", `Workers ${inside.length}/${state.capacity}`);
+        if (!inside.length) text("tip", "Select villagers, then tap this building.");
+    }
+
+    function collectFrom(hit) {
+        const def = hit.def, state = stateOf(hit);
+        if (busy || !state.ready) return;
+        const lost = isFarm(def) && Number(map.wood) < replantCost(def);
+        closeBottomPanel();
+        return runCommand("Collecting from " + def.name + "…", [["h5_collect", hit.x, hit.y, townId, Number(hit.item[0])]]).then(() => {
+            if (lost) setStatus("Not enough wood to replant: the " + def.name + " is gone.", true);
+            else setStatus("+" + state.amount + " " + RESOURCE_NAME[def.collect_type]);
+            const again = placed.find(p => p.x === hit.x && p.y === hit.y && Number(p.item[0]) === Number(hit.item[0]));
+            if (again) showBottomPanel(again);
+        });
+    }
+
+    async function reopenAt(hit) {
+        const again = placed.find(p => p.x === hit.x && p.y === hit.y && Number(p.item[0]) === Number(hit.item[0]));
+        if (again) showBottomPanel(again);
+    }
+
+    async function removeWorker(hit, workerId) {
+        if (busy) return;
+        const free = findFreeTile(hit.x, hit.y, hit.w, hit.h, placed);
+        if (!free) { setStatus("No free tile near this building.", true); return; }
+        await runCommand("Removing villager…", [["pop_unit", hit.x, hit.y, townId, workerId, free.x, free.y, 0]]);
+        await reopenAt(hit);
+    }
+
+    // Selected villagers walk up to the building and go inside, as far as there is room.
+    async function sendWorkers(villagers, hit) {
+        const room = Number(hit.def.unit_capacity) - workersOf(hit).length - (hit.incoming || 0);
+        if (room <= 0) { setStatus(hit.def.name + " is full.", true); setSelection([]); showBottomPanel(hit); return; }
+        const taken = new Set(), going = [];
+        for (const u of villagers.slice(0, room)) {
+            const spot = findFreeTile(hit.x, hit.y, hit.w, hit.h, placed.concat([...taken].map(t => ({ x: t.x, y: t.y, w: 1, h: 1 }))));
+            if (!spot) break;
+            taken.add(spot);
+            going.push({ u, from: { x: u.x, y: u.y }, spot });
+        }
+        if (!going.length) { setStatus("No free tile near this building.", true); return; }
+        gathering.cancel(going.map(g => g.u));
+        setSelection([]);
+        hit.incoming = (hit.incoming || 0) + going.length;
+        const moves = going.map(g => ["move", g.from.x, g.from.y, Number(g.u.item[0]), g.spot.x, g.spot.y, 0, townId, "MouseUsed"]);
+        api.sendCommands(moves).catch(error => setStatus("Could not save: " + error.message, true));
+        const walks = going.map(g => {
+            const walk = animateUnitMove(g.u, g.spot.x, g.spot.y);
+            g.token = g.u.walkToken;
+            return walk;
+        });
+        await Promise.all(walks);
+        hit.incoming -= going.length;
+        // Anyone who was given another order on the way stays outside.
+        const arrived = going.filter(g => !g.u.node.destroyed && g.u.walkToken === g.token && g.u.x === g.spot.x && g.u.y === g.spot.y);
+        if (!arrived.length) return;
+        await runCommand("Going to work…", arrived.map(g => ["push_unit", g.spot.x, g.spot.y, Number(g.u.item[0]), hit.x, hit.y, townId]));
+        await reopenAt(hit);
+    }
+
+    // The original "how long should they work?" window (PopupCollect).
+    function openWorkTimes(hit) {
+        closeWorkTimes();
+        const def = hit.def, workers = workersOf(hit).length;
+        const titles = { g: ["Some gold", "Gold", "More gold", "Lots of gold"], f: ["Some food", "Food", "More food", "Lots of food"],
+            w: ["Some wood", "Wood", "More wood", "Lots of wood"], s: ["Some stone", "Stone", "More stone", "Lots of stone"] };
+        const el = (tag, cls, parent, value) => {
+            const node = document.createElement(tag); node.className = cls;
+            if (value !== undefined) node.textContent = value;
+            parent.appendChild(node); return node;
+        };
+        const cover = el("div", "wt-cover", document.body); cover.id = "work-times";
+        const box = el("div", "wt-box", cover);
+        el("h2", "", box, "How long should they work?");
+        const close = el("button", "wt-close", box, "✕"); close.type = "button"; close.setAttribute("aria-label", "Close");
+        close.onclick = closeWorkTimes;
+        const grid = el("div", "wt-grid", box);
+        COLLECT_SECONDS.forEach((seconds, i) => {
+            const card = el("div", "wt-card", grid);
+            el("strong", "", card, titles[def.collect_type][i]);
+            const photo = el("img", "wt-photo", card); photo.src = PRODUCTION + `collect_${def.collect_type}${i}.jpg`; photo.alt = "";
+            el("span", "wt-time", card, "Time: " + durationText(seconds));
+            const gain = el("span", "wt-gain", card, "+" + earnings(def, workers, COLLECT_MULTIPLIER[i]) + " ");
+            const icon = el("img", "", gain); icon.src = resourceIcon(def); icon.alt = RESOURCE_NAME[def.collect_type];
+            const pick = el("button", "wt-select", card, "Select"); pick.type = "button";
+            pick.onclick = async () => {
+                if (busy) return;
+                closeWorkTimes();
+                await runCommand("Starting work…", [["h5_activate", hit.x, hit.y, townId, Number(hit.item[0]), i + 1]]);
+                await reopenAt(hit);
+            };
+        });
+        cover.onclick = e => { if (e.target === cover) closeWorkTimes(); };
+    }
+    function closeWorkTimes() { document.getElementById("work-times")?.remove(); }
+
+    // Bubbles above the roofs: the resource when ready, "zZ" when waiting for a work time.
+    const bubbles = new PIXI.Container();
+    world.addChild(bubbles);
+    let bubbleClock = 0, bubbleKey = "";
+    let bubbleArt = null;
+    Promise.all(["bubble", "zz"].map(n => PIXI.Assets.load(PRODUCTION + n + ".png"))
+        .concat(["ico_gold", "ico_food", "ico_wood", "ico_stone"].map(n => PIXI.Assets.load("assets/ui/" + n + ".png"))))
+        .then(([bubble, zz, g, f, w, st]) => { bubbleArt = { bubble, zz, g, f, w, s: st }; bubbleKey = ""; });
+    app.ticker.add(t => {
+        bubbleClock += t.deltaMS;
+        if (bubbleClock < 500) return;
+        bubbleClock = 0;
+        if (panelTick && selectedPanelItem && isProducer(selectedPanelItem.def)) panelTick();
+        if (!bubbleArt) return;
+        const show = [];
+        for (const p of placed) {
+            if (!isProducer(p.def)) continue;
+            const state = stateOf(p);
+            if (state.ready || state.needsChoice) show.push([p, state.ready ? p.def.collect_type : "zz"]);
+        }
+        const key = show.map(([p, k]) => p.x + "," + p.y + k).join(";");
+        if (key === bubbleKey) return;
+        bubbleKey = key;
+        for (const child of bubbles.removeChildren()) child.destroy({ children: true });
+        for (const [p, kind] of show) {
+            const c = tileCenter(p.x + (p.w - 1) / 2, p.y + (p.h - 1) / 2);
+            const node = new PIXI.Container();
+            const back = new PIXI.Sprite(bubbleArt.bubble);
+            back.anchor.set(0.5, 1); back.scale.set(0.5);
+            const icon = new PIXI.Sprite(bubbleArt[kind]);
+            icon.anchor.set(0.5); icon.position.set(0, -34);
+            icon.scale.set(Math.min(44 / icon.texture.width, 36 / icon.texture.height));
+            node.addChild(back, icon);
+            node.position.set(c.x, c.y - TILE_H * 2);
+            bubbles.addChild(node);
+        }
+    });
+
+    // Remove tool (original Base.bulldozeBuilding): sells for a twentieth of the price, nothing for
+    // cash items. Units and the Town Hall stay; villagers inside step out first.
+    const DIVISOR_SELL = 20;
+    function removeItem(hit) {
+        const def = hit.def;
+        if (busy || def.type === "u") return;
+        if (Number(def.subcat_functional) === 135) { setStatus("The Town Hall can't be removed.", true); return; }
+        const run = async () => {
+            if (busy || !placed.includes(hit)) return;
+            const commands = [], taken = [];
+            for (const id of isProducer(def) ? workersOf(hit) : []) {
+                const free = findFreeTile(hit.x, hit.y, hit.w, hit.h, placed.concat(taken));
+                if (!free) { setStatus("No free tile for the villagers inside.", true); return; }
+                taken.push({ x: free.x, y: free.y, w: 1, h: 1 });
+                commands.push(["pop_unit", hit.x, hit.y, townId, id, free.x, free.y, 0]);
+            }
+            commands.push(["sell", hit.x, hit.y, Number(hit.item[0]), townId, 0, "BULLDOZE"]);
+            await runCommand("Removing " + def.name + "…", commands);
+        };
+        const cost = Number(def.cost) || 0;
+        if (cost <= 0) { run(); return; }
+        const refund = def.cost_type === "c" ? 0 : Math.floor(cost / DIVISOR_SELL);
+        const name = { g: "gold", w: "wood", s: "stone", f: "food", c: "cash" }[def.cost_type] || "resources";
+        confirmBox(`Sell ${def.name} for ${refund} ${name}?`, run);
+    }
+    function confirmBox(message, onYes) {
+        document.getElementById("confirm-box")?.remove();
+        const el = (tag, cls, parent, text) => parent.appendChild(Object.assign(document.createElement(tag), { className: cls, textContent: text || "" }));
+        const cover = el("div", "wt-cover", document.body); cover.id = "confirm-box";
+        const box = el("div", "wt-box confirm", cover);
+        el("h2", "", box, message);
+        const row = el("div", "wt-grid", box);
+        const yes = el("button", "wt-select", row, "Yes"), no = el("button", "wt-select no", row, "No");
+        yes.type = no.type = "button";
+        yes.onclick = () => { cover.remove(); onYes(); };
+        no.onclick = () => cover.remove();
+    }
+
+    function showBottomPanel(hit) {
+        if (!panelLayout) return;
+        selectedPanelItem = hit;
+        highlightedItem = hit;
+        drawRings();
+        bottomPanelState = "building"; bottomPanel.classList.add("is-active");
+        bottomPanel.dataset.state = bottomPanelState; bottomPanelContent.replaceChildren();
+        const def = hit.def, isUnit = def.type === "u";
+        panelTick = null;
+        if (isProducer(def)) { showProductionPanel(hit); return; }
+        const isResource = !isUnit && Number(def.collect) > 0;
+        const kind = isUnit ? "house" : panelKind(contextualPanelAsset(hit));
+        const L = panelLayout.panels[kind], P = L.parts;
+        const num = v => Number(v) || 0;
+
+        // Town Hall and barracks use the original training panel instead of the stats panel.
+        const trainIds = String(def.trains || "").split(/[;,\s]+/).map(Number).filter(Boolean);
+        const trainDef = trainIds.map(id => itemDefs.get(id)).find(Boolean);
+        if ((kind === "townhall" || kind === "barracks") && trainDef) { showTrainPanel(hit, trainDef); return; }
+
+        // Portrait: original 90x90 thumbnail under the frame, then the frame art.
+        const [px, py] = P.mcImageSelected;
+        thumbImage(def, "bp-thumb", px, py, 90);
+        pImg(PANELS + L.art, "bp-art", L.left, L.top);
+
+        // Name, one line, upper case like the original.
+        const name = pEl("div", "bp-name", P.txNombre[0], P.txNombre[1]);
+        name.textContent = def.name;
+
+        // HP under the portrait.
+        if (!isResource && num(def.life) > 0) {
+            const [hx, hy] = P.mcVida;
+            // Original RecuadroInfo: green bar, with a red "lost life" part of (1 - health/maxLife) that
+            // grows from the right. There is no damage system yet, so health is always full.
+            const maxLife = num(def.life), health = Math.max(0, Math.min(maxLife, num(hit.health ?? maxLife)));
+            pImg(PANELS + "hp_bar.png", "bp-hp-bar", hx, hy);
+            const lostW = Math.round(80 * (1 - health / maxLife));
+            if (lostW > 0) {
+                const lost = pEl("div", "bp-hp-lost", hx + 81 - lostW, hy + 1);
+                lost.style.width = lostW + "px";
+            }
+            const hp = pEl("div", "bp-hp", hx, hy + 13);
+            hp.textContent = `${health}/${maxLife}`;
+        }
+
+        // Stats: only values the item really has. Sword = attack, hourglass = attack interval,
+        // target = range, villager = population it houses.
+        // Units always show the four combat stats of the original unit panel (attack, attack
+        // delay, range, speed) and nothing else: no defense, no population.
+        const stats = isUnit ? [
+            ["attack", num(def.attack), "Attack"],
+            ["interval", num(def.attack_interval), "Attack delay"],
+            ["range", num(def.attack_range), "Range"],
+            ["speed", num(def.velocity), "Speed"],
+        ] : isResource ? [] : [
+            ["attack", num(def.attack), "Attack"],
+            ["interval", num(def.attack_interval), "Attack interval"],
+            ["range", num(def.attack_range), "Range"],
+            ["pop", num(def.population), "Housing"],
+        ].filter(st => st[1] > 0);
+        const row1 = P.mcAttack[1], row2 = (P.mcRange || P.mcPop || [0, row1 + 26])[1];
+        const slots = [[100, row1], [168, row1], [100, row2], [168, row2]];
+        stats.slice(0, 4).forEach(([key, value, title], i) => {
+            const [sx, sy] = slots[i];
+            const icon = pImg(PANELS + "icon_" + key + ".png", "bp-icon", sx, sy);
+            icon.title = title;
+            const t = pEl("div", "bp-stat", sx + 23, sy + 3);
+            t.textContent = value;
+            t.title = title;
+        });
+
+        // Buttons from the original panel. Move works; the others wait for their game systems.
+        const moveThis = () => startMove(hit);
+        // Units have no Move, Flip or Store buttons (they are moved by clicking, like the original).
+        if (!isUnit) {
+            panelButton("move", panelLayout, "Move", moveThis);
+            panelButton("flip", panelLayout, "Flip", null);
+            panelButton("store", panelLayout, "Store", null);
+        }
+        if (num(def.upgrades_to) > 0) panelButton("upgrade", panelLayout, "Upgrade", null);
+
+        // Resource buildings: what they earn and who works there.
+        if (num(def.collect) > 0 && !isUnit && !isGatherable(def)) {
+            const [ex, ey] = kind === "farm" ? (P.earns || [109, 45.5]) : slots[Math.min(stats.length, 3)];
+            const earns = pEl("div", "bp-earns", kind === "farm" ? ex : ex + 1, kind === "farm" ? ey : ey + 1);
+            earns.title = "Produces";
+            if (kind === "farm") earns.append(Object.assign(document.createElement("span"), { textContent: "Earns:" }));
+            const icon = document.createElement("img");
+            icon.src = "assets/ui/" + (RESOURCE_ICON[def.collect_type] || "ico_gold") + ".png";
+            icon.alt = "";
+            earns.append(icon, Object.assign(document.createElement("b"), { textContent: String(num(def.collect)) }));
+        }
+        if (kind === "farm") {
+            const assigned = storedWorkers(hit), capacity = num(def.unit_capacity);
+            const cap = pEl("div", "bp-capacity", P.txCapacity[0], P.txCapacity[1]);
+            cap.textContent = `WORKERS ${assigned.length}/${capacity}`;
+            const actions = pEl("div", "bp-actions", 108, 92);
+            const assign = panelAction("Assign", () => { interactionMode = "workers"; selectedWorker = null; setModeButtons(); setStatus("Select a Villager, then tap this workplace to assign it."); }, "ico_food");
+            actions.appendChild(assign);
+            const workerId = assigned.find(id => itemDefs.get(Number(id))?.type === "u");
+            if (workerId !== undefined) {
+                actions.appendChild(panelAction("Remove", async () => {
+                    const free = findFreeTile(hit.x, hit.y, hit.w, hit.h, placed);
+                    if (!free) { setStatus("No free tile nearby.", true); return; }
+                    await runCommand("Removing villager…", [["pop_unit", hit.x, hit.y, townId, Number(workerId), free.x, free.y, 0]]);
+                }));
+            }
+            const collect = panelAction("Collect", async () => runCommand("Collecting from " + def.name + "…", [["collect_new", hit.x, hit.y, townId, Number(hit.item[0]), 0, 1, 0]]), "icon_collect");
+            actions.appendChild(collect);
+        }
+    }
+    function pickItem(wx, wy) {
+        const t = worldToTile(wx, wy);
+        let best = null;
+        for (const p of placed) {
+            if (p.c?.dead) continue;
+            // Hit-test against the footprint plus the sprite's own pixels for tall buildings.
+            const inFootprint = t.x + 0.5 >= p.x && t.x + 0.5 < p.x + p.w && t.y + 0.5 >= p.y && t.y + 0.5 < p.y + p.h;
+            const inSprite = p.node instanceof PIXI.Sprite &&
+                wx >= p.node.x && wx <= p.node.x + p.node.width && wy >= p.node.y && wy <= p.node.y + p.node.height;
+            const unitCenter = p.def.type === "u" ? (({ x, y }) => tileCenter(x, y))(unitPos(p)) : null;
+            // Give tiny unit sprites a forgiving touch target, including when
+            // the exported art is missing and a placeholder is drawn instead.
+            const inUnitTarget = unitCenter &&
+                Math.abs(wx - unitCenter.x) <= TILE_W * 0.45 &&
+                wy >= unitCenter.y - TILE_H * 1.5 && wy <= unitCenter.y + TILE_H * 0.55;
+            if ((inFootprint || inSprite || inUnitTarget) && (!best || p.node.zIndex > best.node.zIndex)) best = p;
+        }
+        return best;
+    }
+
+    // ---- Toolbar and Stage 2 interactions -------------------------------
+    document.getElementById("btn-center").onclick = () => centerOn(start.x, start.y);
+    const gridBtn = document.getElementById("btn-grid");
+    gridBtn.onclick = () => {
+        footprints.visible = !footprints.visible;
+        gridBtn.classList.toggle("on", footprints.visible);
+    };
+
+    const settingsBtn = document.getElementById("btn-settings");
+    const settingsPanel = document.getElementById("settings-panel");
+    settingsPanel.hidden = false;
+    settingsBtn.onclick = () => {
+        const open = !document.getElementById("settings").classList.contains("is-open");
+        document.getElementById("settings").classList.toggle("is-open", open);
+        settingsBtn.setAttribute("aria-expanded", String(open));
+    };
+
+    // The bottom dock holds the original tool tiles (index.html). The pointer tile opens a small menu with
+    // Fast Collect and Move, like the original multi-tool menu; Workers mode is reached from the building panel.
+    const toolbar = document.getElementById("toolbar");
+    const buildBtn = document.getElementById("btn-build");
+    const moveBtn = makeButton("Move", "btn-move", "tool");
+    const workersBtn = makeButton("Workers", "btn-workers");
+    const collectBtn = makeButton("Fast collect", "btn-collect", "tool");
+    toolbar.append(workersBtn);
+    const pointerBtn = document.getElementById("btn-pointer");
+    const pointerMenu = document.getElementById("pointer-menu");
+    // The original tool menu (GuiMC.iconMenu): Fast Collect, Remove, Multi Tool.
+    const toolItem = (btn, cls, label) => {
+        btn.id = ""; btn.className = "pm-" + cls; btn.title = label;
+        btn.replaceChildren(Object.assign(document.createElement("img"), { src: `assets/ui/tools/${cls}.png`, alt: "" }),
+            Object.assign(document.createElement("span"), { textContent: label }));
+        return btn;
+    };
+    const removeBtn = toolItem(document.createElement("button"), "remove", "Remove");
+    const multiBtn = toolItem(document.createElement("button"), "multi", "Multi Tool");
+    removeBtn.type = multiBtn.type = "button";
+    toolItem(collectBtn, "collect", "Fast Collect");
+    pointerMenu.append(collectBtn, removeBtn, multiBtn);
+    function setTool(mode) {
+        interactionMode = mode; buildChoice = null; store.hidden = true; selectedWorker = null;
+        if (movingItem) { movingItem.node.alpha = 1; movingItem = null; }
+        squareMode = false; syncSquare();
+        setSelection([]); closeBottomPanel(); setModeButtons();
+        setStatus(mode === "collect" ? "Tap a finished building to collect." : mode === "remove" ? "Tap a building, tree or rock to remove it." : "");
+    }
+    removeBtn.onclick = () => setTool("remove");
+    multiBtn.onclick = () => setTool("inspect");
+    function setPointerMenu(open) {
+        pointerMenu.hidden = !open;
+        pointerBtn.setAttribute("aria-expanded", String(open));
+    }
+    pointerBtn.onclick = () => setPointerMenu(pointerMenu.hidden);
+    pointerMenu.addEventListener("click", () => setPointerMenu(false));
+
+    // ---- BUILD window, rebuilt from the original StoreMC / BuildingWindow / ItemButtonLarge ----------
+    // Coordinates are the original's own (px, relative to StoreMC); card art, tabs, pills and the frame are
+    // exported from the SWF by tools/export_store.py. Item window at (73,170), 4 x 2 cards of 144 x 180.
+    const STORE_ART = "assets/ui/store/";
+    const STORE_TABS = [   // [icon frame, x, category id, name]  (x: GuiManager.createStore; order: GuiManager.setMenu)
+        [8, 130, 12, "News"], [1, 200, 1, "Buildings"], [2, 265, 4, "Decorations"], [3, 330, 2, "Defense"],
+        [4, 395, 3, "Attack"], [5, 460, 0, "Expand"], [6, 525, 0, "Storage"], [7, 590, 5, "Wonders"],
+    ];
+    const STORE_COST = { c: ["ico_cash", 28], g: ["ico_gold", 19], f: ["ico_food", 17], w: ["ico_wood", 25], s: ["ico_stone", 20] };
+    const STORE_PER_PAGE = 8, STORE_COLS = 4, STORE_DX = 144, STORE_DY = 180, STORE_X = 73, STORE_Y = 170;
+    let storeLayout = { arrow_left: { left: 67, top: 314 }, arrow_right: { left: 678, top: 314 } };
+    fetch(STORE_ART + "layout.json").then(r => r.json()).then(l => { storeLayout = l; }).catch(() => {});
+    const store = document.createElement("section");
+    store.id = "store-panel";
+    store.hidden = true;
+    store.setAttribute("aria-label", "Build");
+    store.innerHTML = `<div class="st-origin">
+        <img class="st-frame" src="${STORE_ART}frame.png" alt="" draggable="false">
+        <div class="st-num" data-res="coins" style="left:196.2px;top:11.4px"></div>
+        <div class="st-num" data-res="wood" style="left:289.4px;top:11.4px"></div>
+        <div class="st-num" data-res="food" style="left:380.7px;top:11.1px"></div>
+        <div class="st-num" data-res="stone" style="left:475.9px;top:10.1px"></div>
+        <div class="st-num" data-res="cash" style="left:567.4px;top:9px"></div>
+        <button type="button" id="store-cash" class="st-hot" style="left:614px;top:6px;width:133px;height:36px" title="Get More Cash" aria-label="Get More Cash"></button>
+        <button type="button" id="store-close" class="st-hot" style="left:658px;top:66px;width:42px;height:42px" aria-label="Close"></button>
+        <div id="store-tabs"></div><div id="store-subs"></div><div id="store-items"></div>
+        <button type="button" id="store-prev" class="st-arrow" aria-label="Previous page"></button>
+        <button type="button" id="store-next" class="st-arrow" aria-label="Next page"></button>
+    </div>`;
+    document.body.appendChild(store);
+    const storeItems = store.querySelector("#store-items");
+    const storeTabs = store.querySelector("#store-tabs");
+    const storeSubs = store.querySelector("#store-subs");
+    const prevBtn = store.querySelector("#store-prev"), nextBtn = store.querySelector("#store-next");
+    let storeCat = 1, storeSub = 0, storePage = 0;
+    store.querySelector("#store-cash").onclick = () => setStatus("Cash purchases are not available in this remake.");
+
+    for (const [frame, x, cat, name] of STORE_TABS) {
+        const tab = document.createElement("button");
+        tab.type = "button";
+        tab.className = "st-tab";
+        tab.dataset.cat = String(cat);
+        tab.style.left = x + "px";
+        tab.style.backgroundImage = `url(${STORE_ART}tab_${frame}.png)`;
+        tab.innerHTML = `<span>${name}</span><i></i>`;
+        tab.querySelector("i").style.backgroundImage = `url(${STORE_ART}tab_on.png)`;
+        if (!cat) { tab.disabled = true; tab.title = name + " is not available yet"; }
+        else tab.onclick = () => { storeCat = cat; storeSub = 0; storePage = 0; renderStore(); };
+        storeTabs.appendChild(tab);
+    }
+
+    // Items of a tab, like BuildingWindow: the New tab also gathers new and cash items from every category.
+    function storeItemsFor(cat, sub) {
+        const level = Number(map.level || 1);
+        let list = config.items.filter(def => (def.type === "b" || def.type === "u") && Number(def.expiration || 0) === 0 &&
+            (def.in_store === "1" || def.in_store === "3") && !(Number(def.store_level) > level));
+        if (cat === 12) {
+            list = list.filter(def => Number(def.category_id) === 12 || def.new_item === "1" || (def.cost_type === "c" && Number(def.category_id) < 12));
+            const subOf = def => Number(def.category_id) === 12 ? Number(def.subcategory_id) : def.new_item === "1" ? 122 : 123;
+            if (sub) list = list.filter(def => subOf(def) === sub);
+        } else {
+            list = list.filter(def => Number(def.category_id) === cat);
+            if (sub) list = list.filter(def => Number(def.subcategory_id) === sub);
+        }
+        const locked = def => Number(def.min_level || 1) > level;
+        const order = def => Number(def.display_order || 0) + (locked(def) ? 10000 : 0);
+        return list.sort((a, b) => order(a) - order(b) || Number(a.id) - Number(b.id));
+    }
+    const pillCanvas = document.createElement("canvas").getContext("2d");
+    function renderSubs() {
+        storeSubs.replaceChildren();
+        const subs = [{ id: 0, name: "All" }, ...((config.categories?.[storeCat]?.sub || []).filter(s => Number(s.id) > 0))];
+        let x = STORE_X + 92;
+        pillCanvas.font = '12px "Arial Rounded MT Bold", "Trebuchet MS", Arial, sans-serif';
+        for (const s of subs) {
+            const w = Math.ceil(pillCanvas.measureText(s.name).width) + 14;   // PastillaSubcategoriaMC: text + 10, pill + 4
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = "st-pill" + (Number(s.id) === storeSub ? " on" : "");
+            b.style.cssText = `left:${x}px;width:${w}px;background-image:url(${STORE_ART}pill_${w < 33 ? 1 : w < 57 ? 2 : w < 78 ? 3 : w < 92 ? 4 : 5}.png)`;
+            b.textContent = s.name;
+            b.onclick = () => { storeSub = Number(s.id); storePage = 0; renderStore(); };
+            storeSubs.appendChild(b);
+            x += w + 4;
+        }
+    }
+    const fmt = n => Math.floor(Number(n) || 0).toLocaleString("en-US");
+    function ownedOf(type) {
+        return type === "w" ? Number(map.wood) : type === "s" ? Number(map.stone) : type === "g" ? Number(map.coins) :
+            type === "f" ? Number(map.food) : Number(info.playerInfo.cash);
+    }
+    function renderStore() {
+        for (const el of store.querySelectorAll(".st-num")) {
+            const key = el.dataset.res;
+            el.textContent = fmt(key === "cash" ? info.playerInfo.cash : map[key]);
+        }
+        for (const tab of storeTabs.children) tab.classList.toggle("on", Number(tab.dataset.cat) === storeCat);
+        renderSubs();
+        const list = storeItemsFor(storeCat, storeSub);
+        const pages = Math.max(1, Math.ceil(list.length / STORE_PER_PAGE));
+        storePage = Math.min(storePage, pages - 1);
+        storeItems.replaceChildren();
+        const level = Number(map.level || 1);
+        list.slice(storePage * STORE_PER_PAGE, (storePage + 1) * STORE_PER_PAGE).forEach((def, i) => {
+            const card = document.createElement("button");
+            card.type = "button";
+            card.className = "st-card";
+            card.style.left = (STORE_X + 30 + STORE_DX * (i % STORE_COLS)) + "px";
+            card.style.top = (STORE_Y - 15 + STORE_DY * Math.floor(i / STORE_COLS)) + "px";
+            const locked = Number(def.min_level || 1) > level;
+            const name = document.createElement("span");
+            name.className = "st-name" + (def.name.length > 11 ? " small" : "");
+            name.textContent = def.name;
+            const thumb = document.createElement("img");
+            thumb.className = "st-thumb";
+            thumb.alt = "";
+            thumb.draggable = false;
+            thumb.src = THUMBS + encodeURIComponent(def.img_name) + ".jpg";
+            thumb.onerror = () => { thumb.src = thumbUrl(def); thumb.onerror = () => thumb.remove(); thumb.classList.add("sprite"); };
+            const xp = document.createElement("span");
+            xp.className = "st-xp";
+            xp.innerHTML = `<small>XP GAINED:</small><b>${fmt(def.xp)} exp</b>`;
+            const cost = document.createElement("span");
+            cost.className = "st-cost";
+            cost.innerHTML = `<b>${fmt(def.cost)}</b>`;
+            const [icon, h] = STORE_COST[def.cost_type] || STORE_COST.g;
+            const ico = document.createElement("img");
+            ico.className = "st-ico";
+            ico.alt = "";
+            ico.src = `assets/ui/${icon}.png`;
+            ico.style.height = h + "px";
+            card.append(name, thumb, xp, cost, ico);
+            if (def.new_item === "1") { const n = document.createElement("img"); n.className = "st-new"; n.src = STORE_ART + "badge_new.png"; n.alt = "New"; card.append(n); }
+            if (locked) {
+                const box = document.createElement("span");
+                box.className = "st-locked";
+                box.innerHTML = `<span>Requires: Level ${Number(def.min_level)}</span>`;
+                card.append(box);
+            }
+            card.title = def.name;
+            card.onclick = () => {
+                if (locked) { setStatus(`${def.name} unlocks at level ${Number(def.min_level)}.`, true); return; }
+                if (Number(def.cost || 0) > ownedOf(def.cost_type)) {
+                    setStatus(`Not enough ${({ w: "wood", s: "stone", g: "coins", f: "food", c: "cash" })[def.cost_type] || "resources"} for ${def.name}.`, true);
+                    return;
+                }
+                buildChoice = def;
+                interactionMode = "inspect";
+                movingItem = null;
+                store.hidden = true;
+                setModeButtons();
+                setStatus(`Placing ${def.name}: tap an empty tile.`);
+            };
+            storeItems.appendChild(card);
+        });
+        if (!list.length) {
+            const empty = document.createElement("p");
+            empty.className = "st-empty";
+            empty.textContent = "Nothing to build here yet.";
+            storeItems.appendChild(empty);
+        }
+        // Page arrows (shiftLeft / shiftRight in MenuTabMC): dimmed at the ends.
+        for (const [btn, key, off] of [[prevBtn, "arrow_left", storePage <= 0], [nextBtn, "arrow_right", storePage >= pages - 1]]) {
+            const a = storeLayout[key];
+            btn.style.cssText = `left:${a.left}px;top:${a.top}px;width:${a.size?.[0] || 19}px;height:${a.size?.[1] || 31}px;background-image:url(${STORE_ART}${key}.png)`;
+            btn.disabled = off;
+        }
+    }
+    prevBtn.onclick = () => { if (storePage > 0) { storePage--; renderStore(); } };
+    nextBtn.onclick = () => { storePage++; renderStore(); };
+    // The window is drawn at its original 765 x 562 size and scaled down to fit small screens.
+    function fitStore() {
+        const s = Math.min(1, (window.innerWidth - 8) / 765, (window.innerHeight - 8) / 562);
+        store.style.setProperty("--store-scale", s.toFixed(3));
+    }
+    window.addEventListener("resize", fitStore);
+    fitStore();
+    function setModeButtons() {
+        moveBtn.classList.toggle("on", interactionMode === "move");
+        workersBtn.classList.toggle("on", interactionMode === "workers");
+        collectBtn.classList.toggle("on", interactionMode === "collect");
+        removeBtn.classList.toggle("on", interactionMode === "remove");
+        multiBtn.classList.toggle("on", interactionMode === "inspect");
+        // The dock button shows the tool in hand.
+        pointerBtn.style.backgroundImage = interactionMode === "collect" || interactionMode === "remove"
+            ? `url("assets/ui/tools/${interactionMode}.png")` : "";
+        pointerBtn.style.backgroundSize = pointerBtn.style.backgroundImage ? "contain" : "";
+        buildBtn.classList.toggle("on", store.hidden === false || !!buildChoice);
+        pointerBtn.classList.toggle("on", interactionMode !== "inspect" && interactionMode !== "workers");
+    }
+    buildBtn.onclick = () => {
+        buildChoice = null;
+        movingItem = null;
+        interactionMode = "inspect";
+        store.hidden = !store.hidden;
+        if (!store.hidden) {
+            fitStore();
+            renderStore();
+        }
+        setModeButtons();
+    };
+    moveBtn.onclick = () => {
+        buildChoice = null;
+        store.hidden = true;
+        if (movingItem) movingItem.node.alpha = 1;
+        movingItem = null;
+        selectedWorker = null;
+        interactionMode = interactionMode === "move" ? "inspect" : "move";
+        setModeButtons();
+        setStatus(interactionMode === "move" ? "Tap a unit or building, then tap an empty destination tile." : "");
+    };
+    workersBtn.onclick = () => {
+        buildChoice = null;
+        store.hidden = true;
+        movingItem = null;
+        selectedWorker = null;
+        interactionMode = interactionMode === "workers" ? "inspect" : "workers";
+        setModeButtons();
+        setStatus(interactionMode === "workers" ? "Tap the Town Hall to train a Villager, or select a Villager to assign it." : "");
+    };
+    collectBtn.onclick = () => setTool("collect");
+    store.querySelector("#store-close").onclick = () => { store.hidden = true; buildChoice = null; setModeButtons(); };
+
+    // Screen direction -> [sprite facing, mirrored]. Unit sheets only draw facings
+    // 1 (up), 2 (up-right), 3 (right), 4 (down-right) and 5 (down); the left-hand
+    // directions are the right-hand ones flipped horizontally.
+    const FACING_BY_SECTOR = {
+        0: [3, false], 1: [4, false], 2: [5, false], 3: [4, true],
+        4: [3, true], "-4": [3, true], "-3": [2, true], "-2": [1, false], "-1": [2, false],
+    };
+    function facingFor(dx, dy) {
+        const sector = Math.round(Math.atan2(dy, dx) / (Math.PI / 4));
+        return FACING_BY_SECTOR[sector] || [5, false];
+    }
+
+    // Grid A* for player-issued unit moves. Buildings and resource nodes occupy
+    // their full footprints; diagonal corner cutting is forbidden.
+    function findUnitPath(item, startX, startY, endX, endY) {
+        const sx = Math.round(startX), sy = Math.round(startY);
+        const ex = Math.round(endX), ey = Math.round(endY);
+        const key = (x, y) => x + "," + y;
+        const blocked = (x, y) => x < 0 || y < 0 || x >= MAP_SIZE || y >= MAP_SIZE ||
+            placed.some(p => p !== item && p.def.type !== "u" &&
+                x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h);
+        if (blocked(ex, ey)) return null;
+        const start = key(sx, sy), goal = key(ex, ey);
+        const open = [{ x: sx, y: sy, f: Math.hypot(ex - sx, ey - sy) }];
+        const came = new Map(), cost = new Map([[start, 0]]), closed = new Set();
+        const dirs = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+        while (open.length) {
+            open.sort((a, b) => a.f - b.f);
+            const cur = open.shift(), ck = key(cur.x, cur.y);
+            if (closed.has(ck)) continue;
+            if (ck === goal) {
+                const path = [{ x: ex, y: ey }];
+                let k = goal;
+                while (came.has(k)) {
+                    k = came.get(k);
+                    const [x, y] = k.split(",").map(Number);
+                    path.push({ x, y });
+                }
+                return path.reverse();
+            }
+            closed.add(ck);
+            for (const [dx, dy] of dirs) {
+                const x = cur.x + dx, y = cur.y + dy, nk = key(x, y);
+                if (closed.has(nk) || blocked(x, y)) continue;
+                if (dx && dy && (blocked(cur.x + dx, cur.y) || blocked(cur.x, cur.y + dy))) continue;
+                const nextCost = cost.get(ck) + (dx && dy ? Math.SQRT2 : 1);
+                if (nextCost >= (cost.get(nk) ?? Infinity)) continue;
+                cost.set(nk, nextCost); came.set(nk, ck);
+                open.push({ x, y, f: nextCost + Math.hypot(ex - x, ey - y) });
+            }
+        }
+        return null;
+    }
+
+    async function animateUnitMove(item, targetX, targetY, targetOffsetX = 0, targetOffsetY = 0) {
+        const fromTile = { ...unitPos(item) };
+        const route = findUnitPath(item, fromTile.x, fromTile.y, targetX, targetY);
+        if (!route) {
+            setStatus("No clear path to that location. Move the unit to an accessible tile.", true);
+            return;
+        }
+        const points = [{ x: fromTile.x, y: fromTile.y }, ...route.slice(1).map(p => ({ x: p.x, y: p.y }))];
+        points[points.length - 1] = { x: targetX + targetOffsetX, y: targetY + targetOffsetY };
+        const lengths = [0];
+        for (let i = 1; i < points.length; i++) lengths[i] = lengths[i - 1] + Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
+        const routeLength = lengths[lengths.length - 1];
+        const routePixels = points.slice(1).reduce((sum, point, i) => {
+            const previous = points[i];
+            const a = tileCenter(previous.x, previous.y), b = tileCenter(point.x, point.y);
+            return sum + Math.hypot(b.x - a.x, b.y - a.y);
+        }, 0);
+        const from = tileCenter(fromTile.x, fromTile.y);
+        const token = item.walkToken = (item.walkToken || 0) + 1;
+        item.moving = true;
+        item.vis = fromTile;
+        // The server saves the destination straight away, so the model does too; `vis` is where the
+        // sprite is. A second order during the walk then starts from the right place.
+        const fromX = item.x, fromY = item.y;
+        forgetUnitFacing(item.item[0], fromX, fromY);
+        writeUnitOffset(item.item[0], fromX, fromY, targetX, targetY, targetOffsetX, targetOffsetY);
+        item.offsetX = clampSubTile(targetOffsetX);
+        item.offsetY = clampSubTile(targetOffsetY);
+        item.x = targetX;
+        item.y = targetY;
+        item.item[1] = targetX;
+        item.item[2] = targetY;
+        const superseded = () => item.walkToken !== token || item.node.destroyed;
+        const to = tileCenter(targetX + targetOffsetX, targetY + targetOffsetY);
+        const dx = to.x - from.x;
+        const dy = to.y - from.y;
+        const dist = Math.hypot(dx, dy);
+        const node = item.node;
+        const startZ = node.zIndex;
+        const endZ = (targetX + targetY) * 10 + 7;
+        const entry = manifest[item.def.img_name];
+        const [facing, mirrored] = dist > 0 ? facingFor(dx, dy) : [UNIT_IDLE_FRAME, false];
+
+        // Units with exported walk cycles play them; others slide in their idle pose.
+        const walk = entry?.walk?.[String(facing)];
+        let frames = null;
+        if (walk && node instanceof PIXI.Sprite) {
+            const loaded = await Promise.all(Array.from({ length: walk.frames }, (_, n) => walkTexture(item.def.img_name, facing, n + 1)));
+            // FFDec exports can include a zero-sized/invalid texture for an individual
+            // directional frame. Assigning that texture makes the whole Pixi sprite
+            // disappear for a frame when the walk direction changes. Keep only
+            // drawable frames; the previous pose stays on screen until this set is ready.
+            const drawable = loaded.filter(texture => texture && texture.valid !== false &&
+                (texture.width > 0 || texture.orig?.width > 0) &&
+                (texture.height > 0 || texture.orig?.height > 0));
+            if (drawable.length) frames = drawable;
+        }
+        // Rest on a standing frame of the same walk cycle (manifest walk[facing].rest): the separate idle
+        // frames turn the head differently, which looked like the unit changing direction.
+        const restTexture = frames && walk.rest ? await walkTexture(item.def.img_name, facing, walk.rest) : null;
+        const idleAfterWalk = frames && dist > 0 ? restTexture || await frameTexture(item.def.img_name, facing) : null;
+        let ax = 0, ay = 0;
+        if (frames) {
+            ax = walk.ax; ay = walk.ay;
+        } else if (entry && node instanceof PIXI.Sprite) {
+            const idle = await frameTexture(item.def.img_name, facing);
+            if (idle) {
+                node.texture = idle;
+                const origin = entry.frameOrigins?.[String(facing)] || entry;
+                ax = origin.ax ?? entry.ax ?? entry.w / 2;
+                ay = origin.ay ?? entry.ay ?? entry.h - 8;
+            }
+        }
+        if (superseded()) return;
+        if (dist > 0) rememberUnitFacing(item.item[0], targetX, targetY, [facing, mirrored]);
+        const sprite = node instanceof PIXI.Sprite && Boolean(entry);
+        const place = (cx, cy) => {
+            if (sprite) {
+                node.scale.x = mirrored ? -1 : 1;
+                node.x = mirrored ? cx + ax : cx - ax;
+                node.y = cy - ay;
+            } else {
+                // Placeholder containers draw around the tile centre, so move them by the offset.
+                node.x = cx - from.x;
+                node.y = cy - from.y;
+            }
+        };
+
+        // Duration comes from the unit's speed stat. UNVERIFIED conversion: the
+        // client moves `velocity` * 30 px per second (30 fps client); clamped so a
+        // wrong guess is never unusable.
+        const velocity = isVillager(item) ? gathering.villagerSpeed() : Number(item.def.velocity) || 3;
+        const duration = frames || sprite
+            ? Math.min(MAX_WALK_MS, Math.max(MIN_WALK_MS, (routePixels / (velocity * PX_PER_VELOCITY_SECOND)) * 1000))
+            : Math.min(MAX_WALK_MS, Math.max(420, (routePixels / (velocity * PX_PER_VELOCITY_SECOND)) * 1000));
+        const started = performance.now();
+        await new Promise(resolve => {
+            const tick = now => {
+                if (superseded()) return resolve();
+                const progress = Math.min(1, (now - started) / duration);
+                const t = frames ? progress : 1 - Math.pow(1 - progress, 3);
+                const travelled = routeLength * t;
+                let segment = 1;
+                while (segment < lengths.length - 1 && lengths[segment] < travelled) segment++;
+                const segmentLength = lengths[segment] - lengths[segment - 1] || 1;
+                const segmentT = Math.max(0, Math.min(1, (travelled - lengths[segment - 1]) / segmentLength));
+                const a = points[segment - 1], b = points[segment];
+                const tileX = a.x + (b.x - a.x) * segmentT, tileY = a.y + (b.y - a.y) * segmentT;
+                const screen = tileCenter(tileX, tileY);
+                place(screen.x, screen.y);
+                item.vis = { x: tileX, y: tileY };
+                if (item.c) { item.c.fx = item.vis.x; item.c.fy = item.vis.y; }
+                if (selection.includes(item)) drawRings();
+                if (frames) {
+                    const nextFrame = frames[Math.floor((now - started) / (1000 / WALK_FPS)) % frames.length];
+                    // Never replace a visible pose with a texture Pixi has not validated.
+                    if (nextFrame?.valid !== false && (nextFrame?.width > 0 || nextFrame?.orig?.width > 0) &&
+                        (nextFrame?.height > 0 || nextFrame?.orig?.height > 0)) node.texture = nextFrame;
+                }
+                node.zIndex = startZ + (endZ - startZ) * t;
+                if (progress < 1) requestAnimationFrame(tick);
+                else resolve();
+            };
+            requestAnimationFrame(tick);
+        });
+        if (superseded()) return;
+        if (frames && dist > 0) {
+            // Walk cycles end mid-stride: stand in the idle pose of the direction just walked.
+            // (Loaded before the walk starts, so the swap happens in the same frame.)
+            const idle = idleAfterWalk;
+            if (idle) {
+                node.texture = idle;
+                if (restTexture) { ax = walk.ax; ay = walk.ay; }
+                else {
+                    const origin = entry.frameOrigins?.[String(facing)] || entry;
+                    ax = origin.ax ?? entry.ax ?? entry.w / 2;
+                    ay = origin.ay ?? entry.ay ?? entry.h - 8;
+                }
+            }
+        }
+        place(to.x, to.y);
+        node.zIndex = endZ;
+        item.node.zIndex = (targetX + targetY) * 10 + 7;
+        if (item.c) { item.c.fx = targetX + item.offsetX; item.c.fy = targetY + item.offsetY; item.c.drawn = true; }
+        delete item.vis;
+        item.moving = false;
+        if (selection.includes(item)) drawRings();
+    }
+
+    // Plays one of a unit's other original animations (ATAQUE attack, PICAR pick/chop/mine, APAGANDO
+    // extinguish fire, MUERTE death) in the direction the unit is facing, then returns to its idle pose.
+    // The sheets come from tools/export_sprites.py --anims (manifest "anims"). Nothing in the game calls
+    // this yet except the settings "Attack/Pick/Fire/Death" button; battles, harvesting and fires will use it.
+    async function playUnitAnimation(item, label, { loops = 1, hold = 0 } = {}) {
+        const node = item.node;
+        const anim = manifest[item.def.img_name]?.anims?.[label];
+        if (!anim || !(node instanceof PIXI.Sprite) || item.animating) return false;
+        const [facing, mirrored] = unitFacing.get(unitFacingId(item.item[0], item.x, item.y)) || [UNIT_IDLE_FRAME, false];
+        const a = anim[String(facing)];
+        if (!a) return false;
+        const frames = await Promise.all(Array.from({ length: a.frames }, (_, n) => animTexture(item.def.img_name, label, facing, n + 1)));
+        if (!frames.every(Boolean)) return false;
+        item.animating = true;
+        const saved = { texture: node.texture, x: node.x, y: node.y, sx: node.scale.x, tx: item.x, ty: item.y };
+        const up = unitPos(item), c = tileCenter(up.x, up.y);
+        node.scale.x = mirrored ? -1 : 1;
+        node.x = mirrored ? c.x + a.ax : c.x - a.ax;
+        node.y = c.y - a.ay;
+        const total = frames.length * loops;
+        const started = performance.now();
+        await new Promise(resolve => {
+            const tick = now => {
+                const n = Math.floor((now - started) / (1000 / WALK_FPS));
+                if (n >= total || item.x !== saved.tx || item.y !== saved.ty) return resolve();
+                node.texture = frames[n % frames.length];
+                requestAnimationFrame(tick);
+            };
+            requestAnimationFrame(tick);
+        });
+        if (hold && item.x === saved.tx && item.y === saved.ty) {
+            node.texture = frames[frames.length - 1];
+            await new Promise(r => setTimeout(r, hold));
+        }
+        if (item.x === saved.tx && item.y === saved.ty) {
+            node.texture = saved.texture; node.scale.x = saved.sx; node.x = saved.x; node.y = saved.y;
+        }
+        item.animating = false;
+        return true;
+    }
+    const ANIM_CYCLE = [["ATAQUE", "Attack"], ["PICAR", "Pick"], ["APAGANDO", "Fire"], ["MUERTE", "Death"]];
+    let animStep = 0;
+    document.getElementById("btn-anim").onclick = () => {
+        const [label] = ANIM_CYCLE[animStep];
+        const targets = selection.length ? selection : placed.filter(p => p.def.type === "u");
+        const playable = targets.filter(p => manifest[p.def.img_name]?.anims?.[label]);
+        if (!playable.length) setStatus("Select a Villager first (only Villagers have these animations so far).", true);
+        playable.forEach(p => playUnitAnimation(p, label, { loops: label === "MUERTE" ? 1 : 2, hold: label === "MUERTE" ? 700 : 0 }));
+        animStep = (animStep + 1) % ANIM_CYCLE.length;
+        document.querySelector("#btn-anim span").textContent = ANIM_CYCLE[animStep][1];
+    };
+
+    async function runCommand(message, commands, afterSave = null) {
+        busy = true;
+        if (afterSave) {
+            // The local walk animation is presentation-only; it must not hold the
+            // global input lock. Start the save and animation, then immediately
+            // let the player select or command other objects while this unit walks.
+            // API requests remain serialized by api.js so server command order is kept.
+            const saveRequest = api.sendCommands(commands);
+            const animation = Promise.resolve().then(() => afterSave());
+            busy = false;
+
+            animation.then(() => {
+                buildChoice = null;
+                if (movingItem) movingItem.node.alpha = 1;
+                movingItem = null;
+                selectedWorker = null;
+            }).catch(error => {
+                setStatus("Movement animation failed: " + error.message, true);
+            });
+
+            saveRequest.catch(async error => {
+                setStatus("Move could not be saved: " + error.message, true);
+                // Reconcile only after the local animation has settled, otherwise
+                // refreshVillage() would destroy/recreate sprites mid-walk.
+                busy = true;
+                try {
+                    await animation.catch(() => {});
+                    await refreshVillage();
+                } catch (refreshError) {
+                    setStatus("Move could not be saved or refreshed: " + refreshError.message, true);
+                } finally {
+                    busy = false;
+                }
+            });
+            return;
+        }
+        try {
+            await api.sendCommands(commands);
+            await refreshVillage();
+            buildChoice = null;
+            if (movingItem) movingItem.node.alpha = 1;
+            movingItem = null;
+            selectedWorker = null;
+        } catch (error) {
+            setStatus("Action may have been saved, but the village could not refresh: " + error.message, true);
+        } finally {
+            busy = false;
+        }
+    }
+
+    app.renderer.on("resize", applyView);
+    await gathering.populate();
+    combat.attach(combat.snapshot());   // gives a newly spawned villager its combat state
+    gathering.regrow();
+    window.__se = { combat, gathering, map, refreshVillage, playUnitAnimation, app, world, view, placed, centerOn, missing, animateUnitMove, openFriendsPanel, closeBottomPanel }; // handy for debugging in the console
+
+    if (missing) console.info(`${missing} item(s) drawn as placeholders (sprite not exported yet — see tools/export_sprites.py)`);
+}
+
+function findFreeTile(x, y, w, h, placed) {
+    const occupied = (tx, ty) => placed.some(p =>
+        tx < p.x + p.w && tx + 1 > p.x && ty < p.y + p.h && ty + 1 > p.y
+    );
+    // Search rings around the complete building footprint, not around only
+    // its top-left tile. The previous loop could skip the nearest front edge
+    // and made the chosen tile depend on the building's dimensions.
+    for (let radius = 1; radius <= 8; radius++) {
+        const candidates = [];
+        for (let tx = x - radius; tx < x + w + radius; tx++) {
+            for (let ty = y - radius; ty < y + h + radius; ty++) {
+                const dx = tx < x ? x - tx : tx >= x + w ? tx - (x + w - 1) : 0;
+                const dy = ty < y ? y - ty : ty >= y + h ? ty - (y + h - 1) : 0;
+                if (Math.max(dx, dy) !== radius) continue;
+                if (tx < 0 || ty < 0 || tx >= MAP_SIZE || ty >= MAP_SIZE || occupied(tx, ty)) continue;
+                const screen = tileTop(tx, ty);
+                const centerX = (x + w / 2 - (y + h / 2)) * TILE_W / 2;
+                candidates.push({
+                    x: tx,
+                    y: ty,
+                    screenY: screen.y,
+                    centered: -Math.abs(screen.x - centerX),
+                });
+            }
+        }
+        // In this projection tileTop.y increases toward the bottom of the
+        // screen. Prefer the most visible front edge, centered on the hall.
+        candidates.sort((a, b) => b.screenY - a.screenY || b.centered - a.centered);
+        if (candidates.length) return { x: candidates[0].x, y: candidates[0].y };
+    }
+    return null;
+}
+function makeButton(label, id, kind = "pill") {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.id = id;
+    button.className = kind;
+    if (kind === "tool") {
+        // Icon button with a small caption, like the original tool column.
+        const icon = document.createElement("i");
+        const caption = document.createElement("span");
+        caption.textContent = label;
+        button.append(icon, caption);
+    } else {
+        button.textContent = label;
+    }
+    button.setAttribute("aria-label", label);
+    return button;
+}
+
+function drawGround(g) {
+    const n = MAP_SIZE;
+    const corners = [tileTop(0, 0), tileTop(n, 0), tileTop(n, n), tileTop(0, n)];
+    // Keep a plain fallback underneath the textured terrain in case the image cannot load.
+    g.poly(corners.flatMap(c => [c.x, c.y])).fill(0x77b24a);
+    g.poly(corners.flatMap(c => [c.x, c.y])).stroke({ width: 6, color: 0x3d6b25 });
+}
+
+function unitPlaceholder(def, x, y) {
+    // Small marker for a unit whose sprite has not been exported (or has no
+    // source SWF), instead of a building-sized box.
+    const c = new PIXI.Container();
+    const t = tileCenter(x, y);
+    const g = new PIXI.Graphics();
+    g.ellipse(t.x, t.y, 26, 13).fill({ color: 0x000000, alpha: 0.25 });
+    g.roundRect(t.x - 14, t.y - 62, 28, 56, 12).fill({ color: 0xc0392b }).stroke({ width: 3, color: 0x2c1c0c });
+    g.circle(t.x, t.y - 74, 14).fill({ color: 0xe8b88a }).stroke({ width: 3, color: 0x2c1c0c });
+    c.addChild(g);
+    const label = new PIXI.Text({ text: def.name, style: { fontSize: 18, fill: 0xffffff, stroke: { color: 0x000000, width: 4 }, fontFamily: "sans-serif" } });
+    label.anchor.set(0.5, 1);
+    label.position.set(t.x, t.y - 92);
+    c.addChild(label);
+    return c;
+}
+
+function placeholder(def, x, y, w, h, isUnit, offsetX = 0, offsetY = 0) {
+    if (isUnit) return unitPlaceholder(def, x + offsetX, y + offsetY);
+    const c = new PIXI.Container();
+    const g = new PIXI.Graphics();
+    const color = isUnit ? 0xc0392b : 0x8e6b3e;
+    const poly = footprintPolygon(x, y, w, h);
+    const height = isUnit ? 50 : 40 + 20 * Math.min(w, h);
+    g.poly(poly).fill({ color, alpha: 0.9 }).stroke({ width: 2, color: 0x2c1c0c });
+    // little extruded box so it reads as an object, not a tile
+    const [tx, ty, rx, ry, bx, by, lx, ly] = poly;
+    g.poly([lx, ly, bx, by, bx, by - height, lx, ly - height]).fill({ color: 0x6d522e });
+    g.poly([bx, by, rx, ry, rx, ry - height, bx, by - height]).fill({ color: 0x5a4325 });
+    g.poly([lx, ly - height, bx, by - height, rx, ry - height, tx, ty - height]).fill({ color: 0xa9824a }).stroke({ width: 2, color: 0x2c1c0c });
+    c.addChild(g);
+    const label = new PIXI.Text({ text: def.name, style: { fontSize: 22, fill: 0xffffff, stroke: { color: 0x000000, width: 4 }, fontFamily: "sans-serif" } });
+    label.anchor.set(0.5, 1);
+    label.position.set((lx + rx) / 2, Math.min(ty, ry) - height - 4);
+    c.addChild(label);
+    return c;
+}
+
+main().catch(err => {
+    console.error(err);
+    setStatus("Could not load the game: " + err.message, true);
+});
