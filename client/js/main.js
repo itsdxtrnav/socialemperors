@@ -1959,7 +1959,6 @@ async function main() {
         const dy = to.y - from.y;
         const dist = Math.hypot(dx, dy);
         const node = item.node;
-        const startZ = node.zIndex;
         const endZ = (targetX + targetY) * 10 + 7;
         const entry = manifest[item.def.img_name];
         const [facing, mirrored] = dist > 0 ? facingFor(dx, dy) : [UNIT_IDLE_FRAME, false];
@@ -2037,7 +2036,7 @@ async function main() {
                     if (nextFrame?.valid !== false && (nextFrame?.width > 0 || nextFrame?.orig?.width > 0) &&
                         (nextFrame?.height > 0 || nextFrame?.orig?.height > 0)) node.texture = nextFrame;
                 }
-                node.zIndex = startZ + (endZ - startZ) * t;
+                node.zIndex = (tileX + tileY) * 10 + 7;   // depth follows the tile it is on, also on detours
                 if (progress < 1) requestAnimationFrame(tick);
                 else resolve();
             };
