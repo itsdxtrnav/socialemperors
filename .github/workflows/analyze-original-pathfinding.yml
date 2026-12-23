@@ -88,6 +88,34 @@ jobs:
               f.write("\n\n".join(matches))
               f.write("\n\nCopied source files:\n" + "\n".join(copied))
           print(f"Indexed {len(matches)} matching source files; copied {len(copied)} candidate classes.")
+
+          # Separately preserve the original enemy-camp, raid and timed-spawn
+          # implementation so gameplay is based on the SWF, not assumptions.
+          camp_out = "analysis/original-enemy-camps"
+          camp_terms = re.compile(r"enemy.?camp|camp.?enemy|spawn|raid|invasion|enemy.?wave|wave.?enemy|camp.?timer|camp.?time|respawn", re.I)
+          camp_names = re.compile(r"(Camp|Enemy|Raid|Spawn|Invasion|Survival|World|Map|Timer|Mission|Event)", re.I)
+          camp_matches, camp_copied = [], []
+          for root, _, files in os.walk(src):
+              for filename in files:
+                  if not filename.endswith(".as"): continue
+                  path = os.path.join(root, filename)
+                  try: source = open(path, encoding="utf-8", errors="replace").read()
+                  except OSError: continue
+                  rel = os.path.relpath(path, src)
+                  lines = [f"{i}: {line.strip()}" for i, line in enumerate(source.splitlines(), 1) if camp_terms.search(line)]
+                  if lines: camp_matches.append("\\n".join([f"--- {rel} ---"] + lines[:240]))
+                  if camp_names.search(filename) and lines:
+                      dest = os.path.join(camp_out, rel)
+                      os.makedirs(os.path.dirname(dest), exist_ok=True)
+                      shutil.copy2(path, dest)
+                      camp_copied.append(rel)
+          os.makedirs(camp_out, exist_ok=True)
+          with open(os.path.join(camp_out, "INDEX.txt"), "w", encoding="utf-8") as f:
+              f.write("Original source: assets/flash/SocialEmpires0926bsec.swf\\n")
+              f.write("ActionScript files matching enemy-camp / timed-spawn terms:\\n\\n")
+              f.write("\\n\\n".join(camp_matches))
+              f.write("\\n\\nCopied source files:\\n" + "\\n".join(camp_copied))
+          print(f"Indexed {len(camp_matches)} enemy-camp-related source files; copied {len(camp_copied)} candidate classes.")
           PY
 
       - name: Commit extracted source for review
