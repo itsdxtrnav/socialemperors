@@ -364,3 +364,35 @@ button, a { font-family: inherit; -webkit-tap-highlight-color: transparent; }
 #bottom-panel-content button.tp-menu-store { left: 481.5px; top: -61.35px; width: 59px; height: 58px; background-image: url("assets/ui/train/menu_store.png"); }
 #bottom-panel-content div.tp-lbl-move, #bottom-panel-content div.tp-lbl-rotate { left: 482px; top: -137px; width: 56px; text-align: center; font-size: 12px; line-height: 13px; }
 #bottom-panel-content div.tp-lbl-rotate { top: -74px; }
+
+/* Farms, mills and mines (original EP_Farm_MC), same coordinate space as the training panel. */
+#bottom-panel-content [class^="tp-"][hidden] { display: none; }
+#bottom-panel-content div.tp-earns { left: 107px; top: 34px; color: #4e2f11; text-shadow: none; }
+.tp-earns-icon { left: 170px; top: 32px; width: 24px; height: 20px; object-fit: contain; }
+#bottom-panel-content div.tp-earns-value { left: 199px; top: 34px; }
+#bottom-panel-content div.tp-replant { left: 278px; top: 84px; color: #4e2f11; text-shadow: none; font-size: 12px; }
+.tp-bar-back { left: 125px; top: 58px; width: 110px; height: 16px; }
+.tp-bar-fill { left: 124.8px; top: 56.7px; width: 111px; height: 19px; }
+#bottom-panel-content div.tp-percent { left: 125px; top: 57px; width: 110px; text-align: center; font-size: 12px; }
+#bottom-panel-content div.tp-time-left { left: 125px; top: 75px; width: 110px; text-align: center; font-size: 12px; }
+#bottom-panel-content button.tp-hurry, #bottom-panel-content button.tp-work { left: 112.7px; top: 93.7px; width: 134px; height: 31px; background-image: url("assets/ui/production/speedup.png");
+    color: #fff; font-weight: 700; font-size: 13px; text-shadow: 0 1px 2px #000; }
+#bottom-panel-content button.tp-hurry { filter: grayscale(1) brightness(1.3); }
+#bottom-panel-content button.tp-work:hover { filter: brightness(1.12); }
+#bottom-panel-content button.tp-worker { width: 40px; height: 40px; background-image: url("assets/ui/production/worker_back.png"); }
+#bottom-panel-content button.tp-worker img { position: absolute; left: 3px; top: 3px; width: 34px; height: 34px; object-fit: cover; }
+#bottom-panel-content button.tp-worker::after { content: ""; position: absolute; left: -1px; top: -1px; width: 42px; height: 42px; background: url("assets/ui/production/worker_frame.png") center / 100% 100%; }
+#bottom-panel-content div.tp-capacity { left: 276px; top: 116px; width: 126px; text-align: center; color: #4e2f11; text-shadow: none; font-size: 12px; }
+#bottom-panel-content div.tp-tip { left: 405px; top: 44px; width: 70px; white-space: normal; color: #4e2f11; text-shadow: none; font-size: 10px; line-height: 12px; }
+
+/* Work time window (original PopupCollect). */
+.wt-cover { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; overflow: auto; }
+.wt-box { position: relative; margin: auto; padding: 12px; width: min(520px, calc(100vw - 16px)); box-sizing: border-box; background: #e9d69a; border: 6px solid #6b4520; border-radius: 16px; font-family: Arial, sans-serif; color: #3b2410; }
+.wt-box h2 { margin: 2px 34px 10px; text-align: center; font-size: 18px; }
+.wt-close { position: absolute; right: 8px; top: 8px; width: 32px; height: 32px; border: 0; border-radius: 16px; background: #6b4520; color: #fff; font-size: 16px; cursor: pointer; }
+.wt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.wt-card { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; background: #f5e8b8; border: 2px solid #a47a3c; border-radius: 10px; font-size: 13px; }
+.wt-photo { width: 84px; height: 84px; object-fit: contain; }
+.wt-gain { display: flex; align-items: center; gap: 4px; font-weight: 700; font-size: 16px; }
+.wt-gain img { height: 18px; }
+.wt-select { width: 100%; max-width: 150px; min-height: 34px; border: 2px solid #0f5c22; border-radius: 17px; background: linear-gradient(#3fa34d, #1d7a34); color: #fff; font-weight: 700; cursor: pointer; }

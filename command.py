@@ -99,6 +99,19 @@ def do_command(USERID, cmd, args):
         apply_collect(save["playerInfo"], map, id, resource_multiplier)
         save["playerInfo"]["cash"] = max(save["playerInfo"]["cash"] - cash_to_substract, 0)
     
+    elif cmd in (CMD_H5_ACTIVATE, CMD_H5_COLLECT):
+        x, y, town_id, item_id = [int(a) for a in args[:4]]
+        town = save["maps"][town_id]
+        building = next((entry for entry in town["items"]
+                         if int(entry[0]) == item_id and int(entry[1]) == x and int(entry[2]) == y), None)
+        if building is None:
+            print(cmd, "rejected: building not found.")
+            return
+        if cmd == CMD_H5_ACTIVATE:
+            activate_production(building, int(args[4]))
+        else:
+            collect_production(save["playerInfo"], town, building)
+
     elif cmd == Constant.CMD_SELL:
         x = args[0]
         y = args[1]
@@ -173,20 +186,21 @@ def do_command(USERID, cmd, args):
         if "worker" not in str(worker_def or "").split() or capacity <= 0:
             print("Push rejected: item is not a worker or valid workplace.")
             return
-        if len(workplace) < 7 or not isinstance(workplace[6], list):
+        while len(workplace) < 7:
+            workplace.append([])
+        if not isinstance(workplace[6], list):
             workplace[6] = []
         if len(workplace[6]) >= capacity:
             print("Push rejected: workplace is at capacity.")
             return
-        if any(int(stored_id) == unit_id for stored_id in workplace[6]):
-            print("Push rejected: worker is already assigned here.")
-            return
 
+        if not workplace[6]:
+            workplace[4] = timestamp_now()  # work starts with the first villager
         workplace[6].append(unit_id)
         map["items"].remove(worker)
 
     elif cmd == Constant.CMD_POP_UNIT:
-        b_x, b_y, town_id, unit_id = map(int, args[:4])
+        b_x, b_y, town_id, unit_id = [int(a) for a in args[:4]]
         place_popped_unit = len(args) > 4
         if place_popped_unit:
             unit_x, unit_y = int(args[4]), int(args[5])
@@ -207,6 +221,8 @@ def do_command(USERID, cmd, args):
 
         # Remove only after confirming the requested worker is assigned.
         workplace[6].pop(worker_index)
+        if not workplace[6]:
+            stop_work(workplace)
         if place_popped_unit:
             collected_at_timestamp = timestamp_now()
             level = 0 # TODO
@@ -559,3 +575,76 @@ def do_command(USERID, cmd, args):
         print(f"Unhandled command '{cmd}' -> args", args)
         return
     
+
+
+# ---- Farms, mills and mines (HTML5 client) ---------------------------------
+# Rules from the original client (Config.as, IsoElement.collect, PopupCollect):
+# villagers work inside the building, each extra one adds 20%; buildings listed in
+# COLLECT_VARIABLE_IDS wait for the player to pick a work time; a farm costs a third
+# of its harvest in wood to replant and is lost if the wood is not there.
+CMD_H5_ACTIVATE = "h5_activate"
+CMD_H5_COLLECT = "h5_collect"
+COLLECT_SECONDS = [5 * 60, 60 * 60, 240 * 60, 480 * 60]
+COLLECT_MULTIPLIER = [0.5, 1, 2, 3]
+RESOURCE_KEYS = {"w": "wood", "g": "coins", "s": "stone", "f": "food"}
+SUBCAT_FARM = "122"
+
+def is_variable(item_id):
+    return int(item_id) in get_game_config()["globals"]["COLLECT_VARIABLE_IDS"]
+
+def building_state(building):
+    while len(building) < 8:
+        building.append([] if len(building) == 6 else {})
+    if not isinstance(building[6], list):
+        building[6] = []
+    if not isinstance(building[7], dict):
+        building[7] = {}
+    return building[6], building[7]
+
+def stop_work(building):
+    _, attrs = building_state(building)
+    attrs["cp"] = 0
+    building[4] = timestamp_now()
+
+def activate_production(building, choice):
+    workers, attrs = building_state(building)
+    if not workers or not is_variable(building[0]) or choice not in (1, 2, 3, 4) or int(attrs.get("cp", 0)):
+        print("Work time rejected.")
+        return
+    attrs["cp"] = choice
+    building[4] = timestamp_now()
+
+def collect_production(player, town, building):
+    item_id = int(building[0])
+    workers, attrs = building_state(building)
+    resource = RESOURCE_KEYS.get(get_attribute_from_item_id(item_id, "collect_type"))
+    if not workers or resource is None:
+        print("Collect rejected: nothing is working here.")
+        return
+    multiplier = 1
+    wait = float(get_attribute_from_item_id(item_id, "activation") or 0)
+    if is_variable(item_id):
+        choice = int(attrs.get("cp", 0))
+        if choice not in (1, 2, 3, 4):
+            print("Collect rejected: no work time chosen.")
+            return
+        multiplier, wait = COLLECT_MULTIPLIER[choice - 1], COLLECT_SECONDS[choice - 1]
+    if timestamp_now() - building[4] < int(wait):
+        print("Collect rejected: not ready yet.")
+        return
+    base = int(get_attribute_from_item_id(item_id, "collect"))
+    amount = int((base * (5 + len(workers) - 1) // 5) * multiplier)  # +20% per extra villager
+    if str(get_attribute_from_item_id(item_id, "subcat_functional")) == SUBCAT_FARM:
+        replant = (2 * base + 3) // 6  # round(collect / 3)
+        if town["wood"] < replant:
+            for unit_id in workers:
+                town["items"] += [[unit_id, building[1], building[2], 0, timestamp_now(), 0]]
+            town["items"].remove(building)
+            print("Farm lost: not enough wood to replant.")
+            return
+        town["wood"] -= replant
+    town[resource] += amount
+    apply_collect_xp(town, item_id)
+    building[4] = timestamp_now()
+    if is_variable(item_id):
+        attrs["cp"] = 0

@@ -2,6 +2,8 @@ import * as api from "./api.js";
 import { TILE_W, TILE_H, MAP_SIZE, tileTop, tileCenter, worldToTile, footprintAnchor, footprintPolygon } from "./iso.js";
 import { createCombat } from "./combat.js";
 import { createGathering, isResource as isGatherable, isVillager } from "./gather.js";
+import { isProducer, isFarm, workersOf, productionState, replantCost, durationText, earnings,
+    COLLECT_SECONDS, COLLECT_MULTIPLIER, RESOURCE_NAME } from "./produce.js";
 import { SKIN_COLORS, buildTerrain, planDecor } from "./terrain.js";
 
 const SPRITES = "assets/sprites/";
@@ -343,6 +345,23 @@ async function main() {
     }
 
     // ---- HUD ------------------------------------------------------------
+    // Units take up housing, including villagers inside farms, mills and mines.
+    function population() {
+        let used = 0, room = 0;
+        for (const p of placed) {
+            const n = Number(p.def.population) || 0;
+            if (p.def.type === "u") used += n; else room += n;
+            if (isProducer(p.def)) for (const id of workersOf(p)) used += Number(itemDefs.get(id)?.population) || 0;
+        }
+        return { used, room };
+    }
+    // The original refuses to train past the housing limit.
+    function hasHousingFor(unitDef) {
+        const { used, room } = population();
+        if (used + (Number(unitDef.population) || 0) <= room) return true;
+        setStatus("Not enough housing. Build more houses to train " + unitDef.name + ".", true);
+        return false;
+    }
     function updateHud() {
         const levels = config.levels || [];
         const level = Number(map.level) || 1;
@@ -365,11 +384,7 @@ async function main() {
         }
         // Population: what the units take up against the housing the buildings give (def.population).
         // Unverified against the original rules (construction state and unit_capacity are ignored).
-        let used = 0, room = 0;
-        for (const p of placed) {
-            const n = Number(p.def.population) || 0;
-            if (p.def.type === "u") used += n; else room += n;
-        }
+        const { used, room } = population();
         const pop = document.getElementById("hud-pop");
         pop.textContent = `${used}/${room}`;
         pop.classList.toggle("over", used > room);
@@ -723,6 +738,7 @@ async function main() {
                     setStatus("Training a villager costs " + foodCost + " food; you have " + Number(map.food) + ".", true);
                     return;
                 }
+                if (!hasHousingFor(villagerDef)) return;
                 const freeTile = findFreeTile(hit.x, hit.y, hit.w, hit.h, placed);
                 if (!freeTile) {
                     setStatus("No free tile near the Town Hall to place a villager.", true);
@@ -764,6 +780,11 @@ async function main() {
                 setStatus("Send a Villager to harvest " + hit.def.name + ".", true);
                 return;
             }
+            if (isProducer(hit.def)) {
+                if (stateOf(hit).ready) await collectFrom(hit);
+                else setStatus(hit.def.name + " is not ready yet.", true);
+                return;
+            }
             await runCommand("Collecting from " + hit.def.name + "…", [["collect_new", hit.x, hit.y, townId, Number(hit.item[0]), 0, 1, 0]]);
             return;
         }
@@ -789,9 +810,16 @@ async function main() {
             await moveSelection(target.x, target.y, target.offsetX, target.offsetY);
             return;
         }
+        // Villagers selected + tap a farm, mill or mine = they go in to work.
+        if (hit && isProducer(hit.def) && selection.some(isVillager)) { await sendWorkers(selection.filter(isVillager), hit); return; }
         setSelection([]);
         if (!hit) { closeBottomPanel(); return; }
         showBottomPanel(hit);
+        if (isProducer(hit.def)) {
+            const state = stateOf(hit);
+            if (state.ready) await collectFrom(hit);
+            else if (state.needsChoice) openWorkTimes(hit);
+        }
     });
 
     // Parchment info plaque, like the original unit and building tooltips.
@@ -978,7 +1006,8 @@ async function main() {
         const two = n => String(n).padStart(2, "0"), h = Math.floor(seconds / 3600);
         return (h > 0 ? h + ":" : "") + two(Math.floor(seconds % 3600 / 60)) + ":" + two(seconds % 60);
     };
-    function showTrainPanel(hit, unitDef) {
+    // What the original's building panels share: portrait, name, HP, tools menu and upgrade arrow.
+    function panelKit(hit) {
         const def = hit.def, num = v => Number(v) || 0;
         const add = (tag, cls, parent) => {
             const el = document.createElement(tag);
@@ -1011,6 +1040,26 @@ async function main() {
         lost.style.width = lostW + "px";
         lost.style.left = (93 - lostW) + "px";
         text("hp", `${health}/${maxLife}`);
+        const menu = add("div", "tp-menu");
+        menu.hidden = true;
+        art("menu", "menu-back", menu);
+        button("menu-move", "Move", () => startMove(hit), menu);
+        button("menu-rotate", "Rotate", null, menu);
+        button("menu-store", "Store", null, menu);
+        text("lbl-move", "MOVE", menu);
+        text("lbl-rotate", "ROTATE", menu);
+        const tools = button("tools", "Tools", () => {
+            menu.hidden = !menu.hidden;
+            tools.setAttribute("aria-expanded", String(!menu.hidden));
+        });
+        tools.setAttribute("aria-expanded", "false");
+        if (num(def.upgrades_to) > 0) text("lbl-upgrade", "Upgrade", button("upgrade", "Upgrade", null));
+        return { add, art, text, button };
+    }
+
+    function showTrainPanel(hit, unitDef) {
+        const def = hit.def, num = v => Number(v) || 0;
+        const { add, art, text, button } = panelKit(hit);
 
         // Cost: the unit's own price, plus twice that in food for soldiers. Villagers only cost their food.
         const cost = num(unitDef.cost), costType = unitDef.cost_type || "f";
@@ -1018,6 +1067,7 @@ async function main() {
         const food = peasant ? 0 : Math.ceil(cost * FOOD_PER_GOLD_INTRAINING);
         const stock = type => num(type === "w" ? map.wood : type === "s" ? map.stone : type === "g" ? map.coins : type === "c" ? info.playerInfo.cash : map.food);
         const train = async () => {
+            if (busy || !hasHousingFor(unitDef)) return;
             const short = stock(costType) < cost + (costType === "f" ? food : 0) || stock("f") < food;
             if (short) { setStatus("Not enough resources to train " + unitDef.name + ".", true); return; }
             const free = findFreeTile(hit.x, hit.y, hit.w, hit.h, placed);
@@ -1047,27 +1097,203 @@ async function main() {
         text("speedup-cost", "00", speedup);
         for (let i = 0; i < 5; i++) art("queue_slot", "slot").style.left = (289 + 38.35 * i) + "px";
 
-        const menu = add("div", "tp-menu");
-        menu.hidden = true;
-        art("menu", "menu-back", menu);
-        button("menu-move", "Move", () => startMove(hit), menu);
-        button("menu-rotate", "Rotate", null, menu);
-        button("menu-store", "Store", null, menu);
-        text("lbl-move", "MOVE", menu);
-        text("lbl-rotate", "ROTATE", menu);
-        const tools = button("tools", "Tools", () => {
-            menu.hidden = !menu.hidden;
-            tools.setAttribute("aria-expanded", String(!menu.hidden));
-        });
-        tools.setAttribute("aria-expanded", "false");
-        if (num(def.upgrades_to) > 0) text("lbl-upgrade", "Upgrade", button("upgrade", "Upgrade", null));
     }
+
+    // ---- Farms, mills and mines (produce.js; original EP_SelfResourceBuilding / EP_Farm_MC) -----
+    const PRODUCTION = "assets/ui/production/";
+    const variableIds = new Set([].concat(config.globals?.COLLECT_VARIABLE_IDS || []).map(Number));
+    const stateOf = entry => productionState(entry, variableIds);
+    const resourceIcon = def => "assets/ui/" + (RESOURCE_ICON[def.collect_type] || "ico_gold") + ".png";
+    let panelTick = null;   // refreshes the open production panel's progress bar
+
+    function showProductionPanel(hit) {
+        const def = hit.def, kit = panelKit(hit);
+        const { add, art, text, button } = kit;
+        const produced = (name, cls, parent) => { const img = art("bar_back", cls, parent); img.src = PRODUCTION + name + ".png"; return img; };
+        const state = stateOf(hit);
+
+        const earns = add("div", "tp-earns");
+        earns.textContent = "Earns:";
+        const icon = add("img", "tp-earns-icon"); icon.src = resourceIcon(def); icon.alt = RESOURCE_NAME[def.collect_type];
+        text("earns-value", String(state.workers ? state.amount : earnings(def, 1)));
+        if (isFarm(def)) text("replant", `Replant: ${replantCost(def)} wood`);
+
+        const barBack = produced("bar_back", "bar-back"), fill = produced("bar_fill", "bar-fill");
+        const percent = text("percent", ""), left = text("time-left", "");
+        const speedup = button("hurry", "Speed up", null);
+        speedup.textContent = "Speed Up";
+        const main = button("work", "", null);
+        const update = () => {
+            const now = stateOf(hit);
+            const busyBar = now.working;
+            for (const el of [barBack, fill, percent, left]) el.hidden = !busyBar;
+            fill.style.clipPath = `inset(0 ${(100 * (1 - now.progress)).toFixed(1)}% 0 0)`;
+            percent.textContent = Math.floor(100 * now.progress) + "%";
+            left.textContent = now.ready ? "Ready!" : durationText(now.duration - now.elapsed);
+            speedup.hidden = !busyBar || now.ready;
+            main.hidden = !(now.ready || now.needsChoice);
+            main.textContent = now.ready ? "Collect" : "Choose time";
+            main.disabled = false; main.title = main.textContent;
+        };
+        main.onclick = () => stateOf(hit).ready ? collectFrom(hit) : openWorkTimes(hit);
+        update();
+        panelTick = update;
+
+        // Villagers inside: tap one to send them back out.
+        const inside = workersOf(hit);
+        for (let i = 0; i < state.capacity; i++) {
+            const x = 275.9 + (i % 3) * 42.4, y = 33.95 + Math.floor(i / 3) * 42.4;
+            const slot = button("worker", inside[i] ? "Take this villager out" : "Free place", inside[i] ? () => removeWorker(hit, inside[i]) : null);
+            slot.title = inside[i] ? "Take this villager out" : "Free place";
+            slot.style.left = x + "px"; slot.style.top = y + "px";
+            if (inside[i] && itemDefs.get(inside[i])) {
+                const face = document.createElement("img");
+                face.src = THUMBS + encodeURIComponent(itemDefs.get(inside[i]).img_name) + ".jpg"; face.alt = "";
+                slot.appendChild(face);
+            }
+        }
+        text("capacity", `Workers ${inside.length}/${state.capacity}`);
+        if (!inside.length) text("tip", "Select villagers, then tap this building.");
+    }
+
+    function collectFrom(hit) {
+        const def = hit.def, state = stateOf(hit);
+        if (busy || !state.ready) return;
+        const lost = isFarm(def) && Number(map.wood) < replantCost(def);
+        closeBottomPanel();
+        return runCommand("Collecting from " + def.name + "…", [["h5_collect", hit.x, hit.y, townId, Number(hit.item[0])]]).then(() => {
+            if (lost) setStatus("Not enough wood to replant: the " + def.name + " is gone.", true);
+            else setStatus("+" + state.amount + " " + RESOURCE_NAME[def.collect_type]);
+            const again = placed.find(p => p.x === hit.x && p.y === hit.y && Number(p.item[0]) === Number(hit.item[0]));
+            if (again) showBottomPanel(again);
+        });
+    }
+
+    async function reopenAt(hit) {
+        const again = placed.find(p => p.x === hit.x && p.y === hit.y && Number(p.item[0]) === Number(hit.item[0]));
+        if (again) showBottomPanel(again);
+    }
+
+    async function removeWorker(hit, workerId) {
+        if (busy) return;
+        const free = findFreeTile(hit.x, hit.y, hit.w, hit.h, placed);
+        if (!free) { setStatus("No free tile near this building.", true); return; }
+        await runCommand("Removing villager…", [["pop_unit", hit.x, hit.y, townId, workerId, free.x, free.y, 0]]);
+        await reopenAt(hit);
+    }
+
+    // Selected villagers walk up to the building and go inside, as far as there is room.
+    async function sendWorkers(villagers, hit) {
+        const room = Number(hit.def.unit_capacity) - workersOf(hit).length - (hit.incoming || 0);
+        if (room <= 0) { setStatus(hit.def.name + " is full.", true); setSelection([]); showBottomPanel(hit); return; }
+        const taken = new Set(), going = [];
+        for (const u of villagers.slice(0, room)) {
+            const spot = findFreeTile(hit.x, hit.y, hit.w, hit.h, placed.concat([...taken].map(t => ({ x: t.x, y: t.y, w: 1, h: 1 }))));
+            if (!spot) break;
+            taken.add(spot);
+            going.push({ u, from: { x: u.x, y: u.y }, spot });
+        }
+        if (!going.length) { setStatus("No free tile near this building.", true); return; }
+        gathering.cancel(going.map(g => g.u));
+        setSelection([]);
+        hit.incoming = (hit.incoming || 0) + going.length;
+        const moves = going.map(g => ["move", g.from.x, g.from.y, Number(g.u.item[0]), g.spot.x, g.spot.y, 0, townId, "MouseUsed"]);
+        api.sendCommands(moves).catch(error => setStatus("Could not save: " + error.message, true));
+        const walks = going.map(g => {
+            const walk = animateUnitMove(g.u, g.spot.x, g.spot.y);
+            g.token = g.u.walkToken;
+            return walk;
+        });
+        await Promise.all(walks);
+        hit.incoming -= going.length;
+        // Anyone who was given another order on the way stays outside.
+        const arrived = going.filter(g => !g.u.node.destroyed && g.u.walkToken === g.token && g.u.x === g.spot.x && g.u.y === g.spot.y);
+        if (!arrived.length) return;
+        await runCommand("Going to work…", arrived.map(g => ["push_unit", g.spot.x, g.spot.y, Number(g.u.item[0]), hit.x, hit.y, townId]));
+        await reopenAt(hit);
+    }
+
+    // The original "how long should they work?" window (PopupCollect).
+    function openWorkTimes(hit) {
+        closeWorkTimes();
+        const def = hit.def, workers = workersOf(hit).length;
+        const titles = { g: ["Some gold", "Gold", "More gold", "Lots of gold"], f: ["Some food", "Food", "More food", "Lots of food"],
+            w: ["Some wood", "Wood", "More wood", "Lots of wood"], s: ["Some stone", "Stone", "More stone", "Lots of stone"] };
+        const el = (tag, cls, parent, value) => {
+            const node = document.createElement(tag); node.className = cls;
+            if (value !== undefined) node.textContent = value;
+            parent.appendChild(node); return node;
+        };
+        const cover = el("div", "wt-cover", document.body); cover.id = "work-times";
+        const box = el("div", "wt-box", cover);
+        el("h2", "", box, "How long should they work?");
+        const close = el("button", "wt-close", box, "✕"); close.type = "button"; close.setAttribute("aria-label", "Close");
+        close.onclick = closeWorkTimes;
+        const grid = el("div", "wt-grid", box);
+        COLLECT_SECONDS.forEach((seconds, i) => {
+            const card = el("div", "wt-card", grid);
+            el("strong", "", card, titles[def.collect_type][i]);
+            const photo = el("img", "wt-photo", card); photo.src = PRODUCTION + `collect_${def.collect_type}${i}.jpg`; photo.alt = "";
+            el("span", "wt-time", card, "Time: " + durationText(seconds));
+            const gain = el("span", "wt-gain", card, "+" + earnings(def, workers, COLLECT_MULTIPLIER[i]) + " ");
+            const icon = el("img", "", gain); icon.src = resourceIcon(def); icon.alt = RESOURCE_NAME[def.collect_type];
+            const pick = el("button", "wt-select", card, "Select"); pick.type = "button";
+            pick.onclick = async () => {
+                if (busy) return;
+                closeWorkTimes();
+                await runCommand("Starting work…", [["h5_activate", hit.x, hit.y, townId, Number(hit.item[0]), i + 1]]);
+                await reopenAt(hit);
+            };
+        });
+        cover.onclick = e => { if (e.target === cover) closeWorkTimes(); };
+    }
+    function closeWorkTimes() { document.getElementById("work-times")?.remove(); }
+
+    // Bubbles above the roofs: the resource when ready, "zZ" when waiting for a work time.
+    const bubbles = new PIXI.Container();
+    world.addChild(bubbles);
+    let bubbleClock = 0, bubbleKey = "";
+    let bubbleArt = null;
+    Promise.all(["bubble", "zz"].map(n => PIXI.Assets.load(PRODUCTION + n + ".png"))
+        .concat(["ico_gold", "ico_food", "ico_wood", "ico_stone"].map(n => PIXI.Assets.load("assets/ui/" + n + ".png"))))
+        .then(([bubble, zz, g, f, w, st]) => { bubbleArt = { bubble, zz, g, f, w, s: st }; bubbleKey = ""; });
+    app.ticker.add(t => {
+        bubbleClock += t.deltaMS;
+        if (bubbleClock < 500) return;
+        bubbleClock = 0;
+        if (panelTick && selectedPanelItem && isProducer(selectedPanelItem.def)) panelTick();
+        if (!bubbleArt) return;
+        const show = [];
+        for (const p of placed) {
+            if (!isProducer(p.def)) continue;
+            const state = stateOf(p);
+            if (state.ready || state.needsChoice) show.push([p, state.ready ? p.def.collect_type : "zz"]);
+        }
+        const key = show.map(([p, k]) => p.x + "," + p.y + k).join(";");
+        if (key === bubbleKey) return;
+        bubbleKey = key;
+        for (const child of bubbles.removeChildren()) child.destroy({ children: true });
+        for (const [p, kind] of show) {
+            const c = tileCenter(p.x + (p.w - 1) / 2, p.y + (p.h - 1) / 2);
+            const node = new PIXI.Container();
+            const back = new PIXI.Sprite(bubbleArt.bubble);
+            back.anchor.set(0.5, 1); back.scale.set(0.5);
+            const icon = new PIXI.Sprite(bubbleArt[kind]);
+            icon.anchor.set(0.5); icon.position.set(0, -34);
+            icon.scale.set(Math.min(44 / icon.texture.width, 36 / icon.texture.height));
+            node.addChild(back, icon);
+            node.position.set(c.x, c.y - TILE_H * 2);
+            bubbles.addChild(node);
+        }
+    });
 
     function showBottomPanel(hit) {
         if (!panelLayout) return;
         selectedPanelItem = hit; bottomPanelState = "building"; bottomPanel.classList.add("is-active");
         bottomPanel.dataset.state = bottomPanelState; bottomPanelContent.replaceChildren();
         const def = hit.def, isUnit = def.type === "u";
+        panelTick = null;
+        if (isProducer(def)) { showProductionPanel(hit); return; }
         const isResource = !isUnit && Number(def.collect) > 0;
         const kind = isUnit ? "house" : panelKind(contextualPanelAsset(hit));
         const L = panelLayout.panels[kind], P = L.parts;
