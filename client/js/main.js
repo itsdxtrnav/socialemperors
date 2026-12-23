@@ -67,9 +67,12 @@ async function main() {
     const ambient = new PIXI.Container();   // flowers and stones, hidden under anything built on top
     ambient.sortableChildren = true;
     const selectRings = new PIXI.Graphics();
+    // Sprite silhouettes sit immediately behind the real objects, so only the
+    // expanded alpha edge is visible as the original game's white selection rim.
+    const selectionOutline = new PIXI.Container();
     const combatLayer = new PIXI.Container();
     combatLayer.sortableChildren = true;
-    world.addChild(ground, ambient, footprints, selectRings, objects, combatLayer);
+    world.addChild(ground, ambient, footprints, selectRings, selectionOutline, objects, combatLayer);
 
     drawGround(ground);
     // The original land blocks plus soft ground variation. Falls back to the flat diamond.
@@ -250,6 +253,7 @@ async function main() {
     });
     combat.attach();
     app.ticker.add(t => combat.update(t.deltaMS));
+    app.ticker.add(() => syncSelectionOutline());
 
     // ---- Villager harvesting (gather.js) ---------------------------------------
     function removeEntry(entry) {
@@ -530,11 +534,58 @@ async function main() {
     function hideSelectRect() { rectEl.style.display = "none"; }
     // Where a unit really is: combat moves units continuously, the saved tile is only its home.
     const unitPos = u => u.c ? { x: u.c.fx, y: u.c.fy } : u.vis ? u.vis : { x: u.x + (u.offsetX || 0), y: u.y + (u.offsetY || 0) };
+    let highlightedItem = null;
+    const outlineCopies = new Map();
+    const OUTLINE_OFFSETS = [[-1.5,0],[1.5,0],[0,-1.5],[0,1.5],[-1.1,-1.1],[1.1,-1.1],[-1.1,1.1],[1.1,1.1]];
     function drawRings() {
         selectRings.clear();
-        for (const u of selection) {
-            const up = unitPos(u), c = tileCenter(up.x, up.y);
-            selectRings.ellipse(c.x, c.y, TILE_W * 0.3, TILE_H * 0.3).fill({ color: 0xffffff, alpha: 0.18 }).stroke({ width: 2, color: 0xffffff, alpha: 0.95 });
+        const targets = [...new Set([...selection, ...(highlightedItem ? [highlightedItem] : [])])];
+        for (const p of targets) {
+            if (p.def?.type === "u" && !combat.isEnemy(p)) {
+                const up = unitPos(p), center = tileCenter(up.x, up.y);
+                // The original uses a yellow ground marker for friendly units.
+                selectRings.ellipse(center.x, center.y, TILE_W * 0.28, TILE_H * 0.28)
+                    .stroke({ width: 2, color: 0xffd21f, alpha: 0.95 });
+            }
+        }
+        for (const [p, copies] of outlineCopies) {
+            if (!targets.includes(p)) {
+                for (const sprite of copies) sprite.destroy();
+                outlineCopies.delete(p);
+            }
+        }
+        for (const p of targets) {
+            if (!(p.node instanceof PIXI.Sprite)) continue;
+            let copies = outlineCopies.get(p);
+            if (!copies) {
+                copies = OUTLINE_OFFSETS.map(() => {
+                    const sprite = new PIXI.Sprite(p.node.texture);
+                    sprite.tint = 0xffffff;
+                    sprite.alpha = 1;
+                    selectionOutline.addChild(sprite);
+                    return sprite;
+                });
+                outlineCopies.set(p, copies);
+            }
+        }
+        syncSelectionOutline();
+    }
+    function syncSelectionOutline() {
+        const targets = new Set([...selection, ...(highlightedItem ? [highlightedItem] : [])]);
+        for (const [p, copies] of outlineCopies) {
+            if (!targets.has(p) || !(p.node instanceof PIXI.Sprite) || p.node.destroyed) continue;
+            const node = p.node;
+            for (let i = 0; i < copies.length; i++) {
+                const outline = copies[i], [dx, dy] = OUTLINE_OFFSETS[i];
+                outline.texture = node.texture;
+                outline.anchor.copyFrom(node.anchor);
+                outline.scale.copyFrom(node.scale);
+                outline.rotation = node.rotation;
+                outline.alpha = node.alpha;
+                outline.x = node.x + dx;
+                outline.y = node.y + dy;
+                outline.visible = node.visible;
+            }
         }
     }
     function setSelection(list) {
@@ -912,6 +963,8 @@ async function main() {
 
     function closeBottomPanel() {
         selectedPanelItem = null;
+        highlightedItem = null;
+        drawRings();
         bottomPanelState = "friends";
         bottomPanel.classList.remove("is-active");
         bottomPanelArt.removeAttribute("src");
@@ -1332,7 +1385,10 @@ async function main() {
 
     function showBottomPanel(hit) {
         if (!panelLayout) return;
-        selectedPanelItem = hit; bottomPanelState = "building"; bottomPanel.classList.add("is-active");
+        selectedPanelItem = hit;
+        highlightedItem = hit;
+        drawRings();
+        bottomPanelState = "building"; bottomPanel.classList.add("is-active");
         bottomPanel.dataset.state = bottomPanelState; bottomPanelContent.replaceChildren();
         const def = hit.def, isUnit = def.type === "u";
         panelTick = null;
