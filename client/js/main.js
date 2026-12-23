@@ -375,7 +375,7 @@ async function main() {
         const from = Number(levels[level - 1]?.exp_required) || 0;
         const to = levels[level] ? Number(levels[level].exp_required) : null;
         const pct = to ? Math.max(0, Math.min(1, (xp - from) / (to - from))) : 1;
-        document.getElementById("hud-xp-fill").style.width = (pct * 100).toFixed(1) + "%";
+        document.getElementById("hud-xp-fill").style.width = (pct * 174).toFixed(1) + "px";   // the original mask is 174px wide
         document.getElementById("hud-xp-text").textContent = to ? `${xp.toLocaleString()} / ${to.toLocaleString()}` : xp.toLocaleString();
         const amounts = { coins: map.coins, wood: map.wood, stone: map.stone, food: map.food, cash: info.playerInfo.cash };
         for (const [name, value] of Object.entries(amounts)) {

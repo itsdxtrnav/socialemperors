@@ -23,11 +23,13 @@
         </div>
         <div id="hud-player">
             <div id="hud-xpbar" title="Experience">
-                <i id="hud-xp-fill"></i>
+                <img class="xp-track" src="assets/ui/hud/xp_track.png" alt="">
+                <i id="hud-xp-fill"><img src="assets/ui/hud/xp_fill.png" alt=""></i>
                 <span id="hud-xp-text"></span>
-                <div id="hud-level" title="Level"><b id="hud-level-num">1</b></div>
             </div>
-            <div id="hud-cash" title="Cash"><img src="assets/ui/ico_cash.png" alt=""><b id="res-cash">0</b></div>
+            <div id="hud-level" title="Level"><b id="hud-level-num">1</b></div>
+            <button type="button" id="hud-addcash" title="Buying cash is not available" aria-label="Add Cash (not available)" disabled></button>
+            <div id="hud-cash" title="Cash"><img src="assets/ui/hud/cash_icon.png" alt=""><b id="res-cash">0</b></div>
         </div>
         <div id="hud-empire" title="Town">
             <span id="hud-name"></span>

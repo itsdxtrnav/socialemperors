@@ -21,49 +21,49 @@ canvas { display: block; touch-action: none; }
 button, a { font-family: inherit; -webkit-tap-highlight-color: transparent; }
 
 /* ---- Top HUD ---------------------------------------------------------- */
-/* --s scales the original art (resource panel 263x88 px, empire panel 264x90 px). */
+/* HUD: original art, fonts and positions (GuiMC in the 1.4.07 SWF). Sizes are the SWF's pixels; --s zooms them. */
+@font-face { font-family: "SE Rounded"; src: url("assets/fonts/arial-rounded.ttf"); font-display: swap; }
+@font-face { font-family: "SE Eras"; src: url("assets/fonts/eras-bold.ttf"); font-display: swap; }
 :root { --s: 1.1; }
 #hud { position: fixed; top: calc(var(--safe-top) + 4px); left: 0; right: 0; display: flex; gap: 8px;
     align-items: flex-start; justify-content: space-between; pointer-events: none; z-index: 3; }
 #hud[hidden], #toolbar[hidden], #zoombar[hidden], #settings[hidden], #settings-panel[hidden] { display: none; }
+#hud-resources, #hud-player, #hud-empire { position: relative; flex: none; zoom: var(--s); color: #252525;
+    font-family: "SE Rounded", var(--font); font-weight: normal; line-height: 1; }
+#hud b { font-weight: normal; }
 
-/* Resources: the blue swoosh panel with four empty gold plates; numbers are written on the plates. */
-#hud-resources { position: relative; flex: none; width: calc(263px * var(--s)); height: calc(88px * var(--s));
-    background: url("assets/ui/hud_resources.png") 0 0 / 100% 100% no-repeat; filter: drop-shadow(0 2px 3px rgba(0,0,0,.35)); }
-.plate { position: absolute; width: calc(68px * var(--s)); height: calc(17px * var(--s)); display: flex; align-items: center; justify-content: flex-end;
-    padding-right: calc(5px * var(--s)); box-sizing: border-box; }
-.plate b { font-weight: normal; font-size: calc(12px * var(--s)); line-height: 1; color: var(--ink); text-shadow: 0 1px 0 #fff8c9; white-space: nowrap; }
-.plate.gold { left: calc(40px * var(--s)); top: calc(17px * var(--s)); }
-.plate.wood { left: calc(156px * var(--s)); top: calc(17px * var(--s)); }
-.plate.food { left: calc(42px * var(--s)); top: calc(47px * var(--s)); }
-.plate.stone { left: calc(156px * var(--s)); top: calc(47px * var(--s)); }
+/* Resources: numbers right-aligned on the four gold plates. */
+#hud-resources { width: 263px; height: 88px; background: url("assets/ui/hud_resources.png") 0 0 / 100% 100% no-repeat; }
+.plate { position: absolute; width: 76px; height: 16px; display: flex; align-items: center; justify-content: flex-end; }
+.plate b { font-size: 13px; white-space: nowrap; }
+.plate.gold { left: 30px; top: 13px; }
+.plate.wood { left: 144px; top: 13px; }
+.plate.food { left: 30px; top: 43.5px; }
+.plate.stone { left: 144px; top: 43.5px; }
 
-/* Experience bar: white-rimmed yellow bar with the level star, as in the original, and the cash count under it. */
-#hud-player { display: flex; flex-direction: column; align-items: center; gap: 6px; padding-top: 6px; min-width: 0; }
-#hud-xpbar { position: relative; height: 20px; width: clamp(150px, 24vw, 250px); border-radius: 12px; background: #fff; border: 2px solid #fff;
-    box-shadow: 0 0 0 2px #8f7a22, 0 3px 4px rgba(0,0,0,.35); margin-right: 22px; }
-#hud-xp-fill { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: 10px;
-    background: linear-gradient(#fff08a, #ffd51f 55%, #e6b400); transition: width .4s; }
-#hud-xp-text { position: relative; display: block; text-align: center; font-size: 12px; line-height: 20px; color: var(--ink); }
-#hud-level { position: absolute; right: -28px; top: -14px; width: 46px; height: 46px; display: flex; align-items: center; justify-content: center;
-    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23fff27a'/%3E%3Cstop offset='1' stop-color='%23f0a800'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M24 3l6.2 13.1 14.3 1.8-10.5 9.9 2.7 14.2L24 34.8 11.3 42l2.7-14.2L3.5 17.9l14.3-1.8z' fill='url(%23g)' stroke='%23a8620f' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
-    filter: drop-shadow(0 2px 2px rgba(0,0,0,.4)); }
-#hud-level b { font-size: 15px; color: #fff; text-shadow: -1px -1px 0 #8a4a00, 1px -1px 0 #8a4a00, -1px 1px 0 #8a4a00, 1px 1px 0 #8a4a00; margin-top: 3px; }
-#hud-cash { display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 12px 0 8px; margin-right: 22px; box-sizing: border-box; min-width: 96px;
-    background: linear-gradient(var(--parchment-light), var(--parchment) 45%, var(--parchment-dark));
-    border: 3px solid var(--wood); border-radius: 14px; box-shadow: inset 0 0 0 1px #fff6b8, 0 3px 4px rgba(0,0,0,.4); }
-#hud-cash img { height: 17px; width: auto; filter: drop-shadow(0 1px 1px rgba(0,0,0,.35)); }
-#hud-cash b { flex: 1; text-align: right; font-size: 14px; color: var(--ink); font-weight: normal; text-shadow: 0 1px 0 #fff8c9; }
+/* Experience bar with the level star, then "Add Cash" and the cash pill. */
+#hud-player { width: 242px; height: 86px; }
+#hud-player img { position: absolute; display: block; }
+#hud-xpbar .xp-track { left: 17.8px; top: 15px; width: 174px; height: 28px; }
+#hud-xp-fill { position: absolute; left: 18.55px; top: 21px; width: 0; height: 15.2px; overflow: hidden; transition: width .4s; }
+#hud-xp-fill img { left: 4.45px; top: 0; width: 176.7px; height: 15.2px; }
+#hud-xp-text { position: absolute; left: 18px; width: 182px; top: 22.5px; font-size: 12px; text-align: center; }
+#hud-level { position: absolute; left: 171px; top: 2px; width: 48px; height: 47px; background: url("assets/ui/hud/xp_star.png") 0 0 / 100% 100% no-repeat; }
+#hud-level b { position: absolute; left: 3px; width: 41px; top: 18px; font-size: 17px; color: #000; text-align: center; }
+#hud-addcash { position: absolute; left: 1px; top: 50.5px; width: 118px; height: 33px; border: 0; padding: 0;
+    background: url("assets/ui/hud/add_cash.png") 0 0 / 100% 100% no-repeat; pointer-events: auto; }
+#hud-cash { position: absolute; left: 120px; top: 47px; width: 121px; height: 33px; }
+#hud-cash::before { content: ""; position: absolute; left: 21px; top: 3px; width: 100px; height: 28px; background: url("assets/ui/hud/cash_pill.png") 0 0 / 100% 100% no-repeat; }
+#hud-cash img { left: 0; top: 0; width: 55px; height: 32px; }
+#hud-cash b { position: absolute; left: 53px; width: 55px; top: 11px; font-size: 14px; text-align: center; }
 
-/* Empire panel (top right, flush with the edge like the original): town name and population. */
-#hud-empire { position: relative; flex: none; width: calc(264px * var(--s)); height: calc(90px * var(--s)); margin-left: auto;
-    background: url("assets/ui/hud_empire.png") 0 0 / 100% 100% no-repeat; filter: drop-shadow(0 2px 3px rgba(0,0,0,.35)); }
-#hud-name { position: absolute; left: calc(112px * var(--s)); top: calc(21px * var(--s)); width: calc(146px * var(--s)); height: calc(30px * var(--s));
-    display: flex; align-items: center; justify-content: center; font-size: calc(15px * var(--s)); color: var(--ink); text-shadow: 0 1px 0 #fff8c9;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#hud-pop { position: absolute; left: calc(176px * var(--s)); top: calc(62px * var(--s)); width: calc(82px * var(--s)); height: calc(17px * var(--s));
-    display: flex; align-items: center; justify-content: center; font-size: calc(12px * var(--s)); color: var(--ink); }
-#hud-pop.over { color: #d01b00; }
+/* Empire panel (top right, flush with the edge): town name and population in Eras Bold. */
+#hud-empire { width: 264px; height: 90px; margin-left: auto; font-family: "SE Eras", var(--font);
+    background: url("assets/ui/hud_empire.png") 0 0 / 100% 100% no-repeat; }
+#hud-name { position: absolute; left: 125px; top: 26px; width: 139px; height: 20px; line-height: 20px; font-size: 16px; color: #000;
+    text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#hud-pop { position: absolute; left: 176px; top: 57px; width: 74px; height: 20px; line-height: 20px; font-size: 16px; text-align: center; }
+#hud-pop.over { color: #f00; }
 
 /* ---- Buttons: the original blue pill, lime when active -------------------- */
 .pill { border: 0; cursor: pointer; color: #fff; font-size: 15px; letter-spacing: .3px; text-shadow: var(--outline);
@@ -133,9 +133,6 @@ button, a { font-family: inherit; -webkit-tap-highlight-color: transparent; }
 /* ---- Small screens ------------------------------------------------------------ */
 @media (max-width: 640px) {
     :root { --s: .68; }
-    #hud { flex-wrap: wrap; row-gap: 2px; }
-    #hud-player { order: 3; flex: 1 0 100%; padding-top: 0; }
-    #hud-xpbar { width: min(60vw, 240px); }
     #settings { top: calc(var(--safe-top) + 112px); }
     .tool { width: 50px; font-size: 11px; }
     .tool i { width: 42px; height: 38px; }
@@ -171,16 +168,10 @@ button, a { font-family: inherit; -webkit-tap-highlight-color: transparent; }
 }
 @media (max-width: 640px) {
     #hud { top: calc(var(--safe-top) + 4px); left: 0; right: 54px; gap: 2px; }
-    #hud-resources { width: calc(190px * var(--s)); height: calc(64px * var(--s)); }
-    .plate { width: calc(49px * var(--s)); height: calc(13px * var(--s)); }
-    .plate b { font-size: calc(9px * var(--s)); }
-    .plate.gold { left: calc(29px * var(--s)); top: calc(12px * var(--s)); }
-    .plate.wood { left: calc(113px * var(--s)); top: calc(12px * var(--s)); }
-    .plate.food { left: calc(30px * var(--s)); top: calc(34px * var(--s)); }
-    .plate.stone { left: calc(113px * var(--s)); top: calc(34px * var(--s)); }
-    #hud-player { display: flex; order: initial; flex: 1 1 auto; padding-top: 2px; }
-    #hud-xpbar { width: min(34vw, 180px); }
-    #hud-cash { display: none; }
+    #hud-resources, #hud-player { --s: .64; }
+}
+@media (max-width: 379px) {
+    #hud-resources, #hud-player { --s: .57; }
     #hud-empire { display: none; }
     #goals-rail { top: calc(var(--safe-top) + 78px); left: 4px; gap: 6px; }
     .goal-row img { width: 42px; height: 42px; }
