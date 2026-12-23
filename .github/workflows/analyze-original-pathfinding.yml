@@ -25,6 +25,7 @@ jobs:
           sparse-checkout: |
             /assets/flash/SocialEmpires0926bsec.swf
             /analysis/original-pathfinding
+            /analysis/original-enemy-camps
           sparse-checkout-cone-mode: false
 
       - name: Set up Java
@@ -111,10 +112,10 @@ jobs:
                       camp_copied.append(rel)
           os.makedirs(camp_out, exist_ok=True)
           with open(os.path.join(camp_out, "INDEX.txt"), "w", encoding="utf-8") as f:
-              f.write("Original source: assets/flash/SocialEmpires0926bsec.swf\\n")
-              f.write("ActionScript files matching enemy-camp / timed-spawn terms:\\n\\n")
-              f.write("\\n\\n".join(camp_matches))
-              f.write("\\n\\nCopied source files:\\n" + "\\n".join(camp_copied))
+              f.write("Original source: assets/flash/SocialEmpires0926bsec.swf\n")
+              f.write("ActionScript files matching enemy-camp / timed-spawn terms:\n\n")
+              f.write("\n\n".join(camp_matches))
+              f.write("\n\nCopied source files:\n" + "\n".join(camp_copied))
           print(f"Indexed {len(camp_matches)} enemy-camp-related source files; copied {len(camp_copied)} candidate classes.")
           PY
 
@@ -123,7 +124,7 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add analysis/original-pathfinding
+          git add analysis/original-pathfinding analysis/original-enemy-camps
           if git diff --cached --quiet; then
             echo "No source changes."
           else
