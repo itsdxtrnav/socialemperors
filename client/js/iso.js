@@ -23,6 +23,11 @@ export function worldToTile(wx, wy) {
     return { x: (a + b) / 2, y: (b - a) / 2 };
 }
 
+// A saved item's (x, y) is the near corner of its footprint, as in the Flash game
+// (QuestsInMap.spawnSavedQuest): it covers x-w+1..x by y-h+1..y. These give the first tile.
+export const footX = p => p.x - (p.w || 1) + 1;
+export const footY = p => p.y - (p.h || 1) + 1;
+
 // Left and bottom vertices of a w x h footprint whose first tile is (x, y).
 // Buildings are drawn with the sprite's left edge on the left vertex and its
 // bottom edge on the bottom vertex of the footprint diamond.

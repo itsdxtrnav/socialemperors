@@ -1,3 +1,4 @@
+import { footX, footY } from "./iso.js";
 // Enemy camps on the village map, following SocialEmpires 0.9.26b (MapInitializer.spawnQuestInMap,
 // QuestsInMap, Config.TIMER_OGRES_VILLAGE). The server checks the timer and pays the prize (camps.py).
 // Camps 7, 9, 11 and 13+ are scripted quests in the original and are not ported: the cycle skips them.
@@ -28,14 +29,14 @@ function builder(itemDefs, taken, ox = 0, oy = 0) {
         return d.type === "u" ? [1, 1] : [Number(d.width) || 1, Number(d.height) || 1];
     };
     const fits = (x, y, w, h) => {
-        if (x < 0 || y < 0 || x + w > SIZE || y + h > SIZE) return false;
-        for (let i = x; i < x + w; i++) for (let j = y; j < y + h; j++) if (taken.has(i + "," + j)) return false;
+        if (x - w + 1 < 0 || y - h + 1 < 0 || x >= SIZE || y >= SIZE) return false;
+        for (let i = x - w + 1; i <= x; i++) for (let j = y - h + 1; j <= y; j++) if (taken.has(i + "," + j)) return false;
         return true;
     };
     const add = (id, x, y) => {
         const [w, h] = sizeOf(id);
         if (!fits(x, y, w, h)) return false;
-        for (let i = x; i < x + w; i++) for (let j = y; j < y + h; j++) taken.add(i + "," + j);
+        for (let i = x - w + 1; i <= x; i++) for (let j = y - h + 1; j <= y; j++) taken.add(i + "," + j);
         pieces.push([id, x, y]);
         return true;
     };
@@ -121,7 +122,7 @@ function reachable(pieces, itemDefs, [x0, y0], span) {
         const d = itemDefs.get(id);
         if (d.type === "u") { if (d.race === "t") soldiers.push(x + "," + y); continue; }
         for (let i = 0; i < (Number(d.width) || 1); i++)
-            for (let j = 0; j < (Number(d.height) || 1); j++) solid.add((x + i) + "," + (y + j));
+            for (let j = 0; j < (Number(d.height) || 1); j++) solid.add((x - i) + "," + (y - j));
     }
     const start = [x0 - 2, y0 - 2], seen = new Set([start.join()]), queue = [start];
     while (queue.length) {
@@ -156,13 +157,13 @@ export function createCamps(ctx) {
         for (let attempt = 0; attempt < 60; attempt++) {
             const origin = layout ? savedOrigin() : villageOrigin();
             const span = layout ? 20 : 15;
-            if (mine.some(p => p.x < origin[0] + span && p.x + p.w > origin[0] && p.y < origin[1] + span && p.y + p.h > origin[1])) continue;
+            if (mine.some(p => footX(p) < origin[0] + span && p.x + 1 > origin[0] && footY(p) < origin[1] + span && p.y + 1 > origin[1])) continue;
             const b = builder(itemDefs, new Set(), ...origin);
             const prize = layout ? savedCamp(layout, level, b, origin, itemDefs) : randomVillage(n, level, b, origin);
             if (!b.pieces.some(p => p[0] === prize) || !reachable(b.pieces, itemDefs, origin, span)) continue;
             const under = resources.filter(r => b.pieces.some(([id, x, y]) => {
                 const d = itemDefs.get(id), w = d.type === "u" ? 1 : Number(d.width) || 1, h = d.type === "u" ? 1 : Number(d.height) || 1;
-                return x < r.x + r.w && x + w > r.x && y < r.y + r.h && y + h > r.y;
+                return x - w + 1 < r.x + 1 && x + 1 > footX(r) && y - h + 1 < r.y + 1 && y + 1 > footY(r);
             }));
             return { pieces: b.pieces, cleared: under.map(r => [Number(r.item[0]), r.x, r.y]) };
         }

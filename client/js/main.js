@@ -2,7 +2,7 @@ import * as api from "./api.js";
 import { sfx, initMusic } from "./audio.js";
 import { initSettings } from "./settings.js";
 import { createCamps } from "./camps.js";
-import { TILE_W, TILE_H, MAP_SIZE, tileTop, tileCenter, worldToTile, footprintAnchor, footprintPolygon } from "./iso.js";
+import { TILE_W, TILE_H, MAP_SIZE, tileTop, tileCenter, worldToTile, footprintAnchor, footprintPolygon, footX, footY } from "./iso.js";
 import { createCombat } from "./combat.js";
 import { createGathering, isResource as isGatherable, isVillager } from "./gather.js";
 import { isProducer, isFarm, workersOf, productionState, replantCost, durationText, earnings,
@@ -14,7 +14,6 @@ const UNIT_IDLE_FRAME = 5;
 const WALK_FPS = 30;                // the original client ran at 30 fps
 const PX_PER_VELOCITY_SECOND = 30;  // UNVERIFIED: px/s per point of the `velocity` stat
 const MIN_WALK_MS = 400;
-const MAX_WALK_MS = 5000;
 const statusEl = document.getElementById("status");
 
 let statusTimer = 0;
@@ -165,6 +164,7 @@ async function main() {
         const h = isUnit ? 1 : Number(def.height) || 1;
         const entry = manifest[def.img_name];
         const subTile = isUnit ? readUnitOffset(item[0], x, y) : { x: 0, y: 0 };
+        const fx = x - w + 1, fy = y - h + 1;   // first tile of the footprint (see iso.js)
         let node;
 
         if (entry) {
@@ -194,21 +194,21 @@ async function main() {
                     node.position.set(c.x - ax, c.y - ay);
                     if (kept?.[1]) { node.scale.x = -1; node.x = c.x + ax; }   // mirrored facings are drawn flipped
                 } else {
-                    const a = footprintAnchor(x, y, w, h);
+                    const a = footprintAnchor(fx, fy, w, h);
                     node.position.set(a.left, a.bottom - entry.h);
                 }
             }
         }
         if (!node) {
-            node = placeholder(def, x, y, w, h, isUnit, subTile.x, subTile.y);
+            node = placeholder(def, fx, fy, w, h, isUnit, subTile.x, subTile.y);
             missing++;
         }
-        node.zIndex = (x + y) * 10 + (isUnit ? w + h + 5 : w + h);
+        node.zIndex = (fx + fy) * 10 + (isUnit ? w + h + 5 : w + h);
         objects.addChild(node);
         const camp = (map.h5Camp || []).some(([id, cx, cy]) => id === Number(item[0]) && cx === x && cy === y);
         placed.push({ item, def, node, x, y, w, h, offsetX: subTile.x, offsetY: subTile.y, camp });
 
-        const poly = footprintPolygon(x, y, w, h);
+        const poly = footprintPolygon(fx, fy, w, h);
         footprints.poly(poly).stroke({ width: 2, color: 0xffffff, alpha: 0.55 });
     }
 
@@ -232,7 +232,7 @@ async function main() {
         const taken = new Set();
         for (const p of placed) {
             if (p.def.type === "u") continue;
-            for (let dx = 0; dx < p.w; dx++) for (let dy = 0; dy < p.h; dy++) taken.add((p.x + dx) + "," + (p.y + dy));
+            for (let dx = 0; dx < p.w; dx++) for (let dy = 0; dy < p.h; dy++) taken.add((footX(p) + dx) + "," + (footY(p) + dy));
         }
         for (const d of decor) d.node.visible = !taken.has(d.x + "," + d.y);
     }
@@ -305,7 +305,7 @@ async function main() {
         if (selectedPanelItem === entry) closeBottomPanel();
         entry.node.destroy({ children: true });
         footprints.clear();
-        for (const p of placed) footprints.poly(footprintPolygon(p.x, p.y, p.w, p.h)).stroke({ width: 2, color: 0xffffff, alpha: 0.55 });
+        for (const p of placed) footprints.poly(footprintPolygon(footX(p), footY(p), p.w, p.h)).stroke({ width: 2, color: 0xffffff, alpha: 0.55 });
         combat.refreshObstacles();
     }
     function addEntry(item) {
@@ -473,7 +473,7 @@ async function main() {
     function townHallCenter() {
         const hall = placed.find(p => p.def.name === "Town Hall") ?? placed[0];
         if (!hall) return tileCenter(MAP_SIZE / 2, MAP_SIZE / 2);
-        const t = tileTop(hall.x + hall.w / 2, hall.y + hall.h / 2);
+        const t = tileTop(footX(hall) + hall.w / 2, footY(hall) + hall.h / 2);
         return { x: t.x, y: t.y };
     }
 
@@ -599,7 +599,7 @@ async function main() {
             } else {
                 // Original building/resource selection marker: a white diamond at the
                 // object's ground footprint, not a circle around the sprite's center.
-                const diamond = footprintPolygon(p.x, p.y, p.w, p.h);
+                const diamond = footprintPolygon(footX(p), footY(p), p.w, p.h);
                 selectRings.poly(diamond).stroke({ width: 5, color: 0x1d2118, alpha: 0.9 });
                 selectRings.poly(diamond).stroke({ width: 2.5, color: 0xffffff, alpha: 1 });
             }
@@ -694,7 +694,7 @@ async function main() {
         const units = selection.slice();
         const taken = new Set();
         const isFree = (x, y) => x >= 0 && y >= 0 && x < MAP_SIZE && y < MAP_SIZE && !taken.has(x + "," + y) &&
-            !placed.some(p => x < p.x + p.w && x + 1 > p.x && y < p.y + p.h && y + 1 > p.y);
+            !placed.some(p => x < footX(p) + p.w && x + 1 > footX(p) && y < footY(p) + p.h && y + 1 > footY(p));
         if (!isFree(tx, ty)) { setStatus("That space is occupied. Choose an empty tile.", true); return; }
         const cands = [];
         for (let r = 0; r <= 6 && cands.length < units.length * 3; r++)
@@ -745,11 +745,11 @@ async function main() {
             const x = Math.round(tile.x), y = Math.round(tile.y);
             const w = Math.max(1, Number(buildChoice.width) || 1);
             const h = Math.max(1, Number(buildChoice.height) || 1);
-            if (x < 0 || y < 0 || x + w > MAP_SIZE || y + h > MAP_SIZE) {
+            if (x - w + 1 < 0 || y - h + 1 < 0 || x >= MAP_SIZE || y >= MAP_SIZE) {
                 setStatus("That building would be outside the village.", true);
                 return;
             }
-            if (placed.some(p => x < p.x + p.w && x + w > p.x && y < p.y + p.h && y + h > p.y)) {
+            if (placed.some(p => x - w + 1 < footX(p) + p.w && x + 1 > footX(p) && y - h + 1 < footY(p) + p.h && y + 1 > footY(p))) {
                 setStatus("That space is occupied. Choose an empty area.", true);
                 return;
             }
@@ -783,11 +783,12 @@ async function main() {
             if (movingItem) {
                 const target = tileTargetAt(wx, wy);
                 const x = target.x, y = target.y;
-                if (x < 0 || y < 0 || x + movingItem.w > MAP_SIZE || y + movingItem.h > MAP_SIZE) {
+                const mx = x - movingItem.w + 1, my = y - movingItem.h + 1;
+                if (mx < 0 || my < 0 || x >= MAP_SIZE || y >= MAP_SIZE) {
                     setStatus("That destination is outside the village.", true);
                     return;
                 }
-                if (placed.some(p => p !== movingItem && x < p.x + p.w && x + movingItem.w > p.x && y < p.y + p.h && y + movingItem.h > p.y)) {
+                if (placed.some(p => p !== movingItem && mx < footX(p) + p.w && x + 1 > footX(p) && my < footY(p) + p.h && y + 1 > footY(p))) {
                     setStatus("That space is occupied. Choose an empty area.", true);
                     return;
                 }
@@ -1400,7 +1401,7 @@ async function main() {
         bubbleKey = key;
         for (const child of bubbles.removeChildren()) child.destroy({ children: true });
         for (const [p, kind] of show) {
-            const c = tileCenter(p.x + (p.w - 1) / 2, p.y + (p.h - 1) / 2);
+            const c = tileCenter(footX(p) + (p.w - 1) / 2, footY(p) + (p.h - 1) / 2);
             const node = new PIXI.Container();
             const back = new PIXI.Sprite(bubbleArt.bubble);
             back.anchor.set(0.5, 1); back.scale.set(0.5);
@@ -1562,15 +1563,33 @@ async function main() {
             actions.appendChild(collect);
         }
     }
+    // Only drawn pixels of a building count: the empty corners of its picture are open ground.
+    const alphaMasks = new WeakMap();
+    function opaqueAt(node, wx, wy) {
+        const tex = node.texture;
+        const x = Math.floor(wx - node.x), y = Math.floor(wy - node.y);
+        if (x < 0 || y < 0 || x >= tex.width || y >= tex.height) return false;
+        let mask = alphaMasks.get(tex);
+        if (!mask) {
+            const c = document.createElement("canvas"), f = tex.frame, res = tex.source.resolution;
+            c.width = Math.ceil(tex.width); c.height = Math.ceil(tex.height);
+            const g = c.getContext("2d", { willReadFrequently: true });
+            g.drawImage(tex.source.resource, f.x * res, f.y * res, f.width * res, f.height * res, 0, 0, tex.width, tex.height);
+            alphaMasks.set(tex, mask = { g });
+        }
+        return mask.g.getImageData(x, y, 1, 1).data[3] > 40;
+    }
+
     function pickItem(wx, wy) {
         const t = worldToTile(wx, wy);
         let best = null;
         for (const p of placed) {
             if (p.c?.dead) continue;
             // Hit-test against the footprint plus the sprite's own pixels for tall buildings.
-            const inFootprint = t.x + 0.5 >= p.x && t.x + 0.5 < p.x + p.w && t.y + 0.5 >= p.y && t.y + 0.5 < p.y + p.h;
-            const inSprite = p.node instanceof PIXI.Sprite &&
-                wx >= p.node.x && wx <= p.node.x + p.node.width && wy >= p.node.y && wy <= p.node.y + p.node.height;
+            const inFootprint = t.x + 0.5 >= footX(p) && t.x + 0.5 < p.x + 1 && t.y + 0.5 >= footY(p) && t.y + 0.5 < p.y + 1;
+            const inSprite = p.node instanceof PIXI.Sprite && (p.def.type === "u"
+                ? wx >= p.node.x && wx <= p.node.x + p.node.width && wy >= p.node.y && wy <= p.node.y + p.node.height
+                : opaqueAt(p.node, wx, wy));
             const unitCenter = p.def.type === "u" ? (({ x, y }) => tileCenter(x, y))(unitPos(p)) : null;
             // Give tiny unit sprites a forgiving touch target, including when
             // the exported art is missing and a placeholder is drawn instead.
@@ -1866,9 +1885,9 @@ async function main() {
         const sx = Math.round(startX), sy = Math.round(startY);
         const ex = Math.round(endX), ey = Math.round(endY);
         const key = (x, y) => x + "," + y;
+        const covers = (p, x, y) => x >= footX(p) && x <= p.x && y >= footY(p) && y <= p.y;
         const blocked = (x, y) => x < 0 || y < 0 || x >= MAP_SIZE || y >= MAP_SIZE ||
-            placed.some(p => p !== item && p.def.type !== "u" &&
-                x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h);
+            placed.some(p => p !== item && p.def.type !== "u" && covers(p, x, y) && !covers(p, sx, sy));
         if (blocked(ex, ey)) return null;
         const start = key(sx, sy), goal = key(ex, ey);
         const open = [{ x: sx, y: sy, f: Math.hypot(ex - sx, ey - sy) }];
@@ -1991,18 +2010,15 @@ async function main() {
         };
 
         // Duration comes from the unit's speed stat. UNVERIFIED conversion: the
-        // client moves `velocity` * 30 px per second (30 fps client); clamped so a
-        // wrong guess is never unusable.
+        // client moves `velocity` * 30 px per second (30 fps client), at a steady pace.
         const velocity = isVillager(item) ? gathering.villagerSpeed() : Number(item.def.velocity) || 3;
-        const duration = frames || sprite
-            ? Math.min(MAX_WALK_MS, Math.max(MIN_WALK_MS, (routePixels / (velocity * PX_PER_VELOCITY_SECOND)) * 1000))
-            : Math.min(MAX_WALK_MS, Math.max(420, (routePixels / (velocity * PX_PER_VELOCITY_SECOND)) * 1000));
+        const duration = Math.max(MIN_WALK_MS, (routePixels / (velocity * PX_PER_VELOCITY_SECOND)) * 1000);
         const started = performance.now();
         await new Promise(resolve => {
             const tick = now => {
                 if (superseded()) return resolve();
                 const progress = Math.min(1, (now - started) / duration);
-                const t = frames ? progress : 1 - Math.pow(1 - progress, 3);
+                const t = progress;
                 const travelled = routeLength * t;
                 let segment = 1;
                 while (segment < lengths.length - 1 && lengths[segment] < travelled) segment++;
@@ -2151,8 +2167,9 @@ async function main() {
 }
 
 function findFreeTile(x, y, w, h, placed) {
+    x = x - w + 1; y = y - h + 1;   // first tile of the footprint
     const occupied = (tx, ty) => placed.some(p =>
-        tx < p.x + p.w && tx + 1 > p.x && ty < p.y + p.h && ty + 1 > p.y
+        tx < footX(p) + p.w && tx + 1 > footX(p) && ty < footY(p) + p.h && ty + 1 > footY(p)
     );
     // Search rings around the complete building footprint, not around only
     // its top-left tile. The previous loop could skip the nearest front edge

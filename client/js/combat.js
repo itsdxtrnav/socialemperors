@@ -10,7 +10,7 @@
 // speed, whether attack_range counts Euclidean tiles, and the 30 fps conversion of attack_interval.
 //
 // Combat state is local to the page: positions, health and deaths are NOT saved to the server.
-import { tileCenter, TILE_W, TILE_H } from "./iso.js";
+import { tileCenter, TILE_W, TILE_H, footX, footY } from "./iso.js";
 
 const FPS = 30;                 // original client frame rate
 const AGGRO_RANGE = 10;         // Config.AGGRO_RANGE (tiles)
@@ -132,7 +132,7 @@ export function createCombat(ctx) {
     function blocked(x, y) {
         const tx = Math.round(x), ty = Math.round(y);
         if (tx < 0 || ty < 0 || tx >= ctx.mapSize || ty >= ctx.mapSize) return true;
-        for (const b of obstacles) if (tx >= b.x && tx < b.x + b.w && ty >= b.y && ty < b.y + b.h) return true;
+        for (const b of obstacles) if (tx >= footX(b) && tx <= b.x && ty >= footY(b) && ty <= b.y) return true;
         return false;
     }
 

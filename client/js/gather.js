@@ -13,7 +13,7 @@
 // Differences: villagers walk in a straight line (no original pathfinding), and the reward tokens
 // collect themselves. Villagers are kept in the save while working (the original moved them inside
 // the resource with push_unit / pop_unit).
-import { tileCenter, TILE_W, TILE_H, MAP_SIZE } from "./iso.js";
+import { tileCenter, TILE_W, TILE_H, MAP_SIZE, footX, footY } from "./iso.js";
 
 const PEASANT = 71, TREE = 125, STONE = 126, GOLD = 127;
 const FORESTRY = 223, MINERY = 222;
@@ -56,7 +56,7 @@ export function createGathering(ctx) {
     const villagerSpeed = () => SPEED_BY_HALL[hallLevel()];
 
     // ---- tiles ----------------------------------------------------------------
-    const covers = (p, x, y) => x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h;
+    const covers = (p, x, y) => x >= footX(p) && x <= p.x && y >= footY(p) && y <= p.y;
     const occupied = (x, y, self) => placed.some(p => p !== self && covers(p, x, y));
     const inMap = (x, y) => x >= 0 && y >= 0 && x < MAP_SIZE && y < MAP_SIZE;
 
@@ -342,7 +342,7 @@ export function createGathering(ctx) {
     async function populate() {
         const blocks = spawnBlocks();
         const taken = new Set();
-        for (const p of placed) for (let x = p.x; x < p.x + p.w; x++) for (let y = p.y; y < p.y + p.h; y++) taken.add(x + "," + y);
+        for (const p of placed) for (let x = footX(p); x <= p.x; x++) for (let y = footY(p); y <= p.y; y++) taken.add(x + "," + y);
         const owned = new Set((map.expansions || []).map(Number));
         const allowed = (x, y) => inMap(x, y) && !taken.has(x + "," + y) && !owned.has(Math.floor(x / 20) + 5 * Math.floor(y / 20) + 1);
         const commands = [], items = [];
