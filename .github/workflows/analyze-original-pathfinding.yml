@@ -24,6 +24,7 @@ jobs:
           filter: blob:none
           sparse-checkout: |
             /assets/flash/SocialEmpires0926bsec.swf
+            /analysis/original-pathfinding
           sparse-checkout-cone-mode: false
 
       - name: Set up Java
