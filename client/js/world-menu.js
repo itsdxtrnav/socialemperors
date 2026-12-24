@@ -89,7 +89,7 @@ overlay.hidden = true;
 overlay.setAttribute("role", "dialog");
 overlay.setAttribute("aria-modal", "true");
 overlay.setAttribute("aria-label", "Quests island map");
-overlay.innerHTML = '<div id="quest-frame"><div id="quest-content"><img id="quest-map-art" alt=""><div id="quest-islands"></div></div><img id="quest-frame-art" src="assets/ui/world_quests_frame.png" alt=""><button id="quest-close" type="button" aria-label="Close">×</button><button id="quest-prev" type="button" aria-label="Previous page">‹</button><span id="quest-page">1 / 7</span><button id="quest-next" type="button" aria-label="Next page">›</button></div>';
+overlay.innerHTML = '<div id="quest-frame"><div id="quest-content"><img id="quest-map-art" alt=""><div id="quest-islands"></div></div><button id="quest-close" type="button" aria-label="Close">×</button><button id="quest-prev" type="button" aria-label="Previous page">‹</button><span id="quest-page">1 / 7</span><button id="quest-next" type="button" aria-label="Next page">›</button></div>';
 document.body.append(overlay);
 
 let page = 1;
