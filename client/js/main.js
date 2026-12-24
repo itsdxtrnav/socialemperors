@@ -4,6 +4,7 @@ import { initSettings } from "./settings.js";
 import { createCamps } from "./camps.js";
 import { TILE_W, TILE_H, MAP_SIZE, tileTop, tileCenter, worldToTile, footprintAnchor, footprintPolygon, footX, footY } from "./iso.js";
 import { createCombat } from "./combat.js";
+import { findPath, screenSpan, squareTiles } from "./path.js";
 import { createGathering, isResource as isGatherable, isVillager } from "./gather.js";
 import { isProducer, isFarm, workersOf, productionState, replantCost, durationText, earnings,
     COLLECT_SECONDS, COLLECT_MULTIPLIER, RESOURCE_NAME } from "./produce.js";
@@ -12,8 +13,7 @@ import { SKIN_COLORS, buildTerrain, planDecor } from "./terrain.js";
 const SPRITES = "assets/sprites/";
 const UNIT_IDLE_FRAME = 5;
 const WALK_FPS = 30;                // the original client ran at 30 fps
-const PX_PER_VELOCITY_SECOND = 30;  // UNVERIFIED: px/s per point of the `velocity` stat
-const MIN_WALK_MS = 400;
+const PX_PER_VELOCITY_SECOND = 30;  // IsoUnit.updateMove: `velocity` px per frame at 30 fps
 const statusEl = document.getElementById("status");
 
 let statusTimer = 0;
@@ -244,6 +244,7 @@ async function main() {
     const combat = createCombat({
         PIXI, placed, manifest, layer: combatLayer, mapSize: MAP_SIZE,
         playerRace: map.race || "h", pxPerVelocity: PX_PER_VELOCITY_SECOND,
+        findPath: (p, x, y, tx, ty) => findPath(placed, MAP_SIZE, p, x, y, tx, ty),
         walkTexture, animTexture, frameTexture, facingFor,
         getFacing: p => unitFacing.get(unitFacingId(p.item[0], p.x, p.y)) || null,
         isSelected: p => selection.includes(p),
@@ -349,6 +350,7 @@ async function main() {
         PIXI, placed, manifest, itemDefs, map, townId, objects, layer: combatLayer,
         removeEntry, addEntry, updateHud: () => updateHud(), swing, showRest,
         walk: (p, x, y) => animateUnitMove(p, x, y),
+        canWalk: (p, x, y) => !!routeFor(p, x, y),
         face: (p, target) => {
             const a = unitPos(p), from = tileCenter(a.x, a.y), to = tileCenter(target.x, target.y);
             rememberUnitFacing(p.item[0], p.x, p.y, facingFor(to.x - from.x, to.y - from.y));
@@ -714,25 +716,14 @@ async function main() {
     });
 
     // Send every selected unit to the clicked tile, spread over nearby free tiles.
-    async function moveSelection(tx, ty, offsetX = 0, offsetY = 0) {
+    async function moveSelection(tx, ty) {
         const units = selection.slice();
-        const taken = new Set();
-        const isFree = (x, y) => x >= 0 && y >= 0 && x < MAP_SIZE && y < MAP_SIZE && !taken.has(x + "," + y) &&
-            !placed.some(p => x < footX(p) + p.w && x + 1 > footX(p) && y < footY(p) + p.h && y + 1 > footY(p));
+        const isFree = (x, y) => !placed.some(p => x >= footX(p) && x <= p.x && y >= footY(p) && y <= p.y);
         if (!isFree(tx, ty)) { setStatus("That space is occupied. Choose an empty tile.", true); return; }
-        const cands = [];
-        for (let r = 0; r <= 6 && cands.length < units.length * 3; r++)
-            for (let x = tx - r; x <= tx + r; x++) for (let y = ty - r; y <= ty + r; y++)
-                if (Math.max(Math.abs(x - tx), Math.abs(y - ty)) === r && isFree(x, y)) cands.push({ x, y });
-        const jobs = [];
-        for (const u of units.sort((a, b) => Math.hypot(a.x - tx, a.y - ty) - Math.hypot(b.x - tx, b.y - ty))) {
-            const i = cands.findIndex(c => !taken.has(c.x + "," + c.y));
-            if (i < 0) break;
-            const c = cands.splice(i, 1)[0];
-            taken.add(c.x + "," + c.y);
-            jobs.push({ u, x: c.x, y: c.y, offsetX, offsetY });
-        }
-        if (!jobs.length) { setStatus("No free tile for these units.", true); return; }
+        const spots = squareTiles(MAP_SIZE, tx, ty, units.length, isFree);
+        const jobs = units.slice(0, spots.length).map((u, i) => ({ u, x: spots[i].x, y: spots[i].y }))
+            .filter(j => routeFor(j.u, j.x, j.y));
+        if (!jobs.length) { setStatus(NO_PATH, true); return; }
         gathering.cancel(jobs.map(j => j.u));
         selection = [];
         drawRings();
@@ -740,7 +731,7 @@ async function main() {
         const ids = jobs.map(j => ({ id: Number(j.u.item[0]), x: j.x, y: j.y }));
         await runCommand(jobs.length > 1 ? "Moving " + jobs.length + " units…" : "Moving " + jobs[0].u.def.name + "…",
             jobs.map(j => ["move", j.u.x, j.u.y, Number(j.u.item[0]), j.x, j.y, 0, townId, "MouseUsed"]),
-            () => Promise.all(jobs.map(j => animateUnitMove(j.u, j.x, j.y, j.offsetX, j.offsetY))));
+            () => Promise.all(jobs.map(j => animateUnitMove(j.u, j.x, j.y))));
         // Units stay selected after moving, as in the original.
         setSelection(ids.map(d => placed.find(p => p.def.type === "u" && p.x === d.x && p.y === d.y && Number(p.item[0]) === d.id)).filter(Boolean));
         if (selection.length === 1) showBottomPanel(selection[0]);
@@ -818,11 +809,12 @@ async function main() {
                     return;
                 }
                 const item = movingItem;
+                if (item.def.type === "u" && !routeFor(item, x, y)) { setStatus(NO_PATH, true); return; }
                 gathering.cancel([item]);
                 item.node.alpha = 1;
                 movingItem = null;
                 const walkAnimation = item.def.type === "u"
-                    ? () => animateUnitMove(item, x, y, target.offsetX, target.offsetY)
+                    ? () => animateUnitMove(item, x, y)
                     : null;
                 await runCommand("Moving " + item.def.name + "…", [["move", item.x, item.y, Number(item.item[0]), x, y, 0, townId, "MouseUsed"]], walkAnimation);
                 return;
@@ -956,7 +948,7 @@ async function main() {
         }
         if (!hit && selection.length) {
             const target = tileTargetAt(wx, wy);
-            await moveSelection(target.x, target.y, target.offsetX, target.offsetY);
+            await moveSelection(target.x, target.y);
             return;
         }
         // Villagers selected + tap a farm, mill or mine = they go in to work.
@@ -1341,7 +1333,7 @@ async function main() {
         const taken = new Set(), going = [];
         for (const u of villagers.slice(0, room)) {
             const spot = findFreeTile(hit.x, hit.y, hit.w, hit.h, placed.concat([...taken].map(t => ({ x: t.x, y: t.y, w: 1, h: 1 }))));
-            if (!spot) break;
+            if (!spot || !routeFor(u, spot.x, spot.y)) break;
             taken.add(spot);
             going.push({ u, from: { x: u.x, y: u.y }, spot });
         }
@@ -1908,65 +1900,25 @@ async function main() {
         return FACING_BY_SECTOR[sector] || [5, false];
     }
 
-    // Grid A* for player-issued unit moves. Buildings and resource nodes occupy
-    // their full footprints; diagonal corner cutting is forbidden.
-    function findUnitPath(item, startX, startY, endX, endY) {
-        const sx = Math.round(startX), sy = Math.round(startY);
-        const ex = Math.round(endX), ey = Math.round(endY);
-        const key = (x, y) => x + "," + y;
-        const covers = (p, x, y) => x >= footX(p) && x <= p.x && y >= footY(p) && y <= p.y;
-        const blocked = (x, y) => x < 0 || y < 0 || x >= MAP_SIZE || y >= MAP_SIZE ||
-            placed.some(p => p !== item && p.def.type !== "u" && covers(p, x, y) && !covers(p, sx, sy));
-        if (blocked(ex, ey)) return null;
-        const start = key(sx, sy), goal = key(ex, ey);
-        const open = [{ x: sx, y: sy, f: Math.hypot(ex - sx, ey - sy) }];
-        const came = new Map(), cost = new Map([[start, 0]]), closed = new Set();
-        const dirs = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
-        while (open.length) {
-            open.sort((a, b) => a.f - b.f);
-            const cur = open.shift(), ck = key(cur.x, cur.y);
-            if (closed.has(ck)) continue;
-            if (ck === goal) {
-                const path = [{ x: ex, y: ey }];
-                let k = goal;
-                while (came.has(k)) {
-                    k = came.get(k);
-                    const [x, y] = k.split(",").map(Number);
-                    path.push({ x, y });
-                }
-                return path.reverse();
-            }
-            closed.add(ck);
-            for (const [dx, dy] of dirs) {
-                const x = cur.x + dx, y = cur.y + dy, nk = key(x, y);
-                if (closed.has(nk) || blocked(x, y)) continue;
-                if (dx && dy && (blocked(cur.x + dx, cur.y) || blocked(cur.x, cur.y + dy))) continue;
-                const nextCost = cost.get(ck) + (dx && dy ? Math.SQRT2 : 1);
-                if (nextCost >= (cost.get(nk) ?? Infinity)) continue;
-                cost.set(nk, nextCost); came.set(nk, ck);
-                open.push({ x, y, f: nextCost + Math.hypot(ex - x, ey - y) });
-            }
-        }
-        return null;
-    }
+    // Player-issued unit moves use the original pathfinder (path.js).
+    const findUnitPath = (item, startX, startY, endX, endY) => findPath(placed, MAP_SIZE, item, startX, startY, endX, endY);
+    const routeFor = (u, x, y) => { const from = unitPos(u); return findUnitPath(u, from.x, from.y, x, y); };
+    const NO_PATH = "No clear path to that location. Move the unit to an accessible tile.";
 
     async function animateUnitMove(item, targetX, targetY, targetOffsetX = 0, targetOffsetY = 0) {
         const fromTile = { ...unitPos(item) };
         const route = findUnitPath(item, fromTile.x, fromTile.y, targetX, targetY);
         if (!route) {
-            setStatus("No clear path to that location. Move the unit to an accessible tile.", true);
-            return;
+            setStatus(NO_PATH, true);
+            return false;
         }
         const points = [{ x: fromTile.x, y: fromTile.y }, ...route.slice(1).map(p => ({ x: p.x, y: p.y }))];
         points[points.length - 1] = { x: targetX + targetOffsetX, y: targetY + targetOffsetY };
-        const lengths = [0];
-        for (let i = 1; i < points.length; i++) lengths[i] = lengths[i - 1] + Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
+        // Speed is the unit's velocity in px per frame at 30 fps, plus one frame to turn at each tile.
+        const velocity = isVillager(item) ? gathering.villagerSpeed() : Number(item.def.velocity) || 3;
+        const lengths = [0];   // cumulative frames
+        for (let i = 1; i < points.length; i++) lengths[i] = lengths[i - 1] + Math.ceil(screenSpan(points[i - 1], points[i]) / velocity) + 1;
         const routeLength = lengths[lengths.length - 1];
-        const routePixels = points.slice(1).reduce((sum, point, i) => {
-            const previous = points[i];
-            const a = tileCenter(previous.x, previous.y), b = tileCenter(point.x, point.y);
-            return sum + Math.hypot(b.x - a.x, b.y - a.y);
-        }, 0);
         const from = tileCenter(fromTile.x, fromTile.y);
         const token = item.walkToken = (item.walkToken || 0) + 1;
         item.moving = true;
@@ -2037,10 +1989,7 @@ async function main() {
             }
         };
 
-        // Duration comes from the unit's speed stat. UNVERIFIED conversion: the
-        // client moves `velocity` * 30 px per second (30 fps client), at a steady pace.
-        const velocity = isVillager(item) ? gathering.villagerSpeed() : Number(item.def.velocity) || 3;
-        const duration = Math.max(MIN_WALK_MS, (routePixels / (velocity * PX_PER_VELOCITY_SECOND)) * 1000);
+        const duration = Math.max(1, routeLength) * 1000 / WALK_FPS;
         const started = performance.now();
         await new Promise(resolve => {
             const tick = now => {
@@ -2093,6 +2042,7 @@ async function main() {
         delete item.vis;
         item.moving = false;
         if (selection.includes(item)) drawRings();
+        return true;
     }
 
     // Plays one of a unit's other original animations (ATAQUE attack, PICAR pick/chop/mine, APAGANDO

@@ -66,7 +66,7 @@ export function createGathering(ctx) {
         let best = null, bestD = Infinity;
         for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
             const x = r.x + dx, y = r.y + dy;
-            if ((!dx && !dy) || !inMap(x, y) || occupied(x, y, v)) continue;
+            if ((!dx && !dy) || !inMap(x, y) || occupied(x, y, v) || !ctx.canWalk(v, x, y)) continue;
             const d = Math.hypot(x - v.x, y - v.y);
             if (d < bestD) { best = { x, y }; bestD = d; }
         }

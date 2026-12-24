@@ -11,6 +11,7 @@
 //
 // Combat state is local to the page: positions, health and deaths are NOT saved to the server.
 import { tileCenter, TILE_W, TILE_H, footX, footY } from "./iso.js";
+import { screenSpan } from "./path.js";
 
 const FPS = 30;                 // original client frame rate
 const AGGRO_RANGE = 10;         // Config.AGGRO_RANGE (tiles)
@@ -20,9 +21,7 @@ const ARROW_DAMAGE_PX = 100;    // Config.DIST_PIXELS_ARROW_DAMAGE
 const HIT_AT = 0.6;             // fraction of the attack animation where the blow lands (unverified)
 const ARROW_PX_PER_S = 900;     // unverified
 const MELEE_REACH = 1.3;        // tiles between centres for attack_range 1 (diagonal neighbours are 1.41)
-const TILE_STEP_PX = Math.hypot(TILE_W / 2, TILE_H / 2);
 const DEAD_HOLD_MS = 1500, DEAD_FADE_MS = 700;
-const ANGLES = [0, 0.785, -0.785, 1.571, -1.571, 2.356, -2.356].map(a => [Math.cos(a), Math.sin(a)]);
 const LOADING = Symbol("loading"), NONE = Symbol("none");
 
 const num = v => Number(v) || 0;
@@ -49,7 +48,6 @@ export function createCombat(ctx) {
     const isEnemy = p => isCombatant(p) && Boolean(p.def.race) && p.def.race !== playerRace;
     const isAlive = p => p && p.c && !p.c.dead;
     const range = p => Math.max(1, num(p.def.attack_range));
-    const tilesPerSecond = p => (num(p.def.velocity) || 3) * ctx.pxPerVelocity / TILE_STEP_PX;
     const pos = p => ({ x: p.c.fx, y: p.c.fy });
     const screenDelta = (a, b) => {
         const ca = tileCenter(a.x, a.y), cb = tileCenter(b.x, b.y);
@@ -178,7 +176,7 @@ export function createCombat(ctx) {
         let n = 0;
         for (const u of units) {
             if (!isAlive(u) || u === target || isEnemy(u) === isEnemy(target)) continue;
-            Object.assign(u.c, { target, forced: true, ignore: null, progress: null });
+            Object.assign(u.c, { target, forced: true, ignore: null, progress: null, route: null });
             n++;
         }
         return n;
@@ -193,6 +191,7 @@ export function createCombat(ctx) {
             if (d <= bestD) { best = q; bestD = d; }
         }
         s.target = best;
+        s.route = null;
         s.forced = false;
     }
 
@@ -259,6 +258,7 @@ export function createCombat(ctx) {
         }
         if (s.resync) {
             s.resync = false;
+            s.route = null;
             s.fx = p.x + (p.offsetX || 0); s.fy = p.y + (p.offsetY || 0);
             const kept = ctx.getFacing(p);
             if (kept) { s.facing = kept[0]; s.mirror = kept[1]; }
@@ -287,7 +287,7 @@ export function createCombat(ctx) {
 
         const me = pos(p), tp = pos(s.target);
         const dx = tp.x - me.x, dy = tp.y - me.y, dist = Math.hypot(dx, dy);
-        if (dist > CHASE_RANGE) { s.target = null; s.forced = false; return; }
+        if (dist > CHASE_RANGE && !s.forced) { s.target = null; s.forced = false; return; }
         const reach = range(p) <= 1 ? MELEE_REACH : range(p);
         if (dist <= reach) {
             s.progress = null;
@@ -295,16 +295,24 @@ export function createCombat(ctx) {
             if (clock >= s.nextAttack) startAttack(p); else showRest(p);
             return;
         }
-        // Walk towards the target, steering round buildings.
-        const step = tilesPerSecond(p) * dt / 1000;
+        // Walk to the target's tile along the original path (IsoUnit.setMove with objAstar.findPath).
+        const goal = `${Math.round(tp.x)},${Math.round(tp.y)}`;
+        if (s.goal !== goal || !s.route) {
+            s.goal = goal;
+            s.route = ctx.findPath(p, me.x, me.y, tp.x, tp.y)?.slice(1) || [];
+        }
+        let budget = (num(p.def.velocity) || 3) * ctx.pxPerVelocity * dt / 1000;
         let moved = false;
-        for (const [ca, sa] of ANGLES) {
-            const ux = (dx * ca - dy * sa) / dist, uy = (dx * sa + dy * ca) / dist;
-            const nx = s.fx + ux * step, ny = s.fy + uy * step;
-            if (blocked(nx, ny)) continue;
-            face(p, { x: s.fx, y: s.fy }, { x: nx, y: ny });
-            s.fx = nx; s.fy = ny; moved = true;
-            break;
+        while (budget > 0 && s.route.length) {
+            const next = s.route[0], here = { x: s.fx, y: s.fy }, span = screenSpan(here, next);
+            const k = span > budget ? budget / span : 1;
+            if (span > 0) {
+                face(p, here, next);
+                s.fx += (next.x - s.fx) * k; s.fy += (next.y - s.fy) * k; moved = true;
+            }
+            if (k < 1) break;            // stop here: subtracting could leave a rounding crumb and loop for ever
+            s.route.shift();
+            budget -= span;
         }
         if (moved) {
             s.walkT += dt;
@@ -314,8 +322,9 @@ export function createCombat(ctx) {
             else showRest(p);
             ctx.onMoved(p);
         }
-        // Give up on a target we cannot get closer to (walled in) instead of walking on the spot.
-        if (!s.progress || dist < s.progress.best - 0.25) s.progress = { best: dist, at: clock };
+        // No path to the target: drop it. (A path may lead away from it first, so distance is no test.)
+        if (moved) s.progress = null;
+        else if (!s.progress) s.progress = { at: clock };
         else if (clock - s.progress.at > 2000) {
             s.ignore = s.target; s.ignoreUntil = clock + 6000;
             s.target = null; s.forced = false; s.progress = null;
