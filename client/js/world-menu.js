@@ -38,7 +38,7 @@ style.textContent = `
 .quest-island{position:absolute;width:146px;height:165px;left:0;top:0;transform:translate(-71.15px,-142.45px);
  border:0;padding:0;background:url("assets/ui/world_quest_island_button.png") center/100% 100% no-repeat;
  cursor:pointer;pointer-events:auto}
-.quest-island::before{content:"";position:absolute;left:10px;right:10px;bottom:0;height:47px;
+.quest-island::before{content:"";position:absolute;left:10px;right:10px;bottom:0;height:61px;
  background:linear-gradient(#f2d18a,#b77b35);clip-path:polygon(0 0,100% 0,100% 76%,50% 100%,0 76%);pointer-events:none}
 .quest-island span{position:absolute;left:12px;right:12px;bottom:17px;min-height:18px;text-align:center;
  color:#3c240c;font:bold 10px Arial,sans-serif;text-shadow:0 1px #fff1b8;pointer-events:none;z-index:1}
@@ -48,7 +48,7 @@ style.textContent = `
  background:url("assets/ui/btn_blue.png") center/100% 100% no-repeat;color:#fff;font:bold 18px Arial,sans-serif;
  text-shadow:-1px -1px #55320e,1px 1px #55320e;min-width:42px;height:36px}
 #quest-close{right:8px;top:8px}#quest-prev{left:8px;bottom:8px}#quest-next{right:8px;bottom:8px}
-#quest-page{position:absolute;z-index:4;left:50%;bottom:17px;transform:translateX(-50%);
+#quest-page{position:absolute;z-index:4;left:12px;top:12px;bottom:auto;transform:none;
  color:#fff;font:bold 13px Arial,sans-serif;text-shadow:0 1px 3px #000;pointer-events:none}
 #quest-prev:disabled,#quest-next:disabled{opacity:.45;cursor:default}
 @media(max-width:520px){#world-menu{left:auto;right:0;top:-150px;width:160px}
