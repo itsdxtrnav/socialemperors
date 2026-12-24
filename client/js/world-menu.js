@@ -38,9 +38,10 @@ style.textContent = `
 .quest-island{position:absolute;width:146px;height:165px;left:0;top:0;transform:translate(-71.15px,-142.45px);
  border:0;padding:0;background:url("assets/ui/world_quest_island_button.png") center/100% 100% no-repeat;
  cursor:pointer;pointer-events:auto}
-.quest-island span{position:absolute;left:12px;right:12px;top:5px;min-height:18px;text-align:center;
- color:#fff;font:bold 11px Arial,sans-serif;text-shadow:-1px -1px #56340f,1px -1px #56340f,-1px 1px #56340f,1px 1px #56340f;
- pointer-events:none}
+.quest-island::before{content:"";position:absolute;left:10px;right:10px;bottom:0;height:47px;
+ background:linear-gradient(#f2d18a,#b77b35);clip-path:polygon(0 0,100% 0,100% 76%,50% 100%,0 76%);pointer-events:none}
+.quest-island span{position:absolute;left:12px;right:12px;bottom:17px;min-height:18px;text-align:center;
+ color:#3c240c;font:bold 10px Arial,sans-serif;text-shadow:0 1px #fff1b8;pointer-events:none;z-index:1}
 .quest-island:focus-visible{filter:drop-shadow(0 0 5px #fff27a)}
 #quest-frame-art{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #quest-close,#quest-prev,#quest-next{position:absolute;z-index:4;border:0;padding:0;cursor:pointer;
