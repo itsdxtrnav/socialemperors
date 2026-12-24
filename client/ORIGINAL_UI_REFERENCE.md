@@ -95,23 +95,23 @@ The previous manifest-export attempt failed because the sparse checkout omitted 
 ## World-map extraction retry (2026-12-24)
 
 - The first world-map source extraction successfully decompiled ActionScript, symbol linkage, UI text, AS2/AS3 dumps and SWF XML, but the workflow failed after rendering 53 UI images because sparse checkout omitted `tools/clean_button_text.py`, which `tools/export_ui.py` invokes at exit.
-- No artifact was uploaded and no generated files from that run were committed. Existing previously committed UI sprites were not modified.
-- The workflow sparse checkout now includes the missing cleanup script. Re-run the source/art extraction before inspecting world-map classes, progression logic, stage order, display-list geometry or exporting world-map art. Do not implement a guessed map.
+- The sparse checkout was corrected and workflow run #77 completed successfully. Its artifact contains the seven source-verified world/island movieclip PNGs and updated manifest; the workflow committed these files to `feature/html5-stage2`.
+- The original map-page JPGs are still external localized assets and were not part of the SWF export. Their correct runtime URL must be verified before use. Do not implement a guessed map.
 
 ## Source-verified island quest selector (2026-12-24)
 
-The completed FFDec extraction from workflow run #73 (original-flash-ui-source, SWF XML and ActionScript) establishes the following original island-selector behavior:
+The completed FFDec extraction from workflow run #77 (original-flash-ui-source, SWF XML and ActionScript) establishes the following original island-selector behavior:
 
 - The stage/island selector is popups.PopupQuestsManager extending PopupQuestsManagerMC (symbol 467). It is a seven-page horizontal parchment map (maxScroll = 7) with page width 723 px. The original page artwork is loaded as the seven localized external images quests_manager_img_1.jpg through quests_manager_img_7.jpg; these are not embedded in the SWF export and their exact source URL still needs to be resolved.
 - The selector's island marker positions, in its content coordinate space, are exactly:
-  [132,203], [550,246], [130,400], [370,545], [620,435], [893,530], [1053,318], [1311,214], [1303,507], [1726,540], [1586,270], [2046,260], [1896,415], [2066,543], [2412,541], [2779,534], [2519,320], [2771,232], [3044,250], [3500,250], [3030,500], [3250,540], [3510,490], [3770,515], [3955,308], [4491,265], [4893,260], [4958,508].
+  [132,203], [550,246], [130,400], [370,545], [620,435], [893,530], [1053,318], [1311,214], [1303,507], [1726,540], [1586,270], [2046,260], [1896,415], [2066,543], [2412,541], [2779,534], [2519,320], [2771,232], [3044,250], [3500,250], [3030,500], [3250,540], [3510,490], [3770,515], [3955,308], [4496,265], [4898,260], [4623,508].
   These are the 28 original NewQuestIslandButton positions from PopupQuestsManager.buttonCoords, not estimated coordinates.
 - The selector shifts bgContent by -(723/2) - (currentScroll-1)*723; next/previous controls change the page from 1 to 7 with a 1-second Expo ease-out tween. It adds one NewQuestIslandButton for each index in Base.Items.globals.ISLE_ORDER.
 - Each marker uses NewQuestIslandButtonMC (symbol 3415), containing enterQuestButton, nombreIsla, lock, mcLevelLock, and stars. The selected button receives its stage name from the corresponding static building data. Star state is derived from Base.Player.questsRank; level lock from QUESTS_MIN_LEVELS; sequential lock from Base.Player.unlockedQuestIndex; UNLOCKED_FOREVER_QUESTS bypasses sequential lock. Enter button visibility follows lock state.
 - Stage clicks map the ISLE_ORDER entry through the original questIdConversor, then goToIsland() maps building IDs to quest IDs. This includes Unknown Isle (ID_BUILDING_ISLE_UNKNOWN -> QUEST_ISLA_TROLLS_2) and God Isle 1/2/3 (ID_BUILDING_ISLE_GOD_1/2/3 -> QUEST_GODS_1/2/3). Other exact cases are recorded in popups/PopupQuestsManager.as in the extracted artifact.
 - The exact ISLE_ORDER, QUESTS_MIN_LEVELS, UNLOCKED_FOREVER_QUESTS, and stage names are runtime Base.Items.globals data, not defined in the decompiled ActionScript source. They must be read from the actual game config/static-data payload before hardcoding the visible order or labels.
 - The World dock action is distinct from the island selector: GuiManager.showWorld() opens ExplorationsManager (ExplorationWorldMC, symbol 1099); the separate game-menu abrirSelectorMundo() opens the race selector. Do not conflate these three interfaces.
-- Original symbol IDs identified for export: PopupQuestsManagerMC 467, NewQuestIslandButtonMC 3415, LevelUnlockMC 3749, ExplorationWorldMC 1099, SE_Lib_fla.World_294 1045 (two frames), and StageBlockerMC 3334. The exporter now includes these source-verified movieclips. The seven background JPGs remain a separate external-asset retrieval task.
+- Original symbol IDs identified for export: PopupQuestsManagerMC 467, NewQuestIslandButtonMC 3415, LevelUnlockMC 3749, ExplorationWorldMC 1099, SE_Lib_fla.World_294 1045 (two frames), and StageBlockerMC 3334. The exporter now includes these source-verified movieclips, and workflow run #77 successfully committed the PNG exports plus updated `client/assets/ui/manifest.json` to `feature/html5-stage2` (commit `a6b4e024915a0262bcbb3fdc451d9acbf12cc51f`). The seven background JPGs remain a separate external-asset retrieval task.
 - No world-map screen has been implemented yet. The stage order and unlock display must not be approximated from the 28 coordinates alone.
 
 ### Verified 28-stage sequence from the checked-in original game config
