@@ -90,3 +90,10 @@ The previous manifest-export attempt failed because the sparse checkout omitted 
 - Extract and inspect the complete original world/island selection screen from `assets/flash/SocialEmpires0926bsec.swf` using `.github/workflows/analyze-original-flash-ui.yml`.
 - Required evidence: exact world map/island classes, ActionScript click handlers and progression/unlock logic, symbol linkage, exported background/markers/labels/arrows/buttons, display-list hierarchy, original coordinates/scale/rotation/depth, and exact stage sequence from Unknown Isle through God Isle 3 (including all intermediate stages that actually exist).
 - Search full exported scripts, symbols, UI text, AS2/AS3 dumps and SWF XML. Do not infer sequence or layout from asset names alone. Document source file/class and line/symbol evidence before implementing. Explicitly mark any detail that cannot be established as unverified. Do not touch enemy-camp or pathfinding work.
+
+
+## World-map extraction retry (2026-12-24)
+
+- The first world-map source extraction successfully decompiled ActionScript, symbol linkage, UI text, AS2/AS3 dumps and SWF XML, but the workflow failed after rendering 53 UI images because sparse checkout omitted `tools/clean_button_text.py`, which `tools/export_ui.py` invokes at exit.
+- No artifact was uploaded and no generated files from that run were committed. Existing previously committed UI sprites were not modified.
+- The workflow sparse checkout now includes the missing cleanup script. Re-run the source/art extraction before inspecting world-map classes, progression logic, stage order, display-list geometry or exporting world-map art. Do not implement a guessed map.
