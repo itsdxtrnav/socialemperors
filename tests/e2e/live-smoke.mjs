@@ -32,6 +32,38 @@ try {
     await page.waitForFunction(() => !!document.querySelector("canvas"), null, { timeout: 90000 });
     await page.waitForTimeout(8000);
     await page.screenshot({ path: "test-results/village.png", fullPage: true });
+
+    // Exercise the World -> Quests flow in a real browser, not just a static DOM check.
+    const worldButton = page.locator("#btn-world");
+    await worldButton.waitFor({ state: "visible", timeout: 15000 });
+    await worldButton.click();
+    const worldMenu = page.locator("#world-menu");
+    await worldMenu.waitFor({ state: "visible", timeout: 5000 });
+    for (const label of ["PvP", "Quests", "Survival", "Tourney"]) {
+      if (await worldMenu.getByRole("button", { name: label }).count() !== 1) {
+        throw new Error("World menu is missing the " + label + " option.");
+      }
+    }
+    await worldMenu.getByRole("button", { name: "Quests" }).click();
+    const questDialog = page.getByRole("dialog", { name: "Quests island map" });
+    await questDialog.waitFor({ state: "visible", timeout: 5000 });
+    await page.waitForFunction(() => {
+      const image = document.querySelector("#quest-map-art");
+      const frame = document.querySelector("#quest-frame-art");
+      return image?.complete && image.naturalWidth > 0 && frame?.complete && frame.naturalWidth > 0;
+    }, null, { timeout: 15000 });
+    await page.locator("#quest-next").click();
+    if (await page.locator("#quest-page").textContent() !== "2 / 7") {
+      throw new Error("Quest map next-page control did not advance to page 2.");
+    }
+    await page.locator("#quest-prev").click();
+    if (await page.locator("#quest-page").textContent() !== "1 / 7") {
+      throw new Error("Quest map previous-page control did not return to page 1.");
+    }
+    await page.screenshot({ path: "test-results/world-quests.png", fullPage: true });
+    await page.locator("#quest-close").click();
+    if (await questDialog.isVisible()) throw new Error("Quest map close control did not close the dialog.");
+    console.log("PASS: World menu opens; all four options render; Quests map art loads; page controls and close work.");
     const status = await page.locator("#status").textContent();
     if (status && /error|failed|invalid/i.test(status)) throw new Error("Game reported a startup error: " + status);
     console.log("PASS: authenticated HTML5 client booted and rendered a canvas.");
