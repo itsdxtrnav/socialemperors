@@ -100,9 +100,9 @@ try {
   if (await uiPage.locator("#quest-page").textContent() !== "2 / 7") throw new Error("Next page control failed.");
   await uiPage.locator("#quest-prev").click();
   if (await uiPage.locator("#quest-page").textContent() !== "1 / 7") throw new Error("Previous page control failed.");
+  await uiPage.screenshot({ path: "test-results/world-quests-fixture.png", fullPage: true });
   await uiPage.locator("#quest-close").click();
   if (await uiDialog.isVisible()) throw new Error("Quest map close control failed.");
-  await uiPage.screenshot({ path: "test-results/world-quests-fixture.png", fullPage: true });
   await uiPage.close();
   console.log("PASS: isolated World menu and original quest-map UI interaction test.");
 
