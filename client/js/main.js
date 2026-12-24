@@ -1936,51 +1936,40 @@ async function main() {
         item.item[2] = targetY;
         const superseded = () => item.walkToken !== token || item.node.destroyed;
         const to = tileCenter(targetX + targetOffsetX, targetY + targetOffsetY);
-        const dx = to.x - from.x;
-        const dy = to.y - from.y;
-        const dist = Math.hypot(dx, dy);
         const node = item.node;
         const endZ = (targetX + targetY) * 10 + 7;
         const entry = manifest[item.def.img_name];
-        const [facing, mirrored] = dist > 0 ? facingFor(dx, dy) : [UNIT_IDLE_FRAME, false];
-
-        // Units with exported walk cycles play them; others slide in their idle pose.
-        const walk = entry?.walk?.[String(facing)];
-        let frames = null;
-        if (walk && node instanceof PIXI.Sprite) {
-            const loaded = await Promise.all(Array.from({ length: walk.frames }, (_, n) => walkTexture(item.def.img_name, facing, n + 1)));
-            // FFDec exports can include a zero-sized/invalid texture for an individual
-            // directional frame. Assigning that texture makes the whole Pixi sprite
-            // disappear for a frame when the walk direction changes. Keep only
-            // drawable frames; the previous pose stays on screen until this set is ready.
-            const drawable = loaded.filter(texture => texture && texture.valid !== false &&
-                (texture.width > 0 || texture.orig?.width > 0) &&
-                (texture.height > 0 || texture.orig?.height > 0));
-            if (drawable.length) frames = drawable;
-        }
-        // Rest on a standing frame of the same walk cycle (manifest walk[facing].rest): the separate idle
-        // frames turn the head differently, which looked like the unit changing direction.
-        const restTexture = frames && walk.rest ? await walkTexture(item.def.img_name, facing, walk.rest) : null;
-        const idleAfterWalk = frames && dist > 0 ? restTexture || await frameTexture(item.def.img_name, facing) : null;
-        let ax = 0, ay = 0;
-        if (frames) {
-            ax = walk.ax; ay = walk.ay;
-        } else if (entry && node instanceof PIXI.Sprite) {
-            const idle = await frameTexture(item.def.img_name, facing);
-            if (idle) {
-                node.texture = idle;
-                const origin = entry.frameOrigins?.[String(facing)] || entry;
-                ax = origin.ax ?? entry.ax ?? entry.w / 2;
-                ay = origin.ay ?? entry.ay ?? entry.h - 8;
-            }
-        }
-        if (superseded()) return;
-        if (dist > 0) rememberUnitFacing(item.item[0], targetX, targetY, [facing, mirrored]);
         const sprite = node instanceof PIXI.Sprite && Boolean(entry);
-        const place = (cx, cy) => {
+        // IsoUnit.updateUnitDirectionTilePixel: the unit turns towards every next tile, not just the last one.
+        const headings = points.slice(1).map((point, i) => {
+            const p = tileCenter(points[i].x, points[i].y), q = tileCenter(point.x, point.y);
+            return p.x === q.x && p.y === q.y ? null : facingFor(q.x - p.x, q.y - p.y);
+        });
+        const poses = new Map();   // facing -> walk frames and standing pose, all loaded before setting off
+        const usable = t => t && t.valid !== false && (t.width > 0 || t.orig?.width > 0) && (t.height > 0 || t.orig?.height > 0);
+        await Promise.all([...new Set(headings.filter(Boolean).map(h => h[0]))].map(async facing => {
+            if (!sprite) return;
+            // Units with exported walk cycles play them; others slide in their idle pose.
+            const walk = entry.walk?.[String(facing)];
+            const frames = walk ? (await Promise.all(Array.from({ length: walk.frames },
+                (_, n) => walkTexture(item.def.img_name, facing, n + 1)))).filter(usable) : [];
+            const origin = entry.frameOrigins?.[String(facing)] || entry;
+            const idle = { texture: await frameTexture(item.def.img_name, facing),
+                ax: origin.ax ?? entry.ax ?? entry.w / 2, ay: origin.ay ?? entry.ay ?? entry.h - 8 };
+            // Stand on a frame of the same walk cycle (manifest walk[facing].rest): the separate idle
+            // frames turn the head differently, which looked like the unit changing direction.
+            const rest = frames.length && walk.rest ? await walkTexture(item.def.img_name, facing, walk.rest) : null;
+            poses.set(facing, { frames, ax: walk?.ax, ay: walk?.ay, rest: rest ? { texture: rest, ax: walk.ax, ay: walk.ay } : idle });
+        }));
+        if (superseded()) return;
+        let heading = headings.find(Boolean) || [UNIT_IDLE_FRAME, false];
+        const last = [...headings].reverse().find(Boolean);
+        if (last) rememberUnitFacing(item.item[0], targetX, targetY, last);
+        const show = (texture, ax, ay, cx, cy) => {
             if (sprite) {
-                node.scale.x = mirrored ? -1 : 1;
-                node.x = mirrored ? cx + ax : cx - ax;
+                if (usable(texture)) node.texture = texture;
+                node.scale.x = heading[1] ? -1 : 1;
+                node.x = heading[1] ? cx + ax : cx - ax;
                 node.y = cy - ay;
             } else {
                 // Placeholder containers draw around the tile centre, so move them by the offset.
@@ -2004,16 +1993,13 @@ async function main() {
                 const a = points[segment - 1], b = points[segment];
                 const tileX = a.x + (b.x - a.x) * segmentT, tileY = a.y + (b.y - a.y) * segmentT;
                 const screen = tileCenter(tileX, tileY);
-                place(screen.x, screen.y);
+                heading = headings[segment - 1] || heading;
+                const pose = poses.get(heading[0]);
+                if (pose?.frames.length) show(pose.frames[Math.floor((now - started) / (1000 / WALK_FPS)) % pose.frames.length], pose.ax, pose.ay, screen.x, screen.y);
+                else show(pose?.rest.texture, pose?.rest.ax, pose?.rest.ay, screen.x, screen.y);
                 item.vis = { x: tileX, y: tileY };
                 if (item.c) { item.c.fx = item.vis.x; item.c.fy = item.vis.y; }
                 if (selection.includes(item)) drawRings();
-                if (frames) {
-                    const nextFrame = frames[Math.floor((now - started) / (1000 / WALK_FPS)) % frames.length];
-                    // Never replace a visible pose with a texture Pixi has not validated.
-                    if (nextFrame?.valid !== false && (nextFrame?.width > 0 || nextFrame?.orig?.width > 0) &&
-                        (nextFrame?.height > 0 || nextFrame?.orig?.height > 0)) node.texture = nextFrame;
-                }
                 node.zIndex = (tileX + tileY) * 10 + 7;   // depth follows the tile it is on, also on detours
                 if (progress < 1) requestAnimationFrame(tick);
                 else resolve();
@@ -2021,23 +2007,10 @@ async function main() {
             requestAnimationFrame(tick);
         });
         if (superseded()) return;
-        if (frames && dist > 0) {
-            // Walk cycles end mid-stride: stand in the idle pose of the direction just walked.
-            // (Loaded before the walk starts, so the swap happens in the same frame.)
-            const idle = idleAfterWalk;
-            if (idle) {
-                node.texture = idle;
-                if (restTexture) { ax = walk.ax; ay = walk.ay; }
-                else {
-                    const origin = entry.frameOrigins?.[String(facing)] || entry;
-                    ax = origin.ax ?? entry.ax ?? entry.w / 2;
-                    ay = origin.ay ?? entry.ay ?? entry.h - 8;
-                }
-            }
-        }
-        place(to.x, to.y);
+        heading = last || heading;
+        const rest = poses.get(heading[0])?.rest;
+        show(rest?.texture, rest?.ax, rest?.ay, to.x, to.y);
         node.zIndex = endZ;
-        item.node.zIndex = (targetX + targetY) * 10 + 7;
         if (item.c) { item.c.fx = targetX + item.offsetX; item.c.fy = targetY + item.offsetY; item.c.drawn = true; }
         delete item.vis;
         item.moving = false;
