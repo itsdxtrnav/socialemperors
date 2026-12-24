@@ -71,6 +71,41 @@ try {
     console.log("SKIP: authenticated village test; configure GitHub Actions secret SOCIAL_EMPIRES_TEST_USERID to enable it.");
   }
 
+  // The World UI has no dependency on an authenticated player session, so exercise
+  // its real module in an isolated browser fixture even when the private test-user
+  // secret is not configured for this repository.
+  const uiPage = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  await uiPage.setContent(`<!doctype html><html><head><base href="${base}/client/"></head><body>
+    <div id="bottom-ui-lane" style="position:relative;width:760px;height:125px;pointer-events:none">
+      <nav id="dock-tools" style="pointer-events:auto"><button id="btn-world" type="button" disabled>World</button></nav>
+    </div></body></html>`);
+  await uiPage.addScriptTag({ path: "client/js/world-menu.js" });
+  await uiPage.locator("#btn-world").click();
+  const uiMenu = uiPage.locator("#world-menu");
+  await uiMenu.waitFor({ state: "visible" });
+  for (const label of ["PvP", "Quests", "Survival", "Tourney"]) {
+    if (await uiMenu.getByRole("button", { name: label }).count() !== 1) {
+      throw new Error("World menu fixture is missing " + label + ".");
+    }
+  }
+  await uiMenu.getByRole("button", { name: "Quests" }).click();
+  const uiDialog = uiPage.getByRole("dialog", { name: "Quests island map" });
+  await uiDialog.waitFor({ state: "visible" });
+  await uiPage.waitForFunction(() => {
+    const map = document.querySelector("#quest-map-art");
+    const frame = document.querySelector("#quest-frame-art");
+    return map?.complete && map.naturalWidth > 0 && frame?.complete && frame.naturalWidth > 0;
+  }, null, { timeout: 20000 });
+  await uiPage.locator("#quest-next").click();
+  if (await uiPage.locator("#quest-page").textContent() !== "2 / 7") throw new Error("Next page control failed.");
+  await uiPage.locator("#quest-prev").click();
+  if (await uiPage.locator("#quest-page").textContent() !== "1 / 7") throw new Error("Previous page control failed.");
+  await uiPage.locator("#quest-close").click();
+  if (await uiDialog.isVisible()) throw new Error("Quest map close control failed.");
+  await uiPage.screenshot({ path: "test-results/world-quests-fixture.png", fullPage: true });
+  await uiPage.close();
+  console.log("PASS: isolated World menu and original quest-map UI interaction test.");
+
   if (errors.length) {
     await fs.writeFile("test-results/browser-errors.txt", errors.join("\n"));
     throw new Error("Browser console/page errors detected: " + errors.join(" | "));
