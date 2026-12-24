@@ -340,6 +340,102 @@
       "ax": -0.0,
       "ay": -16.0
     },
+    "world_quests_frame": {
+      "symbol_id": 467,
+      "frame": 1,
+      "width": 723,
+      "height": 562,
+      "class_name": "PopupQuestsManagerMC",
+      "bounds": [
+        -361.5,
+        -281.0,
+        361.5,
+        281.0
+      ],
+      "ax": 361.5,
+      "ay": 281.0
+    },
+    "world_quest_island_button": {
+      "symbol_id": 3415,
+      "frame": 1,
+      "width": 146,
+      "height": 165,
+      "class_name": "NewQuestIslandButtonMC",
+      "bounds": [
+        -71.15,
+        -142.45,
+        65.25,
+        17.6
+      ],
+      "ax": 71.15,
+      "ay": 142.45
+    },
+    "world_quest_level_lock": {
+      "symbol_id": 3749,
+      "frame": 1,
+      "width": 93,
+      "height": 34
+    },
+    "world_exploration_frame": {
+      "symbol_id": 1099,
+      "frame": 1,
+      "width": 756,
+      "height": 580,
+      "class_name": "ExplorationWorldMC",
+      "bounds": [
+        0.0,
+        0.0,
+        756.0,
+        621.0
+      ],
+      "ax": -0.0,
+      "ay": -0.0
+    },
+    "world_map_symbol": {
+      "symbol_id": 1045,
+      "frame": 1,
+      "width": 110,
+      "height": 103,
+      "class_name": "SE_Lib_fla.World_294",
+      "bounds": [
+        0.0,
+        0.0,
+        111.0,
+        105.0
+      ],
+      "ax": -0.0,
+      "ay": -0.0
+    },
+    "world_map_symbol_alt": {
+      "symbol_id": 1045,
+      "frame": 2,
+      "width": 122,
+      "height": 113,
+      "class_name": "SE_Lib_fla.World_294",
+      "bounds": [
+        -5.55,
+        -5.25,
+        116.55,
+        110.25
+      ],
+      "ax": 5.55,
+      "ay": 5.25
+    },
+    "world_stage_blocker": {
+      "symbol_id": 3334,
+      "frame": 1,
+      "width": 761,
+      "height": 600,
+      "class_name": "StageBlockerMC",
+      "bounds": [
+        0.0,
+        0.0,
+        760.0,
+        599.95
+      ],
+      "ax": -0.0,
+      "ay": -0.0
+    },
     "gui_settings": {
       "width": 29,
       "height": 29,
