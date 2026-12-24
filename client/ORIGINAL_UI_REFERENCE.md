@@ -104,7 +104,7 @@ The completed FFDec extraction from workflow run #73 (original-flash-ui-source, 
 
 - The stage/island selector is popups.PopupQuestsManager extending PopupQuestsManagerMC (symbol 467). It is a seven-page horizontal parchment map (maxScroll = 7) with page width 723 px. The original page artwork is loaded as the seven localized external images quests_manager_img_1.jpg through quests_manager_img_7.jpg; these are not embedded in the SWF export and their exact source URL still needs to be resolved.
 - The selector's island marker positions, in its content coordinate space, are exactly:
-  [132,203], [550,246], [130,400], [370,545], [620,435], [893,530], [1053,318], [1311,214], [1303,507], [1729,540], [1590,270], [2050,260], [1900,415], [2070,543], [2412,541], [2779,534], [2519,320], [2771,232], [3044,250], [3500,250], [3030,500], [3250,540], [3510,490], [3770,515], [3955,308], [4491,265], [4893,260], [4958,508].
+  [132,203], [550,246], [130,400], [370,545], [620,435], [893,530], [1053,318], [1311,214], [1303,507], [1726,540], [1586,270], [2046,260], [1896,415], [2066,543], [2412,541], [2779,534], [2519,320], [2771,232], [3044,250], [3500,250], [3030,500], [3250,540], [3510,490], [3770,515], [3955,308], [4491,265], [4893,260], [4958,508].
   These are the 28 original NewQuestIslandButton positions from PopupQuestsManager.buttonCoords, not estimated coordinates.
 - The selector shifts bgContent by -(723/2) - (currentScroll-1)*723; next/previous controls change the page from 1 to 7 with a 1-second Expo ease-out tween. It adds one NewQuestIslandButton for each index in Base.Items.globals.ISLE_ORDER.
 - Each marker uses NewQuestIslandButtonMC (symbol 3415), containing enterQuestButton, nombreIsla, lock, mcLevelLock, and stars. The selected button receives its stage name from the corresponding static building data. Star state is derived from Base.Player.questsRank; level lock from QUESTS_MIN_LEVELS; sequential lock from Base.Player.unlockedQuestIndex; UNLOCKED_FOREVER_QUESTS bypasses sequential lock. Enter button visibility follows lock state.
@@ -113,3 +113,40 @@ The completed FFDec extraction from workflow run #73 (original-flash-ui-source, 
 - The World dock action is distinct from the island selector: GuiManager.showWorld() opens ExplorationsManager (ExplorationWorldMC, symbol 1099); the separate game-menu abrirSelectorMundo() opens the race selector. Do not conflate these three interfaces.
 - Original symbol IDs identified for export: PopupQuestsManagerMC 467, NewQuestIslandButtonMC 3415, LevelUnlockMC 3749, ExplorationWorldMC 1099, SE_Lib_fla.World_294 1045 (two frames), and StageBlockerMC 3334. The exporter now includes these source-verified movieclips. The seven background JPGs remain a separate external-asset retrieval task.
 - No world-map screen has been implemented yet. The stage order and unlock display must not be approximated from the 28 coordinates alone.
+
+### Verified 28-stage sequence from the checked-in original game config
+
+Cross-checked against config/game_config_20120826.json: globals.ISLE_ORDER has exactly 28 entries. Each entry maps through PopupQuestsManager.questIdConversor to a Constants.ID_BUILDING_ISLE_* value, then to the named item in the same config. The original visible order is:
+
+1. Mysterious Isle (building 148; order key 100000006)
+2. Unknown Isle (149; 100000007)
+3. Undiscovered Isle (182; 100000008)
+4. Arctic Isle (145; 100000002)
+5. Emergent Isle (183; 100000012)
+6. Misty Isle (431; 100000021)
+7. Dune Isle (432; 100000022)
+8. Desert Isle (144; 100000003)
+9. Nest Isle (436; 100000028)
+10. Aztec Isle (294; 100000014)
+11. Asian Isle (293; 100000013)
+12. Wild Isle (296; 100000020)
+13. Conquered Isle (297; 100000015)
+14. Civilizated Isle (295; 100000019)
+15. Hero Isle (298; 100000018)
+16. Mythical Isle (433; 100000023)
+17. Mineral Isle (284; 100000011)
+18. Dangerous Isle (435; 100000033)
+19. Celestial Isle (1384; 100000041)
+20. Mythological Isle (1385; 100000042)
+21. Necro Isle (1386; 100000043)
+22. Dragons Isle (1387; 100000044)
+23. Monsters Isle (1388; 100000045)
+24. Pharaohs Isle (1489; 100000046)
+25. Elven Empire (1490; 100000047)
+26. God Isle 1 (1506; 100000090)
+27. God Isle 2 (1507; 100000091)
+28. God Isle 3 (1511; 100000092)
+
+Only the last two hardcore entries have QUESTS_MIN_LEVELS values in this config (keys 100000046 and 100000047, both level 40). The three God Isle keys are in UNLOCKED_FOREVER_QUESTS. The source still applies sequential unlock logic to other entries using unlockedQuestIndex.
+
+Config provenance: the checked-in config/game_config_20120826.json file, globals.ISLE_ORDER, globals.QUESTS_MIN_LEVELS, globals.UNLOCKED_FOREVER_QUESTS, item records, plus the decompiled Constants.as and PopupQuestsManager.as. The sequence above is source/config-derived, not guessed.
