@@ -89,6 +89,13 @@ SPRITE_CLASSES = {
     "panel_townhall": "EP_TOWNHALL_MC",
     "panel_barracks": "EP_BARRACKS_MC",
     "panel_dragon_nest": "EP_DragonNest_MC",
+    "world_quests_frame": "PopupQuestsManagerMC",
+    "world_quest_island_button": "NewQuestIslandButtonMC",
+    "world_quest_level_lock": "LevelUnlockMC",
+    "world_exploration_frame": "ExplorationWorldMC",
+    "world_map_symbol": "SE_Lib_fla.World_294",
+    "world_map_symbol_alt": "SE_Lib_fla.World_294",
+    "world_stage_blocker": "StageBlockerMC",
 }
 
 # output name -> (source sprite id, (left, top, right, bottom) in that sprite's PNG)
