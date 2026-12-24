@@ -72,6 +72,14 @@ SPRITES = {
     "panel_townhall": (3559, 1),          # EP_TOWNHALL_MC
     "panel_barracks": (3593, 1),          # EP_BARRACKS_MC
     "panel_dragon_nest": (3594, 1),       # EP_DragonNest_MC
+    # Original island-quest selector and exploration-world movieclips.
+    "world_quests_frame": (467, 1),              # PopupQuestsManagerMC
+    "world_quest_island_button": (3415, 1),      # NewQuestIslandButtonMC
+    "world_quest_level_lock": (3749, 1),         # LevelUnlockMC
+    "world_exploration_frame": (1099, 1),        # ExplorationWorldMC
+    "world_map_symbol": (1045, 1),               # SE_Lib_fla.World_294, frame 1
+    "world_map_symbol_alt": (1045, 2),           # SE_Lib_fla.World_294, frame 2
+    "world_stage_blocker": (3334, 1),            # StageBlockerMC
 }
 
 
