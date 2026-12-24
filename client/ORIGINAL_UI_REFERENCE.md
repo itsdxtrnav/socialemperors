@@ -83,3 +83,10 @@ The previous manifest-export attempt failed because the sparse checkout omitted 
 - The bottom lane renders this scroll at its original bounds under both states. The default friends section no longer uses `detail_panel_base.png`; that RecuadroInfo art remains only inside the selected-object panel, which continues to slide from y=123 to y=-9.5.
 - `MenuTabFriendsMC` (symbol 430) remains a separate layer containing the friends navigation arrows; it is not the scroll backing itself.
 - Export and browser/Render comparison still need to complete after the next UI-art workflow run.
+
+
+## World map extraction request (2026-12-24)
+
+- Extract and inspect the complete original world/island selection screen from `assets/flash/SocialEmpires0926bsec.swf` using `.github/workflows/analyze-original-flash-ui.yml`.
+- Required evidence: exact world map/island classes, ActionScript click handlers and progression/unlock logic, symbol linkage, exported background/markers/labels/arrows/buttons, display-list hierarchy, original coordinates/scale/rotation/depth, and exact stage sequence from Unknown Isle through God Isle 3 (including all intermediate stages that actually exist).
+- Search full exported scripts, symbols, UI text, AS2/AS3 dumps and SWF XML. Do not infer sequence or layout from asset names alone. Document source file/class and line/symbol evidence before implementing. Explicitly mark any detail that cannot be established as unverified. Do not touch enemy-camp or pathfinding work.
