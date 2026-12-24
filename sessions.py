@@ -161,6 +161,21 @@ def new_village() -> str:
     print("Done.")
     return USERID
 
+def new_test_village() -> str:
+    """A fresh village at level 98 with plenty of cash and resources, for testing locked features."""
+    from get_game_config import get_xp_from_level, get_level_from_xp
+    USERID = new_village()
+    village = __saves[USERID]
+    village["playerInfo"]["map_names"][0] = "Test Empire"
+    village["playerInfo"]["cash"] = 999999
+    m = village["maps"][0]
+    m["xp"] = get_xp_from_level(97)
+    m["level"] = get_level_from_xp(m["xp"])
+    for key in ("coins", "wood", "food", "stone"):
+        m[key] = 9999999
+    save_session(USERID, immediate=True)
+    return USERID
+
 # Access functions
 
 def all_saves_userid() -> list:

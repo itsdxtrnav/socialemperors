@@ -16,7 +16,7 @@ from get_game_config import get_game_config, patch_game_config
 
 print (" [+] Loading players...")
 from get_player_info import get_player_info, get_neighbor_info
-from sessions import load_saved_villages, all_saves_userid, all_saves_info, save_info, new_village, fb_friends_str
+from sessions import load_saved_villages, all_saves_userid, all_saves_info, save_info, new_village, new_test_village, fb_friends_str
 load_saved_villages()
 
 print (" [+] Loading server...")
@@ -134,6 +134,12 @@ def new():
     return redirect("/play.html")
 
 ## HTML5 CLIENT (PixiJS). Plays in any modern browser, desktop or mobile.
+
+@app.route("/test.html")
+def test_account():
+    session['USERID'] = new_test_village()
+    session['GAMEVERSION'] = "html5"
+    return redirect("/client/")
 
 @app.route("/client/")
 def client_index():
