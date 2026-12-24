@@ -76,7 +76,7 @@ try {
   // secret is not configured for this repository.
   const uiPage = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   await uiPage.setContent(`<!doctype html><html><head><base href="${base}/client/"></head><body>
-    <div id="bottom-ui-lane" style="position:relative;width:760px;height:125px;pointer-events:none">
+    <div id="bottom-ui-lane" style="position:fixed;left:50%;bottom:0;transform:translateX(-50%);width:760px;height:125px;pointer-events:none">
       <nav id="dock-tools" style="pointer-events:auto"><button id="btn-world" type="button" disabled>World</button></nav>
     </div></body></html>`);
   await uiPage.addScriptTag({ path: "client/js/world-menu.js" });
