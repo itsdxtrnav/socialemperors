@@ -9,6 +9,7 @@ walk cycle rest on this walk frame instead (manifest: walk[facing].rest = frame 
 """
 import json
 import os
+import sys
 
 import numpy as np
 from PIL import Image
@@ -45,9 +46,14 @@ def main():
     manifest = json.load(open(path))
     for name, entry in manifest.items():
         for f, w in (entry.get("walk") or {}).items():
+            if "rest" in w and "--all" not in sys.argv:
+                continue
             d = os.path.join(SPRITES, name, "walk", f)
             idle = Image.open(os.path.join(SPRITES, name, f"{f}.png"))
-            spreads = [stand_score(Image.open(os.path.join(d, f"{n}.png")), idle) for n in range(1, w["frames"] + 1)]
+            frames = [Image.open(os.path.join(d, f"{n}.png")).convert("RGBA") for n in range(1, w["frames"] + 1)]
+            if "res" in w:
+                frames = [im.resize((w["w"], w["h"])) for im in frames]
+            spreads = [stand_score(im, idle) for im in frames]
             w["rest"] = int(np.argmin(spreads)) + 1
             print(name, "facing", f, "rest frame", w["rest"], "of", w["frames"], "score", round(float(spreads[w["rest"] - 1]), 1))
     with open(path, "w", encoding="utf-8") as h:

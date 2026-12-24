@@ -95,10 +95,16 @@ async function main() {
         return textures.get(key);
     }
 
+    // Big animations are stored scaled down (manifest "res"); loading them at that resolution
+    // makes the texture report its full game size.
+    function loadFrame(src, res) {
+        return PIXI.Assets.load(res ? { src, data: { resolution: res } } : src).catch(() => null);
+    }
+
     function walkTexture(img, facing, frame) {
         const key = `${img}/walk/${facing}/${frame}`;
         if (!textures.has(key)) {
-            textures.set(key, PIXI.Assets.load(`${SPRITES}${img}/walk/${facing}/${frame}.png`).catch(() => null));
+            textures.set(key, loadFrame(`${SPRITES}${img}/walk/${facing}/${frame}.png`, manifest[img]?.walk?.[String(facing)]?.res));
         }
         return textures.get(key);
     }
@@ -106,7 +112,7 @@ async function main() {
     function animTexture(img, label, facing, frame) {
         const key = `${img}/anim/${label}/${facing}/${frame}`;
         if (!textures.has(key)) {
-            textures.set(key, PIXI.Assets.load(`${SPRITES}${img}/anim/${label}/${facing}/${frame}.png`).catch(() => null));
+            textures.set(key, loadFrame(`${SPRITES}${img}/anim/${label}/${facing}/${frame}.png`, manifest[img]?.anims?.[label]?.[String(facing)]?.res));
         }
         return textures.get(key);
     }

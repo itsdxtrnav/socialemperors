@@ -271,17 +271,19 @@ def walk_children(root, class_name, label="ANDAR", labels_out=None):
 
     if labels_out is not None:
         labels_out.update(labels)
-    start = labels.get(label)
+    # A few units name their walk differently (big dragons, colossi).
+    names = ("ANDAR", "ANDAR CERCA", "Caminar", "andar") if label == "ANDAR" else (label,)
+    start = next((labels[n] for n in names if n in labels), None)
     if start is None:
         return None, f"no {label} frame label"
     result = {}
     for facing in range(1, 6):
-        shown = [(c, m) for c, m in frames.get(start + facing - 1, {}).values() if c in sprites]
+        shown = [(c, m) for c, m in frames.get(start + facing - 1, {}).values() if c in sprites and abs(m[0]) > 0.01 and abs(m[3]) > 0.01]
         if len(shown) != 1:
             return None, f"walk facing {facing} shows {len(shown)} nested sprites (expected 1)"
         char, m = shown[0]
-        # Some facings are stored mirrored (scaleX = -1); other scales/rotations are unsupported.
-        if abs(abs(m[0]) - 1) > 0.01 or abs(m[3] - 1) > 0.01 or abs(m[1]) > 0.01 or abs(m[2]) > 0.01:
+        # Facings may be mirrored (scaleX < 0) and uniformly scaled; skew/rotation is unsupported.
+        if m[3] <= 0 or abs(abs(m[0]) - m[3]) > 0.01 or abs(m[1]) > 0.01 or abs(m[2]) > 0.01:
             return None, f"walk facing {facing} is scaled or rotated"
         result[facing] = (char, m)
     return result, None
@@ -338,11 +340,15 @@ def export_walk(ffdec, name, out_dir, timeout=3000, max_px=100000, label="ANDAR"
             if bounds is None:
                 return name, None, f"no bounds for walk facing {facing}"
             flip = matrix[0] < 0
+            s = matrix[3]
             # Origin inside the PNG. A mirrored placement flips the PNG, so its
             # left edge then lies at class-space x = tx - xmax.
-            ax = (bounds[2] - matrix[4]) if flip else -(matrix[4] + bounds[0])
-            ay = -(matrix[5] + bounds[1])
+            ax = (s * bounds[2] - matrix[4]) if flip else -(matrix[4] + s * bounds[0])
+            ay = -(matrix[5] + s * bounds[1])
             images = [Image.open(os.path.join(folder, f)).convert("RGBA") for _, f in files]
+            if abs(s - 1) > 0.01:
+                images = [im.resize((max(1, round(im.width * s)), max(1, round(im.height * s))), Image.LANCZOS)
+                          for im in images]
             if flip:
                 images = [im.transpose(Image.FLIP_LEFT_RIGHT) for im in images]
             box = None
@@ -354,14 +360,20 @@ def export_walk(ffdec, name, out_dir, timeout=3000, max_px=100000, label="ANDAR"
             if box is None:
                 return name, None, f"walk facing {facing} is empty"
             w, h = box[2] - box[0], box[3] - box[1]
+            images = [im.crop(box) for im in images]
+            # Oversized cycles are stored smaller; "res" (image pixels per game pixel) lets the
+            # client draw them at full size. ax/ay/w/h stay in game pixels.
+            res = 1
             if w * h > max_px:
-                return name, None, f"walk frames too large ({w}x{h}); raise --walk-max-px to keep them"
-            staged[facing] = ([im.crop(box) for im in images], round(ax - box[0], 2), round(ay - box[1], 2), w, h)
+                res = round((max_px / (w * h)) ** 0.5, 4)
+                size = (max(1, round(w * res)), max(1, round(h * res)))
+                images = [im.resize(size, Image.LANCZOS) for im in images]
+            staged[facing] = (images, round(ax - box[0], 2), round(ay - box[1], 2), w, h, res)
 
         walk = {}
         final = os.path.join(out_dir, name, subdir)
         shutil.rmtree(final, ignore_errors=True)
-        for facing, (images, ax, ay, w, h) in staged.items():
+        for facing, (images, ax, ay, w, h, res) in staged.items():
             os.makedirs(os.path.join(final, str(facing)), exist_ok=True)
             for n, im in enumerate(images, 1):
                 # 256-colour palette PNG: visually the same for this art, ~2.5x smaller,
@@ -369,6 +381,8 @@ def export_walk(ffdec, name, out_dir, timeout=3000, max_px=100000, label="ANDAR"
                 im.quantize(256, method=Image.FASTOCTREE).save(
                     os.path.join(final, str(facing), f"{n}.png"), optimize=True)
             walk[str(facing)] = {"frames": len(images), "w": w, "h": h, "ax": ax, "ay": ay}
+            if res != 1:
+                walk[str(facing)]["res"] = res
     return name, walk, None
 
 
@@ -454,7 +468,7 @@ def main():
                     help="export every other animation (attack, death, pick, extinguish...) of units already in the "
                          "manifest into <name>/anim/<LABEL>/<facing>/<n>.png; use with --units or --names")
     ap.add_argument("--walk-max-px", type=int, default=100000,
-                    help="skip walk cycles whose cropped frames exceed this many pixels (default: 100000, about 316x316; bigger walk cycles cost several MB per unit)")
+                    help="store walk cycles whose cropped frames exceed this many pixels scaled down to it (default: 100000, about 316x316; full-size big cycles cost several MB per unit)")
     ap.add_argument("--anim-labels", help="with --anims: only these labels, comma separated, e.g. ATAQUE,MUERTE (much faster)")
     args = ap.parse_args()
     only_labels = set(args.anim_labels.split(",")) if args.anim_labels else None
