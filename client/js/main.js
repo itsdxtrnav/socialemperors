@@ -68,13 +68,13 @@ async function main() {
     objects.sortableChildren = true;
     const ambient = new PIXI.Container();   // flowers and stones, hidden under anything built on top
     ambient.sortableChildren = true;
-    const selectRings = new PIXI.Graphics();
+    const selectRings = new PIXI.Container();   // original ground markers (Peana*MC)
     // Sprite silhouettes sit immediately behind the real objects, so only the
     // expanded alpha edge is visible as the original game's white selection rim.
-    const selectionOutline = new PIXI.Container();
+    const selectionOverlay = new PIXI.Container();   // name label and health bar of the pressed object
     const combatLayer = new PIXI.Container();
     combatLayer.sortableChildren = true;
-    world.addChild(ground, ambient, footprints, selectRings, selectionOutline, objects, combatLayer);
+    world.addChild(ground, ambient, footprints, selectRings, objects, combatLayer, selectionOverlay);
 
     drawGround(ground);
     // The original land blocks plus soft ground variation. Falls back to the flat diamond.
@@ -522,6 +522,7 @@ async function main() {
             // draws a selection rectangle instead of panning the map.
             const wx = (e.clientX - view.x) / view.scale, wy = (e.clientY - view.y) / view.scale;
             const under = pickItem(wx, wy);
+            if (under) press(under);
             if (squareMode || under?.def?.type === "u") pointers.get(e.pointerId).select = true;
         }
     });
@@ -536,6 +537,7 @@ async function main() {
             if (!p.dragging && totalMove >= 7) {
                 p.dragging = true;
                 dragMoved = true;
+                unpress();
             }
             if (p.select) {
                 if (p.dragging) { selectDrag = true; drawSelectRect(p.startX, p.startY, e.clientX, e.clientY); }
@@ -560,6 +562,7 @@ async function main() {
             squareMode = false;
             syncSquare();
         }
+        unpress();
         hideSelectRect();
         selectDrag = false;
         pointers.delete(e.pointerId); pinchDist = 0;
@@ -582,67 +585,88 @@ async function main() {
     function hideSelectRect() { rectEl.style.display = "none"; }
     // Where a unit really is: combat moves units continuously, the saved tile is only its home.
     const unitPos = u => u.c ? { x: u.c.fx, y: u.c.fy } : u.vis ? u.vis : { x: u.x + (u.offsetX || 0), y: u.y + (u.offsetY || 0) };
-    let highlightedItem = null;
-    const outlineCopies = new Map();
-    const OUTLINE_OFFSETS = [[-1.5,0],[1.5,0],[0,-1.5],[0,1.5],[-1.1,-1.1],[1.1,-1.1],[-1.1,1.1],[1.1,1.1]];
+    // Original behaviour (IsoInteractiveElement): a ground marker stays under whatever is selected;
+    // the white glow, name and health bar show only while the object is being pressed.
+    let highlightedItem = null, pressedItem = null, pressedAt = 0;
+    const PRESS_MIN_MS = 250;   // keep a quick tap visible
+    const glow = new PIXI.Container();
+    // GlowFilter(white, strength 50): the sprite's silhouette in solid white, nudged in 8 directions.
+    const toWhite = new PIXI.ColorMatrixFilter();
+    toWhite.matrix = [0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 20, -9];   // faint pixels and soft shadows stay clear
+    glow.filters = [toWhite];
+    const OUTLINE_OFFSETS = [[-2,0],[2,0],[0,-2],[0,2],[-1.5,-1.5],[1.5,-1.5],[-1.5,1.5],[1.5,1.5]];
+    const copies = OUTLINE_OFFSETS.map(() => glow.addChild(new PIXI.Sprite()));
+    const label = new PIXI.Text({ text: "", style: {
+        fontFamily: "SE Rounded, sans-serif", fontSize: 16, fill: 0x252525, stroke: { color: 0xffffff, width: 3, join: "round" } } });
+    label.anchor.set(0.5);
+    const bar = new PIXI.Graphics();
+    selectionOverlay.addChild(bar, label);
+    const markerTextures = new Map();
+    function markerTexture(name) {
+        if (!markerTextures.has(name)) {
+            markerTextures.set(name, null);
+            PIXI.Assets.load("assets/ui/markers/" + name + ".png").then(tex => { markerTextures.set(name, tex); drawRings(); });
+        }
+        return markerTextures.get(name);
+    }
+    const gone = p => !p || p.c?.dead || p.node.destroyed;
+    function footCentre(p) {
+        if (p.def.type === "u") { const up = unitPos(p); return tileCenter(up.x, up.y); }
+        return tileTop(footX(p) + p.w / 2, footY(p) + p.h / 2);
+    }
     function drawRings() {
-        selectRings.clear();
-        const targets = [...new Set([...selection, ...(highlightedItem ? [highlightedItem] : [])])];
-        for (const p of targets) {
-            if (p.def?.type === "u") {
-                if (!combat.isEnemy(p)) {
-                    const up = unitPos(p), center = tileCenter(up.x, up.y);
-                    // Original friendly units retain their yellow ground selection ring.
-                    selectRings.ellipse(center.x, center.y, TILE_W * 0.28, TILE_H * 0.28)
-                        .stroke({ width: 2, color: 0xffd21f, alpha: 0.95 });
-                }
-            } else {
-                // Original building/resource selection marker: a white diamond at the
-                // object's ground footprint, not a circle around the sprite's center.
-                const diamond = footprintPolygon(footX(p), footY(p), p.w, p.h);
-                selectRings.poly(diamond).stroke({ width: 5, color: 0x1d2118, alpha: 0.9 });
-                selectRings.poly(diamond).stroke({ width: 2.5, color: 0xffffff, alpha: 1 });
-            }
-        }
-        for (const [p, copies] of outlineCopies) {
-            if (!targets.includes(p)) {
-                for (const sprite of copies) sprite.destroy();
-                outlineCopies.delete(p);
-            }
-        }
-        for (const p of targets) {
-            if (!(p.node instanceof PIXI.Sprite)) continue;
-            let copies = outlineCopies.get(p);
-            if (!copies) {
-                copies = OUTLINE_OFFSETS.map(() => {
-                    const sprite = new PIXI.Sprite(p.node.texture);
-                    sprite.tint = 0xffffff;
-                    sprite.alpha = 1;
-                    selectionOutline.addChild(sprite);
-                    return sprite;
-                });
-                outlineCopies.set(p, copies);
-            }
+        for (const child of selectRings.removeChildren()) child.destroy();
+        for (const p of new Set([...selection, highlightedItem])) {
+            if (gone(p)) continue;
+            const enemy = p.camp || (p.def.type === "u" && combat.isEnemy(p));
+            const owner = enemy ? "enemy" : isGatherable(p.def) ? "neutral" : "self";
+            const tex = markerTexture(p.def.type === "u" ? "unit_" + owner : "b" + Math.min(6, p.w) + "_" + owner);
+            if (!tex) continue;
+            const mark = selectRings.addChild(new PIXI.Sprite(tex));
+            const c = footCentre(p);
+            mark.anchor.set(0.5); mark.scale.set(0.5); mark.position.set(c.x, c.y);
+            mark.item = p;
         }
         syncSelectionOutline();
     }
+    // Runs every frame: markers and the glow follow walking units.
     function syncSelectionOutline() {
-        const targets = new Set([...selection, ...(highlightedItem ? [highlightedItem] : [])]);
-        for (const [p, copies] of outlineCopies) {
-            if (!targets.has(p) || !(p.node instanceof PIXI.Sprite) || p.node.destroyed) continue;
-            const node = p.node;
-            for (let i = 0; i < copies.length; i++) {
-                const outline = copies[i], [dx, dy] = OUTLINE_OFFSETS[i];
-                outline.texture = node.texture;
-                outline.anchor.copyFrom(node.anchor);
-                outline.scale.copyFrom(node.scale);
-                outline.rotation = node.rotation;
-                outline.alpha = node.alpha;
-                outline.x = node.x + dx;
-                outline.y = node.y + dy;
-                outline.visible = node.visible;
-            }
+        for (const mark of selectRings.children) {
+            if (gone(mark.item)) { mark.visible = false; continue; }
+            const c = footCentre(mark.item);
+            mark.position.set(c.x, c.y);
         }
+        bar.clear();
+        const p = pressedItem;
+        if (gone(p) || !(p.node instanceof PIXI.Sprite)) { glow.removeFromParent(); label.visible = false; }
+        else {
+            const node = p.node;
+            if (glow.parent !== objects) objects.addChild(glow);
+            glow.zIndex = node.zIndex - 0.01;
+            copies.forEach((copy, i) => {
+                copy.texture = node.texture;
+                copy.scale.copyFrom(node.scale);
+                copy.position.set(node.x + OUTLINE_OFFSETS[i][0], node.y + OUTLINE_OFFSETS[i][1]);
+            });
+            // Name sits 35 px above the feet (units) or the footprint's front corner (buildings).
+            const foot = p.def.type === "u" ? footCentre(p) : tileTop(p.x + 1, p.y + 1);
+            label.text = p.def.name;
+            label.position.set(foot.x, foot.y - 35);
+            label.visible = true;
+        }
+        // Units with a combat state get their bar from combat.js; everything else gets it here.
+        for (const q of new Set([...selection, highlightedItem, pressedItem])) {
+            if (gone(q) || q.c || !(q.node instanceof PIXI.Sprite)) continue;
+            const x = footCentre(q).x - 21, y = q.node.y - 10;
+            bar.rect(x - 1, y - 1, 44, 8).fill(0x000000);
+            bar.rect(x, y, 42, 6).fill(0x009933);
+        }
+    }
+    function press(p) { pressedItem = p; pressedAt = performance.now(); syncSelectionOutline(); }
+    function unpress() {
+        const p = pressedItem;
+        setTimeout(() => { if (pressedItem === p) { pressedItem = null; syncSelectionOutline(); } },
+            Math.max(0, PRESS_MIN_MS - (performance.now() - pressedAt)));
     }
     function setSelection(list) {
         selection = list.slice(0, MAX_SELECTED);
@@ -719,6 +743,7 @@ async function main() {
             () => Promise.all(jobs.map(j => animateUnitMove(j.u, j.x, j.y, j.offsetX, j.offsetY))));
         // Units stay selected after moving, as in the original.
         setSelection(ids.map(d => placed.find(p => p.def.type === "u" && p.x === d.x && p.y === d.y && Number(p.item[0]) === d.id)).filter(Boolean));
+        if (selection.length === 1) showBottomPanel(selection[0]);
     }
     canvas.addEventListener("wheel", e => {
         e.preventDefault();
@@ -936,8 +961,8 @@ async function main() {
         }
         // Villagers selected + tap a farm, mill or mine = they go in to work.
         if (hit && isProducer(hit.def) && selection.some(isVillager)) { await sendWorkers(selection.filter(isVillager), hit); return; }
+        if (!hit) return;   // as in the original, only the mouse-cursor tool menu unselects
         setSelection([]);
-        if (!hit) { closeBottomPanel(); return; }
         showBottomPanel(hit);
         if (isProducer(hit.def)) {
             const state = stateOf(hit);

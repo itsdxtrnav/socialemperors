@@ -354,7 +354,6 @@ export function createCombat(ctx) {
             const s = p.c;
             if (!s || s.dead) continue;
             const c = tileCenter(s.fx, s.fy);
-            if (isEnemy(p)) gfx.ellipse(c.x, c.y, TILE_W * 0.28, TILE_H * 0.28).stroke({ width: 2, color: 0xff3b30, alpha: 0.7 });
             const max = num(p.def.life);
             if (p.health < max || ctx.isSelected(p)) {
                 const w = 42, h = 6, x = c.x - w / 2;

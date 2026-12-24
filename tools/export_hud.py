@@ -14,6 +14,12 @@ SHAPES = {303: "xp_track", 306: "xp_fill", 309: "xp_star", 313: "add_cash", 315:
 # GuiMC fonts: 7 = Arial Rounded MT Bold (numbers), 36 = Eras Bold ITC (town name, population).
 FONT_FILES = {7: "arial-rounded.ttf", 36: "eras-bold.ttf"}
 
+MARKER_OUT = os.path.join(ROOT, "client", "assets", "ui", "markers")
+# unit_<owner> and b<width>_<owner>
+MARKERS = {"unit_self": 1492, "unit_enemy": 1482, "unit_neutral": 1449,
+           **{f"b{w}_{o}": cid for o, ids in {"self": (1465, 1484, 1473, 1455, 1469, 1471),
+              "enemy": (1475, 1453, 1457, 1461, 1463, 1446), "neutral": (1489, 1451, 1477, 1459, 1444, 1479)}.items()
+              for w, cid in enumerate(ids, 1)}}
 ap = argparse.ArgumentParser()
 ap.add_argument("--ffdec", required=True)
 jar = ap.parse_args().ffdec
@@ -30,6 +36,12 @@ with tempfile.TemporaryDirectory() as tmp:
     medal = os.path.join(tmp, "m")
     run("-format", "sprite:png", "-zoom", str(ZOOM), "-export", "sprite", medal, os.path.join(ROOT, "assets", "swf", "shieldDisabled.swf"))
     Image.open(glob.glob(os.path.join(medal, "*shieldDisabled", "1.png"))[0]).save(os.path.join(OUT, "shield_off.png"), optimize=True)
+    # Selection markers under objects (IsoInteractiveElement.addIconoSeleccionado: Peana*MC).
+    marks = os.path.join(tmp, "p")
+    run("-selectid", ",".join(map(str, MARKERS.values())), "-format", "sprite:png", "-zoom", "2", "-export", "sprite", marks, SWF)
+    os.makedirs(MARKER_OUT, exist_ok=True)
+    for name, cid in MARKERS.items():
+        Image.open(glob.glob(os.path.join(marks, f"DefineSprite_{cid}_*", "1.png"))[0]).save(os.path.join(MARKER_OUT, name + ".png"), optimize=True)
     for cid, name in FONT_FILES.items():
         shutil.copy(glob.glob(os.path.join(fonts, f"{cid}_*.ttf"))[0], os.path.join(FONTS, name))
 print("ok")
