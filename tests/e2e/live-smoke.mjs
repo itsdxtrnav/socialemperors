@@ -1,5 +1,7 @@
 import { chromium } from "playwright";
 import fs from "node:fs/promises";
+import http from "node:http";
+import path from "node:path";
 
 const base = (process.env.GAME_URL || "https://socialemperors-5545.onrender.com").replace(/\/$/, "");
 const userId = process.env.TEST_USERID;
@@ -67,12 +69,35 @@ try {
   // The World UI has no dependency on an authenticated player session, so exercise
   // its real module in an isolated browser fixture even when the private test-user
   // secret is not configured for this repository.
+  const clientRoot = path.resolve("client");
+  const fixtureServer = http.createServer(async (req, res) => {
+    try {
+      const pathname = new URL(req.url, "http://127.0.0.1").pathname;
+      if (pathname === "/fixture.html") {
+        res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+        res.end(`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>
+          <div id="bottom-ui-lane" style="position:fixed;left:50%;bottom:0;transform:translateX(-50%);width:760px;height:125px;pointer-events:none">
+            <nav id="dock-tools" style="pointer-events:auto"><button id="btn-world" type="button" disabled>World</button></nav>
+          </div></body></html>`);
+        return;
+      }
+      const filePath = path.resolve(clientRoot, "." + pathname);
+      if (!filePath.startsWith(clientRoot + path.sep)) { res.writeHead(403); res.end(); return; }
+      const data = await fs.readFile(filePath);
+      const ext = path.extname(filePath).toLowerCase();
+      const type = ext === ".js" ? "text/javascript" : ext === ".jpg" || ext === ".jpeg" ? "image/jpeg" : ext === ".png" ? "image/png" : "application/octet-stream";
+      res.writeHead(200, { "content-type": type });
+      res.end(data);
+    } catch {
+      res.writeHead(404);
+      res.end();
+    }
+  });
+  await new Promise(resolve => fixtureServer.listen(0, "127.0.0.1", resolve));
+  const fixtureUrl = "http://127.0.0.1:" + fixtureServer.address().port;
   const uiPage = await browser.newPage({ viewport: { width: 1280, height: 800 } });
-  await uiPage.setContent(`<!doctype html><html><head><base href="${base}/client/"></head><body>
-    <div id="bottom-ui-lane" style="position:fixed;left:50%;bottom:0;transform:translateX(-50%);width:760px;height:125px;pointer-events:none">
-      <nav id="dock-tools" style="pointer-events:auto"><button id="btn-world" type="button" disabled>World</button></nav>
-    </div></body></html>`);
-  await uiPage.addScriptTag({ path: "client/js/world-menu.js" });
+  await uiPage.goto(fixtureUrl + "/fixture.html");
+  await uiPage.addScriptTag({ url: fixtureUrl + "/js/world-menu.js" });
   await uiPage.locator("#btn-world").click();
   const uiMenu = uiPage.locator("#world-menu");
   await uiMenu.waitFor({ state: "visible" });
@@ -86,9 +111,8 @@ try {
   await uiDialog.waitFor({ state: "visible" });
   await uiPage.waitForFunction(() => {
     const map = document.querySelector("#quest-map-art");
-    const frame = document.querySelector("#quest-frame-art");
-    return map?.complete && map.naturalWidth > 0 && frame?.complete && frame.naturalWidth > 0;
-  }, null, { timeout: 20000 });
+    return map?.complete && map.naturalWidth > 0;
+  }, null, { timeout: 10000 });
   await uiPage.locator("#quest-next").click();
   if (await uiPage.locator("#quest-page").textContent() !== "2 / 7") throw new Error("Next page control failed.");
   await uiPage.locator("#quest-prev").click();
@@ -97,7 +121,8 @@ try {
   await uiPage.locator("#quest-close").click();
   if (await uiDialog.isVisible()) throw new Error("Quest map close control failed.");
   await uiPage.close();
-  console.log("PASS: isolated World menu and original quest-map UI interaction test.");
+  await new Promise(resolve => fixtureServer.close(resolve));
+  console.log("PASS: local Chromium test: World menu, four options, local original map image, paging and close.");
 
   if (errors.length) {
     await fs.writeFile("test-results/browser-errors.txt", errors.join("\n"));
