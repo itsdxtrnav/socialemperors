@@ -86,17 +86,10 @@ export function createCombat(ctx) {
         Promise.resolve(ctx.frameTexture(img, facing)).then(t => cache.set(key, t || NONE));
         return null;
     }
-    function preload(p) {
-        if (p.def.type !== "u") return;
-        const img = p.def.img_name;
-        for (let f = 1; f <= 5; f++) {
-            frames(img, "walk", null, f);
-            frames(img, "anim", "ATAQUE", f);
-            frames(img, "anim", "MUERTE", f);
-            idleTexture(img, f);
-        }
-    }
-
+    // Do not preload every animation/facing for every unit at startup. On a quest
+    // this fans out into thousands of image requests and starves the idle/walk
+    // textures. addItem already loads the initial idle frame; showRest lazily
+    // loads only the unit's current facing. Attack/death sheets load on demand.
     // ---- drawing a unit pose ---------------------------------------------------------
     function place(p, tex, ax, ay) {
         const s = p.c, c = tileCenter(s.fx, s.fy), n = p.node;
@@ -179,8 +172,7 @@ export function createCombat(ctx) {
                 p.health = s.health; Object.assign(p.c, { fx: s.fx, fy: s.fy, facing: s.facing, mirror: s.mirror });
                 if (s.dead) { placed.splice(placed.indexOf(p), 1); p.node.destroy({ children: true }); continue; }
             }
-            preload(p);
-            if (s) showRest(p);
+            showRest(p);
         }
     }
     function snapshot() {
