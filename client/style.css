@@ -438,11 +438,11 @@ body.on-quest :is(#bottom-dock-base, #friends-panel, #btn-build, #btn-darts, #bt
 #quest-result h2 { margin: 0 0 8px; }
 #quest-result p { white-space: pre-line; font-weight: bold; line-height: 1.6; }
 
-/* Group selection: two rows of 15 portraits on the detail panel. */
-#bottom-panel-content button.gp-card { width: 34px; height: 43px; padding: 1px; box-sizing: border-box; border: 1px solid #8a5a24;
+/* Group selection: three compact rows of ten portraits; original 10-column order retained. */
+#bottom-panel-content button.gp-card { width: 44px; height: 42px; padding: 1px; box-sizing: border-box; border: 1px solid #8a5a24;
   border-radius: 4px; background: #fbe9b4; cursor: pointer; pointer-events: auto; }
-.gp-card img { display: block; width: 30px; height: 33px; object-fit: cover; pointer-events: none; }
-.gp-card span { display: block; height: 5px; margin-top: 1px; background: #c00; }
+.gp-card img { display: block; width: 38px; height: 34px; object-fit: cover; pointer-events: none; }
+.gp-card span { display: block; width: 40px; height: 4px; margin-top: 1px; background: #c00; }
 .gp-card i { display: block; height: 100%; background: #093; }
 body.on-quest #quest-bar { top: calc(var(--safe-top, 0px) + 92px); }
 body.on-quest #status { top: calc(var(--safe-top, 0px) + 190px); }
