@@ -25,7 +25,7 @@ export async function loadQuest(id, { api, info, itemDefs }) {
     if (!def || !data?.map?.items) throw new Error("Unknown quest " + id);
     const difficulty = difficultyOf(info.privateState, id);
     const home = info.map;
-    const foes = new Set(), neutral = new Set(), mine = new Set();
+    const foes = new Set(), neutral = new Set(), mine = new Set(), gifts = new Set();
     const items = data.map.items.map(i => [...i]);
     const free = new Map(def.free);
 
@@ -35,7 +35,7 @@ export async function loadQuest(id, { api, info, itemDefs }) {
         if (Number(item[0]) === def.boss?.egg) { foes.add(item); continue; }   // the egg to break
         if (d.type !== "u" && NEUTRAL.has(Number(d.subcat_functional))) { neutral.add(item); continue; }
         const gift = free.get(Number(item[0]));
-        if (d.type === "u" && gift > 0) { free.set(Number(item[0]), gift - 1); mine.add(item); }
+        if (d.type === "u" && gift > 0) { free.set(Number(item[0]), gift - 1); mine.add(item); gifts.add(item); }
         else foes.add(item);
     }
 
@@ -66,12 +66,14 @@ export async function loadQuest(id, { api, info, itemDefs }) {
     };
 
     // The army: everything that fights in the home village, plus the island's free units still owed.
+    const camp = new Set((home.h5Camp || []).map(String));
     for (const item of home.items) {
+        if (camp.has(String(item.slice(0, 3)))) continue;                  // the village's enemy camp
         const d = itemDefs.get(Number(item[0]));
         if (d?.race && d.race !== home.race) continue;   // enemy camp soldiers standing in the village
         if (d?.type === "u" && num(d.attack) > 0 && !STAY_HOME.has(Number(d.subcat_functional))) add(Number(item[0]), def.start, mine);
     }
-    for (const [unit, count] of free) for (let n = 0; n < count; n++) add(unit, def.start, mine);
+    for (const [unit, count] of free) for (let n = 0; n < count; n++) gifts.add(add(unit, def.start, mine));
     // Scripted enemies (QuestBossDragon2).
     for (const [unit, x, y] of def.spawn || []) add(unit, [x, y], foes);
     // Stars 2 and 3 on the troll islands bring extra copies of every enemy unit.
@@ -84,9 +86,9 @@ export async function loadQuest(id, { api, info, itemDefs }) {
 
     const map = {
         ...home, items, expansions: Array.from({ length: 25 }, (_, i) => i + 1),
-        skin: data.map.skin, race: home.race,
+        skin: data.map.skin, race: home.race, h5Camp: [],
     };
-    return { id, def, difficulty, map, foes, neutral, mine, items };
+    return { id, def, difficulty, map, foes, neutral, mine, gifts, items };
 }
 
 // Island ground: one 20x20 block per table entry; frame 5 is open water.
@@ -152,6 +154,7 @@ export function createQuest(quest, ctx) {
     async function onDeath(p) {
         if (over) return;
         if (p.mine) {
+            if (quest.gifts.has(p.item)) return;              // lent for the quest, never lost from home
             const id = Number(p.item[0]);
             losses.set(id, (losses.get(id) || 0) + 1);
         } else if (p.foe) {

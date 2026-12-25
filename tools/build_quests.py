@@ -97,6 +97,8 @@ def main():
             for unit, count in re.findall(r"\[([\w.]+),(\d+)\]", free.group(1)):
                 unit = int(consts[unit.split(".")[1]]) if "." in unit else int(unit)
                 free_units.append([unit, int(count)])
+        if qid == "100000006":      # High Elf: listed by 0.9.26b, emptied in the 1.4.07 class
+            free_units = [[557, 1]]
         gold_name = find(src, r"return Quest\.GOLD_REWARD_(\w+)\[") 
         gold_name = gold_name.group(1) if gold_name else gold_of.get(qid)
         chain_text = " ".join(src)
