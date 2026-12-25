@@ -289,6 +289,25 @@ def walk_children(root, class_name, label="ANDAR", labels_out=None):
     return result, None
 
 
+def canvas_origins(ffdec, ids, src, tmp, timeout):
+    """{characterId: (x, y)}: where FFDec's canvas starts in each sprite's own space.
+
+    Read from the SVG export: the canvas can be larger than the shape bounds (filter margins), so
+    bounds computed from the XML misplaced some units, e.g. the Silver Paladin's attack."""
+    svg_dir = os.path.join(tmp, "svg")
+    run_ffdec(ffdec, ["-selectid", ",".join(ids), "-format", "sprite:svg", "-export", "sprite", svg_dir, src], timeout=timeout)
+    origins = {}
+    for d in os.listdir(svg_dir) if os.path.isdir(svg_dir) else []:
+        m = re.match(r"DefineSprite_(\d+)(?:_|$)", d)
+        first = os.path.join(svg_dir, d, "1.svg")
+        if m and os.path.exists(first):
+            with open(first, encoding="utf-8") as f:
+                g = re.search(r'<g transform="matrix\([^,]+,[^,]+,[^,]+,[^,]+,\s*([-\d.]+),\s*([-\d.]+)\)', f.read(4000))
+            if g:
+                origins[m.group(1)] = (-float(g.group(1)), -float(g.group(2)))
+    return origins
+
+
 def export_walk(ffdec, name, out_dir, timeout=3000, max_px=100000, label="ANDAR", subdir="walk"):
     """Export the 5 walk cycles (one per facing) of a unit sprite.
 
@@ -323,6 +342,7 @@ def export_walk(ffdec, name, out_dir, timeout=3000, max_px=100000, label="ANDAR"
             if m:
                 by_id[m.group(1)] = os.path.join(png_dir, d)
 
+        origins = canvas_origins(ffdec, ids, src, tmp, timeout)
         staged = {}
         for facing, (char, matrix) in kids.items():
             folder = by_id.get(char)
@@ -333,18 +353,17 @@ def export_walk(ffdec, name, out_dir, timeout=3000, max_px=100000, label="ANDAR"
             files = sorted((int(f[:-4]), f) for f in os.listdir(folder) if re.fullmatch(r"\d+\.png", f))
             if not files:
                 return name, None, f"no walk frames (facing {facing})"
-            # Where the PNG's top-left corner lies in the nested sprite's own space.
-            bounds = None
-            for n, _ in files:
-                bounds = _union(bounds, sprite_bounds(root, "#" + char, n))
-            if bounds is None:
-                return name, None, f"no bounds for walk facing {facing}"
+            if char not in origins:
+                return name, None, f"no canvas origin for walk facing {facing}"
+            left, top = origins[char]   # the PNG's top-left corner in the nested sprite's own space
+            with Image.open(os.path.join(folder, files[0][1])) as first:
+                right = left + first.width
             flip = matrix[0] < 0
             s = matrix[3]
             # Origin inside the PNG. A mirrored placement flips the PNG, so its
             # left edge then lies at class-space x = tx - xmax.
-            ax = (s * bounds[2] - matrix[4]) if flip else -(matrix[4] + s * bounds[0])
-            ay = -(matrix[5] + s * bounds[1])
+            ax = (s * right - matrix[4]) if flip else -(matrix[4] + s * left)
+            ay = -(matrix[5] + s * top)
             images = [Image.open(os.path.join(folder, f)).convert("RGBA") for _, f in files]
             if abs(s - 1) > 0.01:
                 images = [im.resize((max(1, round(im.width * s)), max(1, round(im.height * s))), Image.LANCZOS)

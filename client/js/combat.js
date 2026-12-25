@@ -20,6 +20,7 @@ const PERCENT_CRIT = 10, CRIT_MULTIPLIER = 1.5, VARIANCE_DAMAGE = 8;
 const ARROW_DAMAGE_PX = 100;    // Config.DIST_PIXELS_ARROW_DAMAGE
 const HIT_AT = 0.6;             // fraction of the attack animation where the blow lands (unverified)
 const ARROW_PX_PER_S = 900;     // unverified
+const SEARCHES_PER_FRAME = 4;
 const MELEE_REACH = 1.3;        // tiles between centres for attack_range 1 (diagonal neighbours are 1.41)
 const DEAD_HOLD_MS = 1500, DEAD_FADE_MS = 700;
 const LOADING = Symbol("loading"), NONE = Symbol("none");
@@ -41,7 +42,7 @@ export function createCombat(ctx) {
     const floaters = [];
     const cache = new Map();
     let obstacles = [];
-    let clock = 0;
+    let clock = 0, searches = 0;
 
     // ---- team and stats --------------------------------------------------------
     // Quest maps mark sides explicitly (p.foe, p.mine); their buildings can be attacked too.
@@ -110,6 +111,11 @@ export function createCombat(ctx) {
         n.scale.x = s.mirror ? -1 : 1;
         n.x = s.mirror ? c.x + ax : c.x - ax;
         n.y = c.y - ay;
+    }
+    function glide(p, from) {
+        const s = p.c, to = tileCenter(s.fx, s.fy), n = p.node;
+        n.x += to.x - from.x; n.y += to.y - from.y;
+        n.zIndex = (s.fx + s.fy) * 10 + 7;
     }
     function showRest(p) {
         const s = p.c, img = p.def.img_name, e = manifest[img];
@@ -256,7 +262,8 @@ export function createCombat(ctx) {
         ctx.onDeath(t);
     }
     function float(t, text, color, scale) {
-        const label = new PIXI.Text({ text, style: { fontFamily: "Arial", fontWeight: "bold", fontSize: 24, fill: color, stroke: { color: 0x000000, width: 4 } } });
+        const label = new PIXI.BitmapText({ text, style: { fontFamily: "Arial", fontWeight: "bold", fontSize: 24, fill: 0xffffff, stroke: { color: 0x000000, width: 4 } } });
+        label.tint = color;
         label.anchor.set(0.5, 1);
         label.scale.set(scale);
         const c = tileCenter(t.c.fx, t.c.fy);
@@ -317,12 +324,14 @@ export function createCombat(ctx) {
         // Walk to the target's tile along the original path (IsoUnit.setMove with objAstar.findPath).
         const goal = `${Math.round(tp.x)},${Math.round(tp.y)}`;
         if (s.target.c.building && (s.goal !== goal || !s.route)) { s.goal = goal; s.route = routeToBuilding(p, s.target); }
-        if (s.goal !== goal || !s.route) {
+        if ((s.goal !== goal || !s.route) && (!s.route?.length || searches < SEARCHES_PER_FRAME)) {
+            if (searches++ >= SEARCHES_PER_FRAME) return;      // its turn comes next frame
             s.goal = goal;
             s.route = ctx.findPath(p, me.x, me.y, tp.x, tp.y)?.slice(1) || [];
         }
         let budget = (num(p.def.velocity) || 3) * ctx.pxPerVelocity * dt / 1000;
         let moved = false;
+        const from = tileCenter(s.fx, s.fy);
         while (budget > 0 && s.route.length) {
             const next = s.route[0], here = { x: s.fx, y: s.fy }, span = screenSpan(here, next);
             const k = span > budget ? budget / span : 1;
@@ -339,6 +348,7 @@ export function createCombat(ctx) {
             const img = p.def.img_name, w = manifest[img]?.walk?.[s.facing];
             const list = w ? frames(img, "walk", null, s.facing) : null;
             if (list) place(p, list[Math.floor(s.walkT * FPS / 1000) % list.length], w.ax, w.ay);
+            else if (w) glide(p, from);      // frames still downloading: keep the pose, but keep up with the unit
             else showRest(p);
             ctx.onMoved(p);
         }
@@ -438,6 +448,7 @@ export function createCombat(ctx) {
     function update(dtMs) {
         const dt = Math.min(dtMs, 100);
         clock += dt;
+        searches = 0;
         for (const p of placed.slice()) if (p.c) updateUnit(p, dt);
         for (let i = arrows.length - 1; i >= 0; i--) {
             const a = arrows[i];

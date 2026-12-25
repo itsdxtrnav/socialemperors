@@ -267,7 +267,7 @@ async function main() {
         walkTexture, animTexture, frameTexture, facingFor,
         getFacing: p => unitFacing.get(unitFacingId(p.item[0], p.x, p.y)) || null,
         isSelected: p => selection.includes(p),
-        onMoved: p => { if (selection.includes(p)) drawRings(); },
+        onMoved: () => {},   // selection markers follow by themselves (syncSelectionOutline)
         onHealth: p => {
             if (selectedPanelItem === p) showBottomPanel(p);
             else if (groupShown()) for (const card of bottomPanelContent.children) if (card.unit === p) updateCardHealth(card);
@@ -2121,7 +2121,6 @@ async function main() {
                 else show(pose?.rest.texture, pose?.rest.ax, pose?.rest.ay, screen.x, screen.y);
                 item.vis = { x: tileX, y: tileY };
                 if (item.c) { item.c.fx = item.vis.x; item.c.fy = item.vis.y; }
-                if (selection.includes(item)) drawRings();
                 node.zIndex = (tileX + tileY) * 10 + 7;   // depth follows the tile it is on, also on detours
                 if (progress < 1) requestAnimationFrame(tick);
                 else resolve();

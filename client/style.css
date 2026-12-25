@@ -495,3 +495,11 @@ body.on-quest #status { top: calc(var(--safe-top, 0px) + 190px); }
   #goals-window nav button { font-size:10px; }
 }
 
+
+/* Narrow screens: keep the quest line and its two buttons on one row. */
+@media (max-width: 520px) {
+  body.on-quest #quest-bar { flex-wrap: nowrap; gap: 4px; }
+  #quest-bar span, #quest-bar button { font-size: 12px; }
+  #quest-bar button { padding: 0 9px; }
+  #quest-bar span { padding: 9px 8px; }
+}
