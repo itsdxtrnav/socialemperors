@@ -114,6 +114,15 @@ try {
   await new Promise(resolve => fixtureServer.listen(0, "127.0.0.1", resolve));
   const fixtureUrl = "http://127.0.0.1:" + fixtureServer.address().port;
   const uiPage = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  // Use deterministic player/config data so level-lock behavior is tested without a private account.
+  let fixtureLevel = 20;
+  await uiPage.route("**/js/api.js", route => route.fulfill({
+    status: 200,
+    contentType: "text/javascript",
+    body: "export async function loadSession(){return {name:'Quest map fixture'};}\n" +
+      "export async function getGameConfig(){return {globals:{QUESTS_MIN_LEVELS:{'100000046':40,'100000047':40},UNLOCKED_FOREVER_QUESTS:['100000090','100000091','100000092'],TOURNAMENT_ACTIVATED:1}};}\n" +
+      "export async function getPlayerInfo(){return {map:{level:" + fixtureLevel + "},playerInfo:{level:" + fixtureLevel + "},privateState:{unlockedQuestIndex:0,questsRank:{}}};}"
+  }));
   await uiPage.goto(fixtureUrl + "/fixture.html");
   await uiPage.waitForFunction(() => Boolean(document.querySelector("#world-menu")));
   await uiPage.locator("#btn-world").click();
@@ -131,11 +140,47 @@ try {
     const map = document.querySelector("#quest-map-art");
     return map?.complete && map.naturalWidth > 0;
   }, null, { timeout: 10000 });
-  await uiPage.locator("#quest-next").click();
-  if (await uiPage.locator("#quest-page").textContent() !== "2 / 7") throw new Error("Next page control failed.");
-  await uiPage.locator("#quest-prev").click();
-  if (await uiPage.locator("#quest-page").textContent() !== "1 / 7") throw new Error("Previous page control failed.");
+  await uiPage.waitForFunction(() => {
+    const first = document.querySelector('.quest-island[aria-label="Mysterious Isle"]');
+    const nextIsland = document.querySelector('.quest-island[aria-label="Unknown Isle"]');
+    return first && nextIsland && first.querySelector("i") && nextIsland.classList.contains("show-lock");
+  }, null, { timeout: 10000 });
+  const firstIsland = uiPage.locator('.quest-island[aria-label="Mysterious Isle"]');
+  if (await firstIsland.evaluate(el => el.classList.contains("show-lock"))) {
+    throw new Error("An unlocked first island is still showing a padlock.");
+  }
+  const progressionIsland = uiPage.locator('.quest-island[aria-label="Unknown Isle"]');
+  if (!(await progressionIsland.evaluate(el => el.classList.contains("show-lock")))) {
+    throw new Error("A progression-locked island without a level gate should show its padlock.");
+  }
   await uiPage.screenshot({ path: "test-results/world-quests-fixture.png", fullPage: true });
+
+  // The two configured level-40 islands are on page 6. Under level 40, both must show the lock.
+  for (let i = 0; i < 5; i++) await uiPage.locator("#quest-next").click();
+  await uiPage.waitForFunction(() => document.querySelectorAll(".quest-island.level-locked").length === 2, null, { timeout: 10000 });
+  const levelLockImages = await uiPage.locator(".quest-island.level-locked").evaluateAll(nodes =>
+    nodes.map(node => getComputedStyle(node, "::after").backgroundImage));
+  if (levelLockImages.length !== 2 || levelLockImages.some(src => !src.includes("world_quest_lock.png"))) {
+    throw new Error("Level-locked islands are not using the separate original gold padlock artwork.");
+  }
+
+  // At level 98, remove level padlocks even though the sequential progression gate remains.
+  fixtureLevel = 98;
+  await uiPage.reload();
+  await uiPage.locator("#btn-world").click();
+  await uiPage.locator("#world-menu").getByRole("button", { name: "Quests" }).click();
+  await uiPage.getByRole("dialog", { name: "Quests island map" }).waitFor({ state: "visible" });
+  for (let i = 0; i < 5; i++) await uiPage.locator("#quest-next").click();
+  await uiPage.waitForFunction(() => document.querySelectorAll(".quest-island").length > 0, null, { timeout: 10000 });
+  await uiPage.waitForFunction(() => document.querySelectorAll(".quest-island.level-locked").length === 0, null, { timeout: 10000 });
+  for (const name of ["Pharaohs Isle", "Elven Empire"]) {
+    const island = uiPage.locator('.quest-island[aria-label="' + name + '"]');
+    const classes = await island.getAttribute("class");
+    if (!classes.includes("locked") || classes.includes("show-lock") || classes.includes("level-locked")) {
+      throw new Error(name + " should remain progression-locked but no longer show a level padlock at level 98.");
+    }
+  }
+  await uiPage.screenshot({ path: "test-results/world-quests-level-unlocked.png", fullPage: true });
   await uiPage.locator("#quest-close").click();
   if (await uiDialog.isVisible()) throw new Error("Quest map close control failed.");
   await uiPage.close();
