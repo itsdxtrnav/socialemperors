@@ -227,6 +227,11 @@ def do_command(USERID, cmd, args):
             workplace.append([])
         if not isinstance(workplace[6], list):
             workplace[6] = []
+        if len(workplace) > 8 and isinstance(workplace[8], dict):
+            construction = workplace[8].get("construction")
+            if construction and timestamp_now() < int(construction.get("started_at", 0)) + int(construction.get("duration", 0)):
+                print("Push rejected: building is still under construction.")
+                return
         if len(workplace[6]) >= capacity:
             print("Push rejected: workplace is at capacity.")
             return
@@ -631,6 +636,12 @@ def building_state(building):
         building[7] = {}
     return building[6], building[7]
 
+def under_construction(building):
+    if len(building) <= 8 or not isinstance(building[8], dict):
+        return False
+    data = building[8].get("construction")
+    return bool(data and timestamp_now() < int(data.get("started_at", 0)) + int(data.get("duration", 0)))
+
 def stop_work(building):
     _, attrs = building_state(building)
     attrs["cp"] = 0
@@ -638,6 +649,9 @@ def stop_work(building):
 
 def activate_production(building, choice):
     workers, attrs = building_state(building)
+    if under_construction(building):
+        print("Work rejected: building is still under construction.")
+        return
     if not workers or not is_variable(building[0]) or choice not in (1, 2, 3, 4) or int(attrs.get("cp", 0)):
         print("Work time rejected.")
         return
@@ -645,6 +659,9 @@ def activate_production(building, choice):
     building[4] = timestamp_now()
 
 def collect_production(player, town, building):
+    if under_construction(building):
+        print("Collect rejected: building is still under construction.")
+        return
     item_id = int(building[0])
     workers, attrs = building_state(building)
     resource = RESOURCE_KEYS.get(get_attribute_from_item_id(item_id, "collect_type"))
