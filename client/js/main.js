@@ -11,7 +11,7 @@ import { groupPortraitPosition } from "./group-selection-layout.mjs";
 import { isProducer, isFarm, workersOf, productionState, replantCost, durationText, earnings,
     COLLECT_SECONDS, COLLECT_MULTIPLIER, RESOURCE_NAME } from "./produce.js";
 import { SKIN_COLORS, buildTerrain, planDecor } from "./terrain.js";
-import { playConstructionAnimation } from "./construction.js";
+import { createConstructionManager } from "./construction.js";
 
 const SPRITES = "assets/sprites/";
 const UNIT_IDLE_FRAME = 5;
@@ -79,6 +79,8 @@ async function main() {
     // Sprite silhouettes sit immediately behind the real objects, so only the
     // expanded alpha edge is visible as the original game's white selection rim.
     const selectionOverlay = new PIXI.Container();   // name label and health bar of the pressed object
+    const construction = createConstructionManager(PIXI, selectionOverlay);
+    app.ticker.add(() => construction.update());
     const combatLayer = new PIXI.Container();
     combatLayer.sortableChildren = true;
     world.addChild(ground, ambient, footprints, selectRings, objects, combatLayer, selectionOverlay);
@@ -220,8 +222,10 @@ async function main() {
         node.zIndex = (fx + fy) * 10 + (isUnit ? w + h + 5 : w + h);
         objects.addChild(node);
         const camp = (map.h5Camp || []).some(([id, cx, cy]) => id === Number(item[0]) && cx === x && cy === y);
-        placed.push({ item, def, node, x, y, w, h, offsetX: subTile.x, offsetY: subTile.y, camp,
-            foe: island?.foes.has(item), mine: island?.mine.has(item) });
+        const placedEntry = { item, def, node, x, y, w, h, offsetX: subTile.x, offsetY: subTile.y, camp,
+            foe: island?.foes.has(item), mine: island?.mine.has(item) };
+        placed.push(placedEntry);
+        construction.track(placedEntry);
 
         const poly = footprintPolygon(fx, fy, w, h);
         footprints.poly(poly).stroke({ width: 2, color: 0xffffff, alpha: 0.55 });
@@ -400,6 +404,7 @@ async function main() {
 
         const combatSnapshot = combat.snapshot();
         const kept = selection.map(u => ({ id: Number(u.item[0]), x: u.x, y: u.y }));
+        construction.clear();
         for (const child of objects.removeChildren()) child.destroy({ children: true });
         footprints.clear();
         placed.length = 0;
