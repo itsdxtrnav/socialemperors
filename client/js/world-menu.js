@@ -142,7 +142,7 @@ function renderPage() {
     const id = state?.quests[index];
     const minLevel = state?.minLevels[id] || 0;
     const levelLocked = !!state && minLevel > state.level;
-    const progressionLocked = quest > state.unlocked && !state.forever.includes(id);
+    const progressionLocked = !!state && quest > state.unlocked && !state.forever.includes(id);
     const open = !!state && !levelLocked && !progressionLocked;
     marker.title = levelLocked ? `${name} · Requires level ${minLevel}` : name;
     if (levelLocked) marker.classList.add("level-locked");
