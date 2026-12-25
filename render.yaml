@@ -3,6 +3,7 @@ services:
     name: social-empires
     runtime: python
     plan: free
+    healthCheckPath: /healthz
     buildCommand: pip install -r requirements.txt
     # Keep a single Gunicorn worker because the current save state is held in memory.
     # Bind explicitly to Render's injected PORT on all interfaces.
