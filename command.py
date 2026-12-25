@@ -125,6 +125,13 @@ def do_command(USERID, cmd, args):
     elif cmd in CAMP_COMMANDS:
         camp_command(save, cmd, args)
 
+    elif cmd == CMD_H5_SPEED_BUILD:
+        # RecuadroInfo "Hurry Up?": finishing a building at once costs 10 cash.
+        if save["playerInfo"]["cash"] < 10:
+            print("Speed up rejected: not enough cash.")
+            return
+        save["playerInfo"]["cash"] -= 10
+
     elif cmd in (CMD_H5_ACTIVATE, CMD_H5_COLLECT):
         x, y, town_id, item_id = [int(a) for a in args[:4]]
         town = save["maps"][town_id]
@@ -603,6 +610,7 @@ def do_command(USERID, cmd, args):
 # of its harvest in wood to replant and is lost if the wood is not there.
 CMD_H5_ACTIVATE = "h5_activate"
 CMD_H5_COLLECT = "h5_collect"
+CMD_H5_SPEED_BUILD = "h5_speed_build"
 COLLECT_SECONDS = [5 * 60, 60 * 60, 240 * 60, 480 * 60]
 COLLECT_MULTIPLIER = [0.5, 1, 2, 3]
 RESOURCE_KEYS = {"w": "wood", "g": "coins", "s": "stone", "f": "food"}

@@ -832,7 +832,7 @@ async function main() {
         }
 
         if (hit?.constructing) {   // nothing to use or move until it is finished
-            setStatus(hit.def.name + " is still being built.");
+            if (interactionMode === "inspect") showBottomPanel(hit);
             return;
         }
 
@@ -1476,7 +1476,7 @@ async function main() {
         bubbleClock += t.deltaMS;
         if (bubbleClock < 500) return;
         bubbleClock = 0;
-        if (panelTick && selectedPanelItem && isProducer(selectedPanelItem.def)) panelTick();
+        if (panelTick && selectedPanelItem && (isProducer(selectedPanelItem.def) || selectedPanelItem.constructing)) panelTick();
         if (!bubbleArt) return;
         const show = [];
         for (const p of placed) {
@@ -1540,6 +1540,50 @@ async function main() {
         no.onclick = () => cover.remove();
     }
 
+    // EP_Build_MC: portrait, name, "Cost:" 10 cash, the Hurry Up button and the progress bar.
+    const SPEED_UP_COST = 10;
+    function showBuildPanel(hit) {
+        const art = "assets/construction/";
+        thumbImage(hit.def, "bp-thumb", 0.9, 20.25, 90);
+        pImg(art + "portrait_frame.png", "bp-art", 0, 16, 90.3, 99);
+        pEl("div", "bp-name", 102, 20).textContent = hit.def.name;
+        pEl("div", "bp-build-text", 102, 49).textContent = "Cost:";
+        pImg("assets/ui/ico_cash.png", "bp-icon", 156, 47, 32);
+        pEl("div", "bp-build-text", 193, 47).textContent = SPEED_UP_COST;
+        const hurry = pEl("button", "bp-btn bp-hurry", 239.5, 44);
+        hurry.type = "button";
+        hurry.textContent = "Hurry Up?";
+        hurry.title = "Speed up the construction of this building";
+        hurry.onclick = () => speedUp(hit);
+        pImg(art + "bar_back.png", "bp-icon", 112, 74, 110, 16);
+        const clip = pEl("div", "bp-build-clip", 113.5, 75);
+        const fill = document.createElement("img");
+        fill.src = art + "bar_fill.png"; fill.alt = "";
+        clip.appendChild(fill);
+        const percent = pEl("div", "bp-build-percent", 112, 75), left = pEl("div", "bp-build-percent", 112, 92);
+        const seconds = 10;
+        panelTick = () => {
+            if (!hit.constructing) { showBottomPanel(hit); return; }   // finished: the normal panel
+            const rest = construction.remaining(hit), done = 1 - rest / seconds;
+            clip.style.width = 107 * done + "px";
+            percent.textContent = Math.floor(done * 100) + "%";
+            left.textContent = Math.ceil(rest) + "s";
+        };
+        panelTick();
+    }
+
+    async function speedUp(hit) {
+        if (busy) return;
+        if (Number(info.playerInfo.cash) < SPEED_UP_COST) { setStatus("Not enough cash.", true); return; }
+        const id = Number(hit.item[0]), { x, y } = hit;
+        closeBottomPanel();
+        await runCommand("Speeding up " + hit.def.name + "…", [["h5_speed_build", townId]]);
+        const entry = placed.find(p => Number(p.item[0]) === id && p.x === x && p.y === y);
+        if (!entry) return;
+        construction.finish(entry);
+        showBottomPanel(entry);
+    }
+
     function showBottomPanel(hit) {
         if (!panelLayout) return;
         selectedPanelItem = hit;
@@ -1549,6 +1593,7 @@ async function main() {
         bottomPanel.dataset.state = bottomPanelState; bottomPanelContent.replaceChildren();
         const def = hit.def, isUnit = def.type === "u";
         panelTick = null;
+        if (hit.constructing) { showBuildPanel(hit); return; }
         if (isProducer(def)) { showProductionPanel(hit); return; }
         const isResource = !isUnit && Number(def.collect) > 0;
         const kind = isUnit ? "house" : panelKind(contextualPanelAsset(hit));

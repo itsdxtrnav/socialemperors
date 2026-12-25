@@ -101,9 +101,19 @@ export async function createConstructionManager(PIXI, objects, overlay, world, s
             r.ui.mask.clear().rect(-65.5, -9, 132 * done, 16).fill(0xffffff);
         }
     }
+    // Seconds left, and finishing at once (the paid speed-up).
+    function remaining(entry) {
+        const r = active.get(keyOf(entry));
+        return r ? Math.max(0, SECONDS - (performance.now() - r.began) / 1000) : 0;
+    }
+    function finish(entry) {
+        const r = active.get(keyOf(entry));
+        if (r) r.began = -Infinity;
+        update();
+    }
     // Call before the map sprites are destroyed.
     function detach() {
         for (const r of active.values()) { drop(r); r.entry = null; }
     }
-    return { start, attach, detach, update };
+    return { start, attach, detach, update, remaining, finish };
 }

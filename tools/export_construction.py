@@ -84,6 +84,9 @@ def main():
     run("-zoom", "2", "-selectid", "431,434", "-format", "shape:png", "-export", "shape", tmp + "/bar", GAME)
     shutil.copy(tmp + "/bar/431.png", OUT + "/bar_back.png")
     shutil.copy(tmp + "/bar/434.png", OUT + "/bar_fill.png")
+    # EP_Build_MC portrait frame (sprite 266).
+    run("-zoom", "2", "-selectid", "266", "-format", "sprite:png", "-export", "sprite", tmp + "/frame", GAME)
+    shutil.copy(glob.glob(tmp + "/frame/*/1.png")[0], OUT + "/portrait_frame.png")
     run("-selectid", symbols["FinalConstruc1Sound"], "-export", "sound", tmp + "/snd", LIB)
     shutil.copy(glob.glob(tmp + "/snd/*.mp3")[0], os.path.join(ROOT, "client/assets/sfx/construction.mp3"))
     shutil.rmtree(tmp)
