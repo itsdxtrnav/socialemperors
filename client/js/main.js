@@ -7,6 +7,7 @@ import { TILE_W, TILE_H, MAP_SIZE, tileTop, tileCenter, worldToTile, footprintAn
 import { createCombat } from "./combat.js";
 import { findPath, screenSpan, squareTiles } from "./path.js";
 import { createGathering, isResource as isGatherable, isVillager } from "./gather.js";
+import { groupPortraitPosition } from "./group-selection-layout.mjs";
 import { isProducer, isFarm, workersOf, productionState, replantCost, durationText, earnings,
     COLLECT_SECONDS, COLLECT_MULTIPLIER, RESOURCE_NAME } from "./produce.js";
 import { SKIN_COLORS, buildTerrain, planDecor } from "./terrain.js";
@@ -716,9 +717,10 @@ async function main() {
             card.type = "button";
             card.className = "gp-card";
             card.title = card.ariaLabel = unit.def.name;
-            card.style.left = 14 + (i % 15) * 36.8 + "px";
-            card.style.top = 36 + Math.floor(i / 15) * 46 + "px";
-            const img = thumbImage(unit.def, "gp-thumb", 0, 0, 32);
+            const portrait = groupPortraitPosition(i);
+            card.style.left = portrait.left + "px";
+            card.style.top = portrait.top + "px";
+            const img = thumbImage(unit.def, "gp-thumb", 0, 0, 38);
             img.style.position = img.style.left = img.style.top = img.style.width = img.style.height = "";
             const bar = document.createElement("span");
             bar.appendChild(document.createElement("i"));
