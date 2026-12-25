@@ -389,6 +389,11 @@ def disable_console_quickedit():
 
 if __name__ == '__main__':
     disable_console_quickedit()
+    # Keep local development on 127.0.0.1:5050, but make the direct entry point
+    # Render-safe too in case a service uses "python server.py" instead of Gunicorn.
+    bind_port = int(os.environ.get("PORT", port))
+    bind_host = os.environ.get("HOST") or ("0.0.0.0" if os.environ.get("PORT") else host)
+    print(f" [+] Binding server to {bind_host}:{bind_port}...", flush=True)
     try:
         from waitress import serve
     except ImportError:
@@ -397,7 +402,7 @@ if __name__ == '__main__':
         # Waitress keeps connections alive and handles many requests at once, which
         # matters when the game loads hundreds of sprites. Flask's built-in server
         # opens a new connection for every single file.
-        serve(app, host=host, port=port, threads=16, ident="Social Empires")
+        serve(app, host=bind_host, port=bind_port, threads=16, ident="Social Empires")
     else:
         print(" [!] 'waitress' is not installed, using Flask's slower built-in server (pip install waitress).")
-        app.run(host=host, port=port, debug=False, threaded=True)
+        app.run(host=bind_host, port=bind_port, debug=False, threaded=True)
