@@ -19,6 +19,74 @@ const WALK_FPS = 30;                // the original client ran at 30 fps
 const PX_PER_VELOCITY_SECOND = 30;  // IsoUnit.updateMove: `velocity` px per frame at 30 fps
 const statusEl = document.getElementById("status");
 
+let bootScreen, bootProgress, bootDetail;
+function createBootScreen() {
+    if (bootScreen) return;
+    bootScreen = document.createElement("div");
+    bootScreen.id = "boot-loading";
+    Object.assign(bootScreen.style, {
+        position: "fixed", inset: "0", zIndex: "10000", display: "flex",
+        alignItems: "center", justifyContent: "center", padding: "24px",
+        boxSizing: "border-box", background: "radial-gradient(ellipse at center, #83b94a 0%, #477b28 72%, #31551d 100%)",
+        color: "#fff5c7", fontFamily: '"Trebuchet MS", Arial, sans-serif',
+        textAlign: "center", opacity: "1", transition: "opacity 220ms ease"
+    });
+    const panel = document.createElement("div");
+    Object.assign(panel.style, {
+        width: "min(420px, 88vw)", padding: "28px 24px 24px",
+        background: "linear-gradient(#8b5728, #583313)", border: "5px solid #3b2008",
+        borderRadius: "18px", boxShadow: "inset 0 0 0 3px #d6a94d, 0 12px 35px #17240f99"
+    });
+    const title = document.createElement("div");
+    title.textContent = "SOCIAL EMPIRES";
+    Object.assign(title.style, { fontSize: "clamp(23px, 6vw, 34px)", fontWeight: "900", letterSpacing: "1.5px", textShadow: "2px 3px #321b08", marginBottom: "8px" });
+    bootDetail = document.createElement("div");
+    bootDetail.textContent = "Preparing your empire…";
+    Object.assign(bootDetail.style, { fontSize: "14px", minHeight: "22px", opacity: ".95", marginBottom: "16px" });
+    const track = document.createElement("div");
+    Object.assign(track.style, { height: "18px", borderRadius: "12px", overflow: "hidden", background: "#2c1b0b", border: "2px solid #e8c46d", boxShadow: "inset 0 2px 5px #0008" });
+    bootProgress = document.createElement("div");
+    Object.assign(bootProgress.style, { width: "3%", height: "100%", borderRadius: "8px", background: "linear-gradient(#f9e77c, #d99a26)", transition: "width 160ms ease" });
+    track.appendChild(bootProgress);
+    const hint = document.createElement("div");
+    hint.textContent = "Loading essential game assets";
+    Object.assign(hint.style, { marginTop: "12px", fontSize: "11px", letterSpacing: ".4px", opacity: ".75" });
+    panel.append(title, bootDetail, track, hint);
+    bootScreen.appendChild(panel);
+    document.body.appendChild(bootScreen);
+}
+function updateBootScreen(percent, detail) {
+    createBootScreen();
+    bootProgress.style.width = Math.max(3, Math.min(100, percent)) + "%";
+    if (detail) bootDetail.textContent = detail;
+}
+function finishBootScreen() {
+    if (!bootScreen) return;
+    bootProgress.style.width = "100%";
+    bootDetail.textContent = "Empire ready!";
+    const screen = bootScreen;
+    setTimeout(() => {
+        screen.style.opacity = "0";
+        setTimeout(() => { screen.remove(); if (bootScreen === screen) bootScreen = null; }, 240);
+    }, 180);
+}
+function failBootScreen(error) {
+    createBootScreen();
+    bootDetail.textContent = "Could not finish loading: " + (error?.message || "Unknown error");
+    bootProgress.style.width = "100%";
+    bootProgress.style.background = "linear-gradient(#f7b08b, #b83b25)";
+    const retry = document.createElement("button");
+    retry.type = "button";
+    retry.textContent = "RETRY";
+    Object.assign(retry.style, {
+        marginTop: "18px", padding: "10px 26px", border: "2px solid #f2d27b",
+        borderRadius: "9px", background: "linear-gradient(#f5d45f, #bd7a1c)",
+        color: "#3b2008", fontWeight: "900", fontSize: "14px", cursor: "pointer"
+    });
+    retry.onclick = () => window.location.reload();
+    bootScreen.querySelector("div").appendChild(retry);
+}
+
 let statusTimer = 0;
 function setStatus(text, isError = false) {
     statusEl.textContent = text;
@@ -30,14 +98,18 @@ function setStatus(text, isError = false) {
 }
 
 async function main() {
+    createBootScreen();
+    updateBootScreen(5, "Connecting to your empire…");
     setStatus("Loading…");
     const session = await api.loadSession();
+    updateBootScreen(15, "Loading game data…");
     const [config, info, manifest] = await Promise.all([
         api.getGameConfig(),
         api.getPlayerInfo(),
         fetch(SPRITES + "manifest.json").then(r => (r.ok ? r.json() : {})).catch(() => ({})),
     ]);
 
+    updateBootScreen(25, "Preparing the world…");
     const itemDefs = new Map(config.items.map(i => [Number(i.id), i]));
     const questId = questIdFromUrl();
     const island = questId ? await loadQuest(questId, { api, info, itemDefs }) : null;
@@ -85,10 +157,12 @@ async function main() {
     combatLayer.sortableChildren = true;
     world.addChild(ground, ambient, footprints, selectRings, objects, combatLayer, selectionOverlay);
 
+    updateBootScreen(30, island ? "Preparing the quest island…" : "Building the island…");
     if (!island) drawGround(ground);
     else world.addChildAt(await buildQuestTerrain(island.def), 0);
     // The original land blocks plus soft ground variation. Falls back to the flat diamond.
     const terrain = island ? null : await buildTerrain(Number(map.skin) || 0, map.expansions);
+    updateBootScreen(40, "Loading buildings and unit sprites…");
     if (terrain) {
         world.addChildAt(terrain.land, 0);
         // The dirt patches and the scattered flowers/stones are no longer drawn (removed on request).
@@ -257,7 +331,15 @@ async function main() {
     }
 
     setStatus("Drawing village…");
-    await Promise.all(map.items.map(addItem));
+    let bootItemsDone = 0;
+    const bootItemsTotal = Math.max(1, map.items.length);
+    await Promise.all(map.items.map(async item => {
+        await addItem(item);
+        bootItemsDone++;
+        updateBootScreen(40 + (50 * bootItemsDone / bootItemsTotal),
+            "Loading empire sprites… " + bootItemsDone + " / " + map.items.length);
+    }));
+    updateBootScreen(93, "Starting unit systems…");
     updateAmbient();
     setStatus("");
     const combat = createCombat({
@@ -2362,5 +2444,6 @@ function placeholder(def, x, y, w, h, isUnit, offsetX = 0, offsetY = 0) {
 
 main().catch(err => {
     console.error(err);
+    failBootScreen(err);
     setStatus("Could not load the game: " + err.message, true);
 });
