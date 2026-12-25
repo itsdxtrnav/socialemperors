@@ -521,8 +521,22 @@ def main():
                 entry = None
                 err = f"unexpected exporter error: {type(exc).__name__}: {exc}"
             if entry is not None and args.anims:
-                manifest[name]["anims"] = entry
+                # A targeted --anim-labels export must merge into the manifest;
+                # replacing the whole map would silently discard the villager's
+                # other original actions (attack, death, extinguish).
+                if only_labels:
+                    existing = manifest[name].setdefault("anims", {})
+                    existing.update(entry)
+                else:
+                    manifest[name]["anims"] = entry
             elif entry and args.walk:
+                # The exporter discovers frame bounds but not the idle/rest frame.
+                # Keep the source-derived rest index for each facing.
+                previous = manifest[name].get("walk", {})
+                for facing, values in entry.items():
+                    rest = previous.get(facing, {}).get("rest")
+                    if rest is not None:
+                        values["rest"] = rest
                 manifest[name]["walk"] = entry
             elif entry:
                 # A re-export of the idle frames must not drop walk cycles / animations exported earlier.
