@@ -6,6 +6,7 @@ on:
     paths:
       - "client/**"
       - "server.py"
+      - "command.py"
       - "tests/e2e/**"
       - ".github/workflows/live-html5-smoke.yml"
   workflow_dispatch:
@@ -19,6 +20,13 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - name: Check backend and client source syntax
+        run: |
+          python -m py_compile command.py
+          node --check --input-type=module < client/js/main.js
+          node --check --input-type=module < client/js/construction.js
+          node --check --input-type=module < client/js/produce.js
+          node --check --input-type=module < client/js/world-menu.js
       - uses: actions/setup-node@v4
         with:
           node-version: 20
