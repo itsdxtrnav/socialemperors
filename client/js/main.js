@@ -11,6 +11,7 @@ import { groupPortraitPosition } from "./group-selection-layout.mjs";
 import { isProducer, isFarm, workersOf, productionState, replantCost, durationText, earnings,
     COLLECT_SECONDS, COLLECT_MULTIPLIER, RESOURCE_NAME } from "./produce.js";
 import { SKIN_COLORS, buildTerrain, planDecor } from "./terrain.js";
+import { playConstructionAnimation } from "./construction.js";
 
 const SPRITES = "assets/sprites/";
 const UNIT_IDLE_FRAME = 5;
@@ -818,8 +819,14 @@ async function main() {
                 setStatus("That space is occupied. Choose an empty area.", true);
                 return;
             }
-            await runCommand("Buying " + buildChoice.name + "…", [["buy", Number(buildChoice.id), x, y, 0, townId, 0, 1, buildChoice.type]]);
-            sfx("build");
+            const buildingId = Number(buildChoice.id);
+            const buildingName = buildChoice.name;
+            await runCommand("Buying " + buildingName + "…", [["buy", buildingId, x, y, 0, townId, 0, 1, buildChoice.type]]);
+            const built = placed.find(p => Number(p.item[0]) === buildingId && p.x === x && p.y === y);
+            if (built) {
+                sfx("build");
+                playConstructionAnimation(PIXI, app, selectionOverlay, built);
+            }
             return;
         }
 
