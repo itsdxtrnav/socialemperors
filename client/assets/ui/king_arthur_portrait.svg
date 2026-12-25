@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 180">
+<defs>
+ <linearGradient id="cape" x2="0" y2="1"><stop stop-color="#b52d24"/><stop offset="1" stop-color="#721b20"/></linearGradient>
+ <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#fff08b"/><stop offset="1" stop-color="#d58a18"/></linearGradient>
+ <linearGradient id="steel" x2="0" y2="1"><stop stop-color="#f5f4e9"/><stop offset="1" stop-color="#9da5a8"/></linearGradient>
+</defs>
+<ellipse cx="80" cy="169" rx="49" ry="7" fill="#40220f" opacity=".28"/>
+<path d="M35 157 Q38 112 55 103 L105 103 Q124 116 126 157 L112 166 H48Z" fill="url(#cape)" stroke="#552016" stroke-width="4"/>
+<path d="M51 112 L80 130 109 112 120 160 40 160Z" fill="url(#steel)" stroke="#656b6d" stroke-width="4"/>
+<path d="M67 125 L80 138 93 125 88 163 H72Z" fill="#d7a52c" stroke="#815116" stroke-width="2"/>
+<path d="M53 54 Q52 25 80 23 Q109 24 108 57 L103 94 Q95 116 80 118 Q64 115 56 94Z" fill="#f2bd83" stroke="#75452c" stroke-width="3"/>
+<path d="M54 64 Q43 68 48 86 Q52 95 59 89 M106 64 Q117 68 112 86 Q108 95 101 89" fill="#efb47b" stroke="#75452c" stroke-width="3"/>
+<path d="M57 76 Q64 68 74 76 M86 76 Q96 68 103 76" fill="none" stroke="#34251c" stroke-width="5" stroke-linecap="round"/>
+<ellipse cx="66" cy="82" rx="5" ry="7" fill="#fff"/><ellipse cx="94" cy="82" rx="5" ry="7" fill="#fff"/>
+<circle cx="67" cy="83" r="3.5" fill="#252321"/><circle cx="93" cy="83" r="3.5" fill="#252321"/>
+<path d="M78 82 L73 96 Q80 100 86 96" fill="#d99462" stroke="#75452c" stroke-width="2"/>
+<path d="M57 98 Q80 110 103 98 Q99 126 80 129 Q61 125 57 98Z" fill="#eee4ce" stroke="#8d6d4d" stroke-width="3"/>
+<path d="M60 103 Q80 115 100 103 M64 112 Q80 121 96 112" fill="none" stroke="#a18b70" stroke-width="3"/>
+<path d="M50 58 L47 35 62 43 80 17 97 43 113 35 110 59 Q80 48 50 58Z" fill="url(#gold)" stroke="#754515" stroke-width="4"/>
+<path d="M47 56 Q80 45 113 56 L109 66 Q80 58 51 66Z" fill="#d6d4c8" stroke="#754515" stroke-width="3"/>
+<path d="M80 18 L85 34 80 42 75 34Z" fill="#fff0a0" stroke="#9b5b13" stroke-width="2"/>
+<circle cx="61" cy="52" r="5" fill="#4dbb83" stroke="#9b5b13" stroke-width="2"/><circle cx="99" cy="52" r="5" fill="#4dbb83" stroke="#9b5b13" stroke-width="2"/>
+<path d="M25 150 Q18 126 34 114 L49 121 44 161Z M135 150 Q142 126 126 114 L111 121 116 161Z" fill="url(#steel)" stroke="#656b6d" stroke-width="4"/>
+<path d="M30 145 L47 138 M130 145 L113 138" stroke="#fff" stroke-width="4" opacity=".7"/>
+</svg>
