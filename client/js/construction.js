@@ -1,56 +1,99 @@
-// Short, presentation-only construction animation for a successfully saved building.
-// The server currently saves bought buildings as finished items; this is not a persistent queue.
+// Persistent construction presentation. Server metadata is stored at item[8]. The
+// original Flash config has no build-time field, so duration is the documented HTML5
+// revival rule calculated by the server. This manager survives page refresh because it
+// rebuilds its timer from the saved start timestamp.
 import { footprintPolygon, footX, footY } from "./iso.js";
 
-export function playConstructionAnimation(PIXI, app, layer, entry) {
-    if (!entry || entry.def?.type !== "b") return;
-    const graphics = new PIXI.Graphics();
-    graphics.zIndex = 100000 + (footX(entry) + footY(entry)) * 10;
-    layer.addChild(graphics);
-    const points = footprintPolygon(footX(entry), footY(entry), entry.w, entry.h);
-    const corners = [];
-    for (let i = 0; i < points.length; i += 2) corners.push({ x: points[i], y: points[i + 1] });
-    const center = {
-        x: corners.reduce((sum, p) => sum + p.x, 0) / corners.length,
-        y: corners.reduce((sum, p) => sum + p.y, 0) / corners.length,
-    };
-    const started = performance.now();
-    const duration = 1750;
-    let finished = false;
-    const tick = () => {
-        if (finished) return;
-        const elapsed = performance.now() - started;
-        const t = Math.min(1, elapsed / duration);
-        const pulse = 0.55 + Math.sin(elapsed / 85) * 0.18;
-        graphics.clear();
-        graphics.poly(points).stroke({ color: 0xf4d28a, width: 4, alpha: pulse });
-        for (const p of corners) {
-            graphics.moveTo(p.x, p.y - 4).lineTo(p.x, p.y - 68 * (1 - t * 0.25))
-                .stroke({ color: 0x8b5427, width: 5, alpha: 0.9 * (1 - t * 0.35) });
+const remainingText = seconds => {
+    const s = Math.max(0, Math.ceil(seconds));
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+    if (h) return `${h}h ${m}m`;
+    if (m) return `${m}m ${r}s`;
+    return `${r}s`;
+};
+
+export function createConstructionManager(PIXI, layer) {
+    const active = new Map();
+    function destroy(record) {
+        layer.removeChild(record.graphics, record.label);
+        record.graphics.destroy();
+        record.label.destroy();
+    }
+    function track(entry) {
+        const meta = entry?.item?.[8]?.construction;
+        if (entry?.def?.type !== "b" || !meta) return;
+        const started = Number(meta.started_at), duration = Number(meta.duration);
+        if (!Number.isFinite(started) || !Number.isFinite(duration) || duration <= 0) return;
+        if (Date.now() / 1000 >= started + duration) return;
+        const points = footprintPolygon(footX(entry), footY(entry), entry.w, entry.h);
+        const corners = [];
+        for (let i = 0; i < points.length; i += 2) corners.push({ x: points[i], y: points[i + 1] });
+        const center = {
+            x: corners.reduce((sum, p) => sum + p.x, 0) / corners.length,
+            y: corners.reduce((sum, p) => sum + p.y, 0) / corners.length,
+        };
+        const graphics = new PIXI.Graphics();
+        graphics.zIndex = (footX(entry) + footY(entry)) * 10 + entry.w + entry.h + 20;
+        const label = new PIXI.Text({ text: "", style: {
+            fontFamily: "Arial", fontSize: 13, fontWeight: "bold", fill: 0xffffff,
+            stroke: { color: 0x352313, width: 4 }, align: "center",
+        }});
+        label.anchor.set(0.5);
+        label.zIndex = graphics.zIndex + 1;
+        layer.addChild(graphics, label);
+        active.set(entry, { entry, started, duration, points, corners, center, graphics, label, lastSecond: -1 });
+    }
+    function update() {
+        const now = Date.now() / 1000;
+        for (const [entry, r] of active) {
+            const elapsed = Math.max(0, now - r.started);
+            const progress = Math.max(0, Math.min(1, elapsed / r.duration));
+            const left = Math.max(0, r.started + r.duration - now);
+            const second = Math.ceil(left);
+            if (second !== r.lastSecond) {
+                r.lastSecond = second;
+                r.label.text = "Building " + remainingText(left);
+            }
+            r.label.position.set(r.center.x, Math.min(...r.corners.map(p => p.y)) - 76);
+            const pulse = 0.62 + Math.sin(now * 5) * 0.12;
+            r.graphics.clear();
+            r.graphics.poly(r.points).stroke({ color: 0xe9c47b, width: 3, alpha: pulse });
+            const top = r.corners[0], right = r.corners[1], bottom = r.corners[2], leftCorner = r.corners[3];
+            const height = 62;
+            for (const p of r.corners) {
+                r.graphics.moveTo(p.x, p.y).lineTo(p.x, p.y - height)
+                    .stroke({ color: 0x80502b, width: 5, alpha: 0.85 });
+                r.graphics.moveTo(p.x - 5, p.y - height).lineTo(p.x + 5, p.y - height)
+                    .stroke({ color: 0xd1a064, width: 3, alpha: 0.9 });
+            }
+            for (let n = 0; n < 3; n++) {
+                const fraction = (n + 1) / 4;
+                const yLift = height * (1 - progress * 0.45);
+                const a = { x: top.x + (leftCorner.x - top.x) * fraction, y: top.y + (leftCorner.y - top.y) * fraction - yLift };
+                const b = { x: top.x + (right.x - top.x) * fraction, y: top.y + (right.y - top.y) * fraction - yLift };
+                r.graphics.moveTo(a.x, a.y).lineTo(b.x, b.y)
+                    .stroke({ color: 0xb77b3e, width: 3, alpha: 0.75 });
+            }
+            const barWidth = Math.max(46, entry.w * 20);
+            const bx = r.center.x - barWidth / 2, by = r.label.y + 11;
+            r.graphics.roundRect(bx, by, barWidth, 5, 2).fill({ color: 0x2c2118, alpha: 0.85 });
+            r.graphics.roundRect(bx, by, barWidth * progress, 5, 2).fill({ color: 0xe8c16e, alpha: 0.95 });
+            // Small animated dust puffs at the active scaffold corners.
+            for (let i = 0; i < 4; i++) {
+                const phase = (now * 1.4 + i * 0.25) % 1;
+                const p = r.corners[i];
+                r.graphics.circle(p.x + Math.sin(now * 3 + i) * 8, p.y - phase * 30, 2 + phase * 3)
+                    .fill({ color: 0xd6b17c, alpha: (1 - phase) * 0.5 });
+            }
+            if (left <= 0) {
+                destroy(r);
+                active.delete(entry);
+            }
         }
-        const top = corners[0], right = corners[1], bottom = corners[2], left = corners[3];
-        for (const fraction of [0.28, 0.58, 0.86]) {
-            const a = { x: top.x + (left.x - top.x) * fraction, y: top.y + (left.y - top.y) * fraction - 34 };
-            const b = { x: top.x + (right.x - top.x) * fraction, y: top.y + (right.y - top.y) * fraction - 34 };
-            graphics.moveTo(a.x, a.y).lineTo(b.x, b.y).stroke({ color: 0xc18a48, width: 3, alpha: 0.8 * (1 - t * 0.4) });
-        }
-        for (let i = 0; i < 7; i++) {
-            const phase = (elapsed / 210 + i / 7) % 1;
-            const angle = i * Math.PI * 2 / 7;
-            const radius = 24 + phase * 52;
-            const x = center.x + Math.cos(angle) * radius;
-            const y = center.y + Math.sin(angle) * radius * 0.48 - phase * 22;
-            graphics.circle(x, y, 3 + phase * 5).fill({ color: 0xd9b77b, alpha: (1 - phase) * 0.55 });
-        }
-        graphics.circle(center.x, center.y - 8, 8 + Math.sin(elapsed / 70) * 2)
-            .stroke({ color: 0xffe7ad, width: 2, alpha: (1 - t) * 0.8 });
-        if (t >= 1) {
-            finished = true;
-            app.ticker.remove(tick);
-            layer.removeChild(graphics);
-            graphics.destroy();
-        }
-    };
-    app.ticker.add(tick);
-    tick();
+    }
+    function clear() {
+        for (const record of active.values()) destroy(record);
+        active.clear();
+    }
+    return { track, update, clear };
 }
