@@ -48,6 +48,13 @@ app = Flask(__name__, template_folder=TEMPLATES_DIR)
 # Configure a session secret at app creation so browser sessions work in production.
 app.secret_key = os.environ.get("SECRET_KEY", "social-empires-local-development-key")
 
+
+@app.route("/healthz", methods=["GET"])
+def health_check():
+    """Lightweight Render liveness/readiness check; does not touch player saves."""
+    return {"status": "ok"}, 200
+
+
 print (" [+] Configuring server routes...")
 
 ##########
