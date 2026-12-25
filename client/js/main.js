@@ -2319,8 +2319,8 @@ async function main() {
 
     app.renderer.on("resize", applyView);
     await gathering.populate();
-    resumeConstructionBuilders();
     combat.attach(combat.snapshot());   // gives a newly spawned villager its combat state
+    resumeConstructionBuilders();
     gathering.regrow();
     if (island) startIsland();
     function startIsland() {
