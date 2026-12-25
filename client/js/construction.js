@@ -21,7 +21,7 @@ export function createConstructionManager(PIXI, layer) {
         record.label.destroy();
     }
     function track(entry) {
-        const meta = entry?.item?.[8]?.construction;
+        const meta = entry?.item?.[8]?.construction || entry?.item?.[6]?.construction;
         if (entry?.def?.type !== "b" || !meta) return;
         const started = Number(meta.started_at), duration = Number(meta.duration);
         if (!Number.isFinite(started) || !Number.isFinite(duration) || duration <= 0) return;

@@ -82,9 +82,9 @@ def do_command(USERID, cmd, args):
             # HTML5 client only: training soldiers also costs food (the Flash client sends 8 args).
             if len(args) > 8:
                 map["food"] = max(map["food"] - max(int(args[8]), 0), 0)
-        item = [id, x, y, orientation, collected_at_timestamp, level]
-        # HTML5 construction is persisted separately from item[4], which remains the
-        # production-cycle timestamp used by farms, mills and mines.
+        # Reserve the established producer slots at [6] (workers) and [7] (work choice)
+        # before storing construction metadata at [8]. item[4] stays the production timestamp.
+        item = [id, x, y, orientation, collected_at_timestamp, level, [], {}]
         if str(type).lower() in ("b", "building"):
             width = max(1, int(get_attribute_from_item_id(id, "width") or 1))
             height = max(1, int(get_attribute_from_item_id(id, "height") or 1))
@@ -227,11 +227,12 @@ def do_command(USERID, cmd, args):
             workplace.append([])
         if not isinstance(workplace[6], list):
             workplace[6] = []
-        if len(workplace) > 8 and isinstance(workplace[8], dict):
-            construction = workplace[8].get("construction")
-            if construction and timestamp_now() < int(construction.get("started_at", 0)) + int(construction.get("duration", 0)):
-                print("Push rejected: building is still under construction.")
-                return
+        construction_data = (workplace[8].get("construction") if len(workplace) > 8 and isinstance(workplace[8], dict) else None)
+        if not construction_data and len(workplace) > 6 and isinstance(workplace[6], dict):
+            construction_data = workplace[6].get("construction")  # compatibility with the earlier HTML5 save layout
+        if construction_data and timestamp_now() < int(construction_data.get("started_at", 0)) + int(construction_data.get("duration", 0)):
+            print("Push rejected: building is still under construction.")
+            return
         if len(workplace[6]) >= capacity:
             print("Push rejected: workplace is at capacity.")
             return
@@ -637,9 +638,9 @@ def building_state(building):
     return building[6], building[7]
 
 def under_construction(building):
-    if len(building) <= 8 or not isinstance(building[8], dict):
-        return False
-    data = building[8].get("construction")
+    data = building[8].get("construction") if len(building) > 8 and isinstance(building[8], dict) else None
+    if not data and len(building) > 6 and isinstance(building[6], dict):
+        data = building[6].get("construction")  # compatibility with the earlier HTML5 save layout
     return bool(data and timestamp_now() < int(data.get("started_at", 0)) + int(data.get("duration", 0)))
 
 def stop_work(building):

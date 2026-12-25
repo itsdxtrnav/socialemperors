@@ -23,7 +23,7 @@ export function productionState(entry, variableIds, now = Date.now() / 1000) {
     const def = entry.def, workers = workersOf(entry).length;
     const variable = variableIds.has(num(entry.item[0]));
     const choice = variable ? num(entry.item[7]?.cp) : 0;
-    const construction = entry.item[8]?.construction;
+    const construction = entry.item[8]?.construction || entry.item[6]?.construction;
     const underConstruction = !!construction && now < Number(construction.started_at) + Number(construction.duration);
     const working = !underConstruction && workers > 0 && (!variable || choice > 0);
     const duration = variable ? COLLECT_SECONDS[choice - 1] || 0 : num(def.activation);

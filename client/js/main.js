@@ -2159,7 +2159,7 @@ async function main() {
     }
 
     async function animateConstructionBuilder(building) {
-        const meta = building?.item?.[8]?.construction;
+        const meta = building?.item?.[8]?.construction || building?.item?.[6]?.construction;
         if (!meta || building.def?.type !== "b") return;
         const endAt = Number(meta.started_at) + Number(meta.duration);
         if (!Number.isFinite(endAt) || Date.now() / 1000 >= endAt) return;
