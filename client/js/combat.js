@@ -44,8 +44,15 @@ export function createCombat(ctx) {
     let clock = 0;
 
     // ---- team and stats --------------------------------------------------------
-    const isCombatant = p => p?.def?.type === "u" && num(p.def.attack) > 0 && num(p.def.life) > 0;
-    const isEnemy = p => isCombatant(p) && Boolean(p.def.race) && p.def.race !== playerRace;
+    // Quest maps mark sides explicitly (p.foe, p.mine); their buildings can be attacked too.
+    const isCombatant = p => {
+        if (!p?.def || num(p.def.life) <= 0) return false;
+        if (p.foe) return true;
+        return p.def.type === "u" && num(p.def.attack) > 0;
+    };
+    const isEnemy = p => p?.foe || p?.mine ? Boolean(p.foe) && isCombatant(p)
+        : isCombatant(p) && Boolean(p.def.race) && p.def.race !== playerRace;
+    const radius = p => p.c?.building ? (Math.max(p.w, p.h) - 1) / 2 : 0;
     const isAlive = p => p && p.c && !p.c.dead;
     const range = p => Math.max(1, num(p.def.attack_range));
     const pos = p => ({ x: p.c.fx, y: p.c.fy });
@@ -79,6 +86,7 @@ export function createCombat(ctx) {
         return null;
     }
     function preload(p) {
+        if (p.def.type !== "u") return;
         const img = p.def.img_name;
         for (let f = 1; f <= 5; f++) {
             frames(img, "walk", null, f);
@@ -91,6 +99,7 @@ export function createCombat(ctx) {
     // ---- drawing a unit pose ---------------------------------------------------------
     function place(p, tex, ax, ay) {
         const s = p.c, c = tileCenter(s.fx, s.fy), n = p.node;
+        if (s.building) return;
         s.drawn = true;
         n.zIndex = (s.fx + s.fy) * 10 + 7;
         if (!(n instanceof PIXI.Sprite)) {
@@ -104,6 +113,7 @@ export function createCombat(ctx) {
     }
     function showRest(p) {
         const s = p.c, img = p.def.img_name, e = manifest[img];
+        if (s.building) { s.redraw = false; return; }
         const w = e?.walk?.[s.facing];
         const list = w && w.rest ? frames(img, "walk", null, s.facing) : null;
         if (list) { s.redraw = false; return place(p, list[w.rest - 1], w.ax, w.ay); }
@@ -130,7 +140,7 @@ export function createCombat(ctx) {
     function blocked(x, y) {
         const tx = Math.round(x), ty = Math.round(y);
         if (tx < 0 || ty < 0 || tx >= ctx.mapSize || ty >= ctx.mapSize) return true;
-        for (const b of obstacles) if (tx >= footX(b) && tx <= b.x && ty >= footY(b) && ty <= b.y) return true;
+        for (const b of obstacles) if (!b.c?.dead && tx >= footX(b) && tx <= b.x && ty >= footY(b) && ty <= b.y) return true;
         return false;
     }
 
@@ -141,6 +151,12 @@ export function createCombat(ctx) {
         const byKey = new Map(saved.map(s => [s.key, s]));
         for (const p of placed.slice()) {
             if (!isCombatant(p)) continue;
+            if (p.def.type !== "u") {
+                p.c = { building: true, fx: p.x - (p.w - 1) / 2, fy: p.y - (p.h - 1) / 2, facing: 5, mirror: false,
+                    target: null, attacking: null, nextAttack: 0, dead: false, deadAt: 0 };
+                p.health = num(p.def.life);
+                continue;
+            }
             const off = { x: p.offsetX || 0, y: p.offsetY || 0 };
             const kept = ctx.getFacing(p);
             p.c = {
@@ -164,7 +180,7 @@ export function createCombat(ctx) {
     function snapshot() {
         // Key by the unit's CURRENT saved tile (it changes when the player moves it), otherwise a stale
         // key could hand one unit another unit's position and health after a refresh.
-        return placed.filter(p => p.c).map(p => ({
+        return placed.filter(p => p.c && !p.c.building).map(p => ({
             key: `${Number(p.item[0])}:${p.x},${p.y}`, health: p.health, fx: p.c.fx, fy: p.c.fy, facing: p.c.facing, mirror: p.c.mirror, dead: p.c.dead,
         })).concat(deadKeys.map(key => ({ key, dead: true })));
     }
@@ -184,10 +200,12 @@ export function createCombat(ctx) {
     function acquire(p) {
         const s = p.c, me = pos(p);
         let best = null, bestD = AGGRO_RANGE;
+        if (num(p.def.attack) <= 0) return;
         for (const q of placed) {
             if (!isAlive(q) || !isCombatant(q) || isEnemy(q) === isEnemy(p)) continue;
             if (s.ignore === q && clock < s.ignoreUntil) continue;
-            const d = Math.hypot(q.c.fx - me.x, q.c.fy - me.y);
+            // Units are picked before buildings.
+            const d = Math.hypot(q.c.fx - me.x, q.c.fy - me.y) - radius(q) + (q.c.building ? AGGRO_RANGE / 2 : 0);
             if (d <= bestD) { best = q; bestD = d; }
         }
         s.target = best;
@@ -207,7 +225,7 @@ export function createCombat(ctx) {
     function strike(p) {
         const s = p.c, t = s.target;
         if (!isAlive(t)) return;
-        const d = Math.hypot(t.c.fx - s.fx, t.c.fy - s.fy);
+        const d = Math.hypot(t.c.fx - s.fx, t.c.fy - s.fy) - radius(t);
         ctx.onStrike?.(range(p) > 1);
         if (range(p) <= 1) {
             if (d <= MELEE_REACH + 0.7) hurt(t, p);
@@ -252,6 +270,7 @@ export function createCombat(ctx) {
     function updateUnit(p, dt) {
         const s = p.c;
         if (s.dead) return updateDead(p);
+        if (s.building) return updateTower(p);
         if (p.moving || p.gathering) {        // the player's walk or harvest order wins
             s.target = null; s.forced = false; s.attacking = null; s.resync = true;
             return;
@@ -286,7 +305,7 @@ export function createCombat(ctx) {
         if (!s.target) { if (!s.drawn) showRest(p); return; }
 
         const me = pos(p), tp = pos(s.target);
-        const dx = tp.x - me.x, dy = tp.y - me.y, dist = Math.hypot(dx, dy);
+        const dx = tp.x - me.x, dy = tp.y - me.y, dist = Math.hypot(dx, dy) - radius(s.target);
         if (dist > CHASE_RANGE && !s.forced) { s.target = null; s.forced = false; return; }
         const reach = range(p) <= 1 ? MELEE_REACH : range(p);
         if (dist <= reach) {
@@ -297,6 +316,7 @@ export function createCombat(ctx) {
         }
         // Walk to the target's tile along the original path (IsoUnit.setMove with objAstar.findPath).
         const goal = `${Math.round(tp.x)},${Math.round(tp.y)}`;
+        if (s.target.c.building && (s.goal !== goal || !s.route)) { s.goal = goal; s.route = routeToBuilding(p, s.target); }
         if (s.goal !== goal || !s.route) {
             s.goal = goal;
             s.route = ctx.findPath(p, me.x, me.y, tp.x, tp.y)?.slice(1) || [];
@@ -331,11 +351,39 @@ export function createCombat(ctx) {
             showRest(p);
         }
     }
+    // Buildings cannot be walked into: head for the closest reachable tile around the footprint.
+    function routeToBuilding(p, b) {
+        const s = p.c, ring = [];
+        for (let x = footX(b) - 1; x <= b.x + 1; x++) for (let y = footY(b) - 1; y <= b.y + 1; y++) {
+            if ((x < footX(b) || x > b.x || y < footY(b) || y > b.y) && !blocked(x, y)) ring.push({ x, y });
+        }
+        ring.sort((a, c) => Math.hypot(a.x - s.fx, a.y - s.fy) - Math.hypot(c.x - s.fx, c.y - s.fy));
+        for (const t of ring.slice(0, 6)) {
+            const route = ctx.findPath(p, s.fx, s.fy, t.x, t.y);
+            if (route) return route.slice(1);
+        }
+        return [];
+    }
+    // Enemy towers stay put and shoot whatever comes into range.
+    function updateTower(p) {
+        const s = p.c;
+        if (num(p.def.attack) <= 0) return;
+        if (s.attacking) {
+            const el = clock - s.attacking.t0;
+            if (!s.attacking.hit && el >= s.attacking.dur * HIT_AT) { s.attacking.hit = true; strike(p); }
+            if (el >= s.attacking.dur) s.attacking = null;
+            return;
+        }
+        const reach = range(p) + radius(p);
+        const inReach = q => isAlive(q) && Math.hypot(q.c.fx - s.fx, q.c.fy - s.fy) <= reach;
+        if (!s.target || !inReach(s.target)) s.target = placed.find(q => q.mine && inReach(q)) || null;
+        if (s.target && clock >= s.nextAttack) startAttack(p);
+    }
     // Units never stand on top of each other: push gently away from anyone closer than 0.6 tile.
     function separate(p) {
         const s = p.c;
         for (const q of placed) {
-            if (q === p || !q.c || q.c.dead || q.moving) continue;
+            if (q === p || !q.c || q.c.dead || q.moving || q.c.building) continue;
             const dx = s.fx - q.c.fx, dy = s.fy - q.c.fy, d = Math.hypot(dx, dy);
             if (d >= 0.6) continue;
             const push = (0.6 - d) * 0.15, ux = d > 0.001 ? dx / d : 1, uy = d > 0.001 ? dy / d : 0;
@@ -348,6 +396,7 @@ export function createCombat(ctx) {
         const w = manifest[img]?.anims?.MUERTE?.[s.facing];
         const list = w ? frames(img, "anim", "MUERTE", s.facing) : null;
         if (list) place(p, list[Math.min(list.length - 1, Math.floor(el * FPS / 1000))], w.ax, w.ay);
+        if (s.building) p.node.tint = 0x777777;
         const fadeAt = (list ? list.length * 1000 / FPS : 0) + DEAD_HOLD_MS;
         if (el > fadeAt) p.node.alpha = Math.max(0, 1 - (el - fadeAt) / DEAD_FADE_MS);
         if (el > fadeAt + DEAD_FADE_MS) {
@@ -365,9 +414,10 @@ export function createCombat(ctx) {
             const c = tileCenter(s.fx, s.fy);
             const max = num(p.def.life);
             if (p.health < max || ctx.isSelected(p)) {
+                const top = s.building ? p.node.height * 0.7 : null;
                 const w = 42, h = 6, x = c.x - w / 2;
                 const ay = manifest[p.def.img_name]?.walk?.[s.facing]?.ay ?? 80;
-                const y = c.y - ay - 12;
+                const y = c.y - (top ?? ay) - 12;
                 const lost = Math.round((w - 2) * (1 - p.health / max));
                 gfx.rect(x - 1, y - 1, w + 2, h + 2).fill(0x000000);
                 gfx.rect(x, y, w, h).fill(0x009933);

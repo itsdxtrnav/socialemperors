@@ -1,6 +1,7 @@
 import * as api from "./api.js";
 import { sfx, initMusic } from "./audio.js";
 import { initSettings } from "./settings.js";
+import { buildQuestTerrain, createQuest, loadQuest, questIdFromUrl } from "./quest.js";
 import { createCamps } from "./camps.js";
 import { TILE_W, TILE_H, MAP_SIZE, tileTop, tileCenter, worldToTile, footprintAnchor, footprintPolygon, footX, footY } from "./iso.js";
 import { createCombat } from "./combat.js";
@@ -36,7 +37,11 @@ async function main() {
     ]);
 
     const itemDefs = new Map(config.items.map(i => [Number(i.id), i]));
-    const map = info.map;
+    const questId = questIdFromUrl();
+    const island = questId ? await loadQuest(questId, { api, info, itemDefs }) : null;
+    if (island) api.setReadOnly(true);
+    let quest = null;
+    const map = island ? island.map : info.map;
     const townId = Number(info.playerInfo.default_map) || 0;
     let buildChoice = null;
     let interactionMode = "inspect";
@@ -50,7 +55,7 @@ async function main() {
     const app = new PIXI.Application();
     await app.init({
         resizeTo: window,
-        background: SKIN_COLORS[Number(map.skin) || 0] ?? SKIN_COLORS[0],
+        background: island ? 0x2e94e6 : SKIN_COLORS[Number(map.skin) || 0] ?? SKIN_COLORS[0],
         antialias: false,
         resolution: Math.min(window.devicePixelRatio || 1, 2),
         autoDensity: true,
@@ -76,9 +81,10 @@ async function main() {
     combatLayer.sortableChildren = true;
     world.addChild(ground, ambient, footprints, selectRings, objects, combatLayer, selectionOverlay);
 
-    drawGround(ground);
+    if (!island) drawGround(ground);
+    else world.addChildAt(await buildQuestTerrain(island.def), 0);
     // The original land blocks plus soft ground variation. Falls back to the flat diamond.
-    const terrain = await buildTerrain(Number(map.skin) || 0, map.expansions);
+    const terrain = island ? null : await buildTerrain(Number(map.skin) || 0, map.expansions);
     if (terrain) {
         world.addChildAt(terrain.land, 0);
         // The dirt patches and the scattered flowers/stones are no longer drawn (removed on request).
@@ -212,7 +218,8 @@ async function main() {
         node.zIndex = (fx + fy) * 10 + (isUnit ? w + h + 5 : w + h);
         objects.addChild(node);
         const camp = (map.h5Camp || []).some(([id, cx, cy]) => id === Number(item[0]) && cx === x && cy === y);
-        placed.push({ item, def, node, x, y, w, h, offsetX: subTile.x, offsetY: subTile.y, camp });
+        placed.push({ item, def, node, x, y, w, h, offsetX: subTile.x, offsetY: subTile.y, camp,
+            foe: island?.foes.has(item), mine: island?.mine.has(item) });
 
         const poly = footprintPolygon(fx, fy, w, h);
         footprints.poly(poly).stroke({ width: 2, color: 0xffffff, alpha: 0.55 });
@@ -258,6 +265,7 @@ async function main() {
         onHealth: p => { if (selectedPanelItem === p) showBottomPanel(p); },
         onStrike: ranged => sfx(ranged ? "archer" : "sword"),
         onDeath: p => {
+            quest?.onDeath(p);
             // Camp soldiers stay dead: the save drops them, like the original's "kill" command.
             if (p.camp) {
                 const i = map.items.indexOf(p.item);
@@ -300,7 +308,7 @@ async function main() {
             box.querySelector("button").onclick = () => { box.hidden = true; focusOn(prize); };
         },
     });
-    app.ticker.add(t => camps.update(t.deltaMS));
+    if (!island) app.ticker.add(t => camps.update(t.deltaMS));
     app.ticker.add(() => syncSelectionOutline());
 
     // ---- Villager harvesting (gather.js) ---------------------------------------
@@ -937,7 +945,14 @@ async function main() {
             if (!gathering.order(selection, hit)) setStatus("Your villagers' work queue is full.", true);
             return;
         }
-        if (hit?.def?.type === "u") {
+        if (island && hit) {
+            if (quest.tap(hit)) return;
+            if (island.neutral.has(hit.item)) {
+                if (selection.length) { const t = tileTargetAt(wx, wy); await moveSelection(t.x, t.y); }
+                return;
+            }
+        }
+        if (hit?.def?.type === "u" || (hit && combat.isEnemy(hit))) {
             // Own units selected + tap an enemy = attack it (original behaviour).
             if (combat.isEnemy(hit)) {
                 gathering.cancel(selection);
@@ -2118,7 +2133,32 @@ async function main() {
     await gathering.populate();
     combat.attach(combat.snapshot());   // gives a newly spawned villager its combat state
     gathering.regrow();
-    window.__se = { combat, gathering, map, refreshVillage, playUnitAnimation, app, world, view, placed, centerOn, missing, animateUnitMove, openFriendsPanel, closeBottomPanel }; // handy for debugging in the console
+    if (island) startIsland();
+    function startIsland() {
+        document.body.classList.add("on-quest");
+        quest = createQuest(island, {
+            itemDefs, placed, api, townId,
+            confirm: (message, yes) => confirmBox(message, yes),
+            focus: p => { const c = tileCenter(p.x, p.y); centerOn(c.x, c.y); },
+            selectArmy: () => setSelection(placed.filter(p => p.mine && combat.isAlive(p))),
+            spawnFoe: async (unit, x, y, stats) => {
+                const def = itemDefs.get(unit);
+                const item = [unit, x, y, 0, 0, 0];
+                island.foes.add(item);
+                map.items.push(item);
+                await addItem(item);
+                const p = placed.find(q => q.item === item);
+                if (!p) return null;
+                p.def = { ...def, ...stats };
+                combat.attach(combat.snapshot());
+                return p;
+            },
+        });
+        quest.start();
+        const c = tileCenter(island.def.start[0], island.def.start[1]);
+        centerOn(c.x, c.y);
+    }
+    window.__se = { quest, island, combat, gathering, map, refreshVillage, playUnitAnimation, app, world, view, placed, centerOn, missing, animateUnitMove, openFriendsPanel, closeBottomPanel }; // handy for debugging in the console
 
     if (missing) console.info(`${missing} item(s) drawn as placeholders (sprite not exported yet — see tools/export_sprites.py)`);
 }

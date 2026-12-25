@@ -41,7 +41,15 @@ let commandQueue = Promise.resolve();
 // Resolves once every command issued so far has reached the server.
 export const settled = () => commandQueue;
 
+// On a quest island nothing but the final result may touch the save.
+let readOnly = false;
+export const setReadOnly = value => { readOnly = value; };
+export const sendQuestResult = result => send([["end_quest", JSON.stringify(result)]]);
 export function sendCommands(commands) {
+    return readOnly ? Promise.resolve({ result: "ok" }) : send(commands);
+}
+
+function send(commands) {
     const payload = {
         ts: Math.floor(Date.now() / 1000),
         first_number: commandCounter,

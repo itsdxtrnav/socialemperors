@@ -1,7 +1,7 @@
 import json
 
 from sessions import session, save_session, state_lock
-from get_game_config import get_game_config, get_level_from_xp, get_name_from_item_id, get_attribute_from_mission_id, get_xp_from_level, get_attribute_from_item_id, get_item_from_subcat_functional
+from get_game_config import game_config, get_game_config, get_level_from_xp, get_name_from_item_id, get_attribute_from_mission_id, get_xp_from_level, get_attribute_from_item_id, get_item_from_subcat_functional
 from constants import Constant
 from camps import camp_command, COMMANDS as CAMP_COMMANDS
 from engine import apply_cost, apply_collect, apply_collect_xp, timestamp_now
@@ -16,6 +16,28 @@ def get_strategy_type(id):
     if id == 10:
         return "Aggressive"
     return "Unknown Strategy"
+
+def end_quest(save, town_id, quest_id, win, difficulty, gold, xp, units):
+    """Rewards, unlocking of the next island, stars and (HTML5 client) the units that did not come back."""
+    town = save["maps"][town_id]
+    town["coins"] += max(0, int(gold))
+    town["xp"] += max(0, int(xp))
+    town["level"] = max(int(town["level"]), get_level_from_xp(town["xp"]))
+    state = save["privateState"]
+    order = game_config()["globals"]["ISLE_ORDER"]
+    if win and quest_id in order:
+        state["unlockedQuestIndex"] = max(order.index(quest_id) + 1, state.get("unlockedQuestIndex", 0))
+        ranks = state["questsRank"] if isinstance(state.get("questsRank"), dict) else {}
+        ranks[quest_id] = max(int(difficulty), ranks.get(quest_id, 0))
+        state["questsRank"] = ranks
+    for unit_id, killed, recovered in units:
+        lost = int(killed) - int(recovered)
+        for item in list(town["items"]):
+            if lost <= 0:
+                break
+            if int(item[0]) == int(unit_id):
+                town["items"].remove(item)
+                lost -= 1
 
 def command(USERID, data):
     timestamp = data["ts"]
@@ -558,15 +580,8 @@ def do_command(USERID, cmd, args):
         activators_left = data["activators_left"] if "activators_left" in data else None
         difficulty = data["difficulty"]
 
-        # Resources
-        save["maps"][town_id]["coins"] += int(gold_gained)
-        save["maps"][town_id]["xp"] += int(xp_gained)
-
-        # Update quests data
-        save["privateState"]["unlockedQuestIndex"] = max(quest_id + 1, save["privateState"]["unlockedQuestIndex"], 0)
-        # save["privateState"]["questsRank"] = TODO 
-        # save["maps"]["questTimes"] [quest_id] = TODO min (... , duration_sec)
-        # save["maps"]["lastQuestTimes"] [quest_id] = TODO min (... , duration_sec)
+        end_quest(save, town_id, str(quest_id), win, difficulty, gold_gained, xp_gained,
+                  units if data.get("client") == "html5" else [])
 
         print(f"Ended quest {quest_id}.")
 

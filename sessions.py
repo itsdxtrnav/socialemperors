@@ -173,6 +173,21 @@ def new_test_village() -> str:
     m["level"] = get_level_from_xp(m["xp"])
     for key in ("coins", "wood", "food", "stone"):
         m[key] = 9999999
+    # Every island open, and an army to take there.
+    village["privateState"]["unlockedQuestIndex"] = 27
+    ax, ay = m["items"][0][1], m["items"][0][2]
+    army = [2020] * 10 + [2052] * 8 + [2010] * 6 + [792] * 4   # paladins, wizards, elves, cyclopes
+    from get_game_config import game_config
+    defs = {int(i["id"]): i for i in game_config()["items"]}
+    used = set()
+    for item in m["items"]:
+        d = defs[int(item[0])]
+        w, h = (1, 1) if d["type"] == "u" else (int(d["width"]), int(d["height"]))
+        used.update((item[1] - x, item[2] - y) for x in range(w) for y in range(h))
+    free = sorted(((x, y) for x in range(ax - 15, ax + 16) for y in range(ay - 15, ay + 16) if (x, y) not in used),
+                  key=lambda t: (max(abs(t[0] - ax), abs(t[1] - ay)), t))
+    for unit, (x, y) in zip(army, free):
+        m["items"].append([unit, x, y, 0, 0, 0])
     save_session(USERID, immediate=True)
     return USERID
 

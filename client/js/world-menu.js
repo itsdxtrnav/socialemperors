@@ -1,3 +1,4 @@
+import * as api from "./api.js";
 const stages = [
   ["Mysterious Isle",148],["Unknown Isle",149],["Undiscovered Isle",182],["Arctic Isle",145],
   ["Emergent Isle",183],["Misty Isle",431],["Dune Isle",432],["Desert Isle",144],
@@ -42,6 +43,11 @@ style.textContent = `
  background:linear-gradient(#f2d18a,#b77b35);clip-path:polygon(0 0,100% 0,100% 76%,50% 100%,0 76%);pointer-events:none}
 .quest-island span{position:absolute;left:12px;right:12px;bottom:17px;min-height:18px;text-align:center;
  color:#3c240c;font:bold 10px Arial,sans-serif;text-shadow:0 1px #fff1b8;pointer-events:none;z-index:1}
+.quest-island.locked{cursor:default}
+.quest-island.locked::after{content:"";position:absolute;left:34px;top:4px;width:79px;height:124px;z-index:1;
+ background:url("assets/ui/world_quest_lock.png") center/100% 100% no-repeat;pointer-events:none}
+.quest-island i{position:absolute;left:0;right:0;top:80px;text-align:center;color:#fff;font:bold 12px Arial,sans-serif;font-style:normal;text-shadow:0 1px 2px #0a2a55;pointer-events:none}
+.quest-island b{position:absolute;left:0;right:0;bottom:38px;z-index:1;text-align:center;color:#ffd83a;font:bold 14px Arial,sans-serif;text-shadow:0 1px 3px #000}
 .quest-island:focus-visible{filter:drop-shadow(0 0 5px #fff27a)}
 #quest-frame-art{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #quest-close,#quest-prev,#quest-next{position:absolute;z-index:4;border:0;padding:0;cursor:pointer;
@@ -94,6 +100,18 @@ overlay.innerHTML = '<div id="quest-frame"><div id="quest-content"><img id="ques
 document.body.append(overlay);
 
 let page = 1;
+let progress = null;
+async function loadProgress() {
+  const session = await api.loadSession();
+  const [config, info, list] = await Promise.all([api.getGameConfig(), api.getPlayerInfo(), fetch("assets/quests.json").then(r => r.json())]);
+  const g = config.globals;
+  progress = {
+    order: list.map(q => q.id), quests: list.map(q => q.id),
+    unlocked: Number(info.privateState.unlockedQuestIndex) || 0, ranks: info.privateState.questsRank || {},
+    level: Number(info.map.level) || 1, minLevels: g.QUESTS_MIN_LEVELS || {}, forever: g.UNLOCKED_FOREVER_QUESTS || [],
+  };
+  return session;
+}
 const frame = overlay.querySelector("#quest-frame");
 const content = overlay.querySelector("#quest-content");
 const mapArt = overlay.querySelector("#quest-map-art");
@@ -119,14 +137,22 @@ function renderPage() {
     marker.style.left = (x - startX) + "px";
     marker.style.top = y + "px";
     marker.setAttribute("aria-label", name);
-    marker.title = name + " — quest progression is not connected yet";
+    // PopupQuestsManager: islands open one after another; two also need a level, the God Isles are always open.
+    const state = progress, quest = state?.order.indexOf(state.quests[index]) ?? -1;
+    const id = state?.quests[index];
+    const minLevel = state?.minLevels[id] || 0;
+    const open = !!state && (state.forever.includes(id) || (quest <= state.unlocked && state.level >= minLevel));
+    marker.title = name;
+    if (!open) marker.classList.add("locked");
     const label = document.createElement("span");
     label.textContent = name;
     marker.append(label);
-    marker.addEventListener("click", () => {
-      // Do not invent unlock states or enter quests until player progression is wired.
-      marker.title = name + " (building " + buildingId + "): quest entry is not connected yet";
-    });
+    const badge = document.createElement("b");
+    badge.textContent = open ? "★".repeat(state.ranks[id] || 0) + "☆".repeat(3 - (state.ranks[id] || 0))
+        : minLevel > (state?.level || 0) ? "Level " + minLevel : "";
+    marker.append(badge);
+    if (open) { const enter = document.createElement("i"); enter.textContent = "Enter now"; marker.append(enter); }
+    marker.addEventListener("click", () => { if (open) location.href = "?quest=" + id; });
     islands.append(marker);
   });
   pageLabel.textContent = page + " / 7";
@@ -153,6 +179,7 @@ questButton.addEventListener("click", () => {
   page = 1;
   renderPage();
   overlay.querySelector("#quest-close").focus();
+  loadProgress().then(renderPage).catch(() => {});
 });
 overlay.querySelector("#quest-close").addEventListener("click", () => { overlay.hidden = true; worldBtn.focus(); });
 previous.addEventListener("click", () => { if (page > 1) { page--; renderPage(); } });
