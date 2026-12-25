@@ -41,10 +41,26 @@
             <span id="hud-pop" title="Population: units / housing"></span>
         </div>
     </div>
-    <aside id="goals-rail" aria-label="Goals">
-        <div class="goal-row"><img src="assets/ui/icon_achievements.png" alt=""><button type="button" disabled>Click here!</button></div>
-        <div class="goal-row"><img src="assets/ui/icon_collections.png" alt=""><button type="button" disabled>Click here!</button></div>
+    <aside id="goals-rail" aria-label="Goals and missions">
+        <button class="goal-row" type="button" data-goal-view="missions" aria-label="Open missions">
+            <img src="assets/ui/icon_missions.png" alt=""><span>Missions</span>
+        </button>
+        <button class="goal-row" type="button" data-goal-view="achievements" aria-label="Open achievements">
+            <img src="assets/ui/icon_achievements.png" alt=""><span>Achievements</span>
+        </button>
+        <button class="goal-row" type="button" data-goal-view="collections" aria-label="Open collections">
+            <img src="assets/ui/icon_collections.png" alt=""><span>Collections</span>
+        </button>
     </aside>
+    <section id="goals-window" hidden aria-live="polite" aria-label="Missions and goals">
+        <header><img src="assets/sprites/caballorey/5.png" alt="King Arthur"><div><strong id="goals-window-title">King Arthur's Missions</strong><small>Follow the goals to grow your empire.</small></div><button id="goals-window-close" type="button" aria-label="Close">×</button></header>
+        <nav aria-label="Goal categories">
+            <button type="button" data-goal-tab="missions" class="active">Missions</button>
+            <button type="button" data-goal-tab="achievements">Achievements</button>
+            <button type="button" data-goal-tab="collections">Collections</button>
+        </nav>
+        <div id="goals-window-body"></div>
+    </section>
     <img id="daily-reward" src="assets/ui/daily_bonus.png" alt="Daily reward">
     <div id="zoombar" hidden title="Zoom">
         <button type="button" id="zoom-in" aria-label="Zoom in"></button>
@@ -101,5 +117,6 @@
     <div id="quest-bar" hidden><span></span><button id="quest-army" type="button">Select army</button><button id="quest-retreat" type="button">Retreat</button></div>
 <div id="quest-result" hidden><div><h2></h2><p></p><button type="button"></button></div></div>
 <script type="module" src="js/world-menu.js"></script>
+<script type="module" src="js/missions-ui.js"></script>
 </body>
 </html>
