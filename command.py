@@ -82,7 +82,18 @@ def do_command(USERID, cmd, args):
             # HTML5 client only: training soldiers also costs food (the Flash client sends 8 args).
             if len(args) > 8:
                 map["food"] = max(map["food"] - max(int(args[8]), 0), 0)
-        map["items"] += [[id, x, y, orientation, collected_at_timestamp, level]]
+        item = [id, x, y, orientation, collected_at_timestamp, level]
+        # HTML5 construction is persisted separately from item[4], which remains the
+        # production-cycle timestamp used by farms, mills and mines.
+        if str(type).lower() in ("b", "building"):
+            width = max(1, int(get_attribute_from_item_id(id, "width") or 1))
+            height = max(1, int(get_attribute_from_item_id(id, "height") or 1))
+            cost = max(0, int(get_attribute_from_item_id(id, "cost") or 0))
+            # Revival rule (the original item config has no build-duration field):
+            # 30s base + 20s per footprint tile + 1s per 100 resource cost, capped at 30m.
+            duration = min(1800, max(30, 30 + width * height * 20 + cost // 100))
+            item.append({"construction": {"started_at": collected_at_timestamp, "duration": duration}})
+        map["items"].append(item)
     
     elif cmd == Constant.CMD_COMPLETE_TUTORIAL:
         tutorial_step = args[0]
