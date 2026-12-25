@@ -65,6 +65,22 @@ function finishBootScreen() {
         setTimeout(() => { screen.remove(); if (bootScreen === screen) bootScreen = null; }, 240);
     }, 180);
 }
+function failBootScreen(error) {
+    createBootScreen();
+    bootDetail.textContent = "Could not finish loading: " + (error?.message || "Unknown error");
+    bootProgress.style.width = "100%";
+    bootProgress.style.background = "linear-gradient(#f7b08b, #b83b25)";
+    const retry = document.createElement("button");
+    retry.type = "button";
+    retry.textContent = "RETRY";
+    Object.assign(retry.style, {
+        marginTop: "18px", padding: "10px 26px", border: "2px solid #f2d27b",
+        borderRadius: "9px", background: "linear-gradient(#f5d45f, #bd7a1c)",
+        color: "#3b2008", fontWeight: "900", fontSize: "14px", cursor: "pointer"
+    });
+    retry.onclick = () => window.location.reload();
+    bootScreen.querySelector("div").appendChild(retry);
+}
 
 let statusTimer = 0;
 function setStatus(text, isError = false) {
@@ -2276,5 +2292,6 @@ function placeholder(def, x, y, w, h, isUnit, offsetX = 0, offsetY = 0) {
 
 main().catch(err => {
     console.error(err);
+    failBootScreen(err);
     setStatus("Could not load the game: " + err.message, true);
 });
