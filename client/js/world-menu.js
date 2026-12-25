@@ -44,8 +44,8 @@ style.textContent = `
 .quest-island span{position:absolute;left:12px;right:12px;bottom:17px;min-height:18px;text-align:center;
  color:#3c240c;font:bold 10px Arial,sans-serif;text-shadow:0 1px #fff1b8;pointer-events:none;z-index:1}
 .quest-island.locked{cursor:default}
-.quest-island.locked::after{content:"";position:absolute;left:34px;top:4px;width:79px;height:124px;z-index:1;
- background:url("assets/ui/world_quest_lock.png") center/100% 100% no-repeat;pointer-events:none}
+.quest-island.level-locked::after{content:"";position:absolute;left:34px;top:4px;width:79px;height:124px;z-index:1;
+ background:url("assets/ui/world_quest_level_lock.png") center/100% 100% no-repeat;pointer-events:none}
 .quest-island i{position:absolute;left:0;right:0;top:80px;text-align:center;color:#fff;font:bold 12px Arial,sans-serif;font-style:normal;text-shadow:0 1px 2px #0a2a55;pointer-events:none}
 .quest-island b{position:absolute;left:0;right:0;bottom:38px;z-index:1;text-align:center;color:#ffd83a;font:bold 14px Arial,sans-serif;text-shadow:0 1px 3px #000}
 .quest-island:focus-visible{filter:drop-shadow(0 0 5px #fff27a)}
@@ -108,7 +108,7 @@ async function loadProgress() {
   progress = {
     order: list.map(q => q.id), quests: list.map(q => q.id),
     unlocked: Number(info.privateState.unlockedQuestIndex) || 0, ranks: info.privateState.questsRank || {},
-    level: Number(info.map.level) || 1, minLevels: g.QUESTS_MIN_LEVELS || {}, forever: g.UNLOCKED_FOREVER_QUESTS || [],
+    level: Number(info.map?.level ?? info.playerInfo?.level) || 1, minLevels: g.QUESTS_MIN_LEVELS || {}, forever: g.UNLOCKED_FOREVER_QUESTS || [],
   };
   return session;
 }
@@ -141,15 +141,18 @@ function renderPage() {
     const state = progress, quest = state?.order.indexOf(state.quests[index]) ?? -1;
     const id = state?.quests[index];
     const minLevel = state?.minLevels[id] || 0;
-    const open = !!state && (state.forever.includes(id) || (quest <= state.unlocked && state.level >= minLevel));
-    marker.title = name;
+    const levelLocked = minLevel > state.level;
+    const progressionLocked = quest > state.unlocked && !state.forever.includes(id);
+    const open = !!state && !levelLocked && !progressionLocked;
+    marker.title = levelLocked ? `${name} · Requires level ${minLevel}` : name;
+    if (levelLocked) marker.classList.add("level-locked");
     if (!open) marker.classList.add("locked");
     const label = document.createElement("span");
     label.textContent = name;
     marker.append(label);
     const badge = document.createElement("b");
     badge.textContent = open ? "★".repeat(state.ranks[id] || 0) + "☆".repeat(3 - (state.ranks[id] || 0))
-        : minLevel > (state?.level || 0) ? "Level " + minLevel : "";
+        : levelLocked ? "Level " + minLevel : "";
     marker.append(badge);
     if (open) { const enter = document.createElement("i"); enter.textContent = "Enter now"; marker.append(enter); }
     marker.addEventListener("click", () => { if (open) location.href = "?quest=" + id; });
