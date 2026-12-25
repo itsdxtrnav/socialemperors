@@ -68,6 +68,7 @@ export async function loadQuest(id, { api, info, itemDefs }) {
     // The army: everything that fights in the home village, plus the island's free units still owed.
     for (const item of home.items) {
         const d = itemDefs.get(Number(item[0]));
+        if (d?.race && d.race !== home.race) continue;   // enemy camp soldiers standing in the village
         if (d?.type === "u" && num(d.attack) > 0 && !STAY_HOME.has(Number(d.subcat_functional))) add(Number(item[0]), def.start, mine);
     }
     for (const [unit, count] of free) for (let n = 0; n < count; n++) add(unit, def.start, mine);

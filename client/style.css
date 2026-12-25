@@ -425,8 +425,8 @@ button, a { font-family: inherit; -webkit-tap-highlight-color: transparent; }
 .wt-select { width: 100%; max-width: 150px; min-height: 34px; border: 2px solid #0f5c22; border-radius: 17px; background: linear-gradient(#3fa34d, #1d7a34); color: #fff; font-weight: 700; cursor: pointer; }
 
 /* Quest island: a small bar instead of the village dock. */
-body.on-quest :is(#bottom-ui-lane, #camp-timer, #camp-alert, #goals-rail, #daily-reward, #hud-shield, #hud-pop, #hud-addcash) { display: none !important; }
-#quest-bar { position: fixed; z-index: 40; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; gap: 8px;
+body.on-quest :is(#bottom-dock-base, #friends-panel, #btn-build, #btn-darts, #btn-world, #btn-gift, #camp-timer, #camp-alert, #goals-rail, #daily-reward, #hud-shield, #hud-pop, #hud-addcash) { display: none !important; }
+#quest-bar { position: fixed; z-index: 40; left: 50%; top: 100px; transform: translateX(-50%); display: flex; gap: 8px;
   align-items: center; flex-wrap: wrap; justify-content: center; width: max-content; max-width: calc(100vw - 16px); }
 #quest-bar[hidden], #quest-result[hidden] { display: none; }
 #quest-bar span, #quest-bar button, #quest-result button { font: bold 14px Arial, sans-serif; color: #fff; text-shadow: 0 1px 3px #000; }
@@ -437,3 +437,12 @@ body.on-quest :is(#bottom-ui-lane, #camp-timer, #camp-alert, #goals-rail, #daily
 #quest-result div { background: #f2d99a; border: 4px solid #8a5a24; border-radius: 12px; padding: 18px 28px; text-align: center; color: #3c240c; font-family: Arial, sans-serif; }
 #quest-result h2 { margin: 0 0 8px; }
 #quest-result p { white-space: pre-line; font-weight: bold; line-height: 1.6; }
+
+/* Group selection: two rows of 15 portraits on the detail panel. */
+#bottom-panel-content button.gp-card { width: 34px; height: 43px; padding: 1px; box-sizing: border-box; border: 1px solid #8a5a24;
+  border-radius: 4px; background: #fbe9b4; cursor: pointer; pointer-events: auto; }
+.gp-card img { display: block; width: 30px; height: 33px; object-fit: cover; pointer-events: none; }
+.gp-card span { display: block; height: 5px; margin-top: 1px; background: #c00; }
+.gp-card i { display: block; height: 100%; background: #093; }
+body.on-quest #quest-bar { top: calc(var(--safe-top, 0px) + 92px); }
+body.on-quest #status { top: calc(var(--safe-top, 0px) + 190px); }

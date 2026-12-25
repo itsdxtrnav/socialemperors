@@ -262,7 +262,10 @@ async function main() {
         getFacing: p => unitFacing.get(unitFacingId(p.item[0], p.x, p.y)) || null,
         isSelected: p => selection.includes(p),
         onMoved: p => { if (selection.includes(p)) drawRings(); },
-        onHealth: p => { if (selectedPanelItem === p) showBottomPanel(p); },
+        onHealth: p => {
+            if (selectedPanelItem === p) showBottomPanel(p);
+            else if (groupShown()) for (const card of bottomPanelContent.children) if (card.unit === p) updateCardHealth(card);
+        },
         onStrike: ranged => sfx(ranged ? "archer" : "sword"),
         onDeath: p => {
             quest?.onDeath(p);
@@ -394,6 +397,7 @@ async function main() {
         if (fresh.playerInfo) info.playerInfo = fresh.playerInfo;
 
         const combatSnapshot = combat.snapshot();
+        const kept = selection.map(u => ({ id: Number(u.item[0]), x: u.x, y: u.y }));
         for (const child of objects.removeChildren()) child.destroy({ children: true });
         footprints.clear();
         placed.length = 0;
@@ -405,6 +409,7 @@ async function main() {
         updateAmbient();
 
         updateHud();
+        if (kept.length) setSelection(kept.map(k => placed.find(p => p.def.type === "u" && p.x === k.x && p.y === k.y && Number(p.item[0]) === k.id)).filter(Boolean));
         window.__se = { ...window.__se, combat, app, world, view, placed, centerOn, missing, animateUnitMove, openFriendsPanel, closeBottomPanel };
     }
 
@@ -587,7 +592,7 @@ async function main() {
     canvas.addEventListener("pointercancel", release);
 
     // ---- Unit selection (original behaviour) ----------------------------------
-    const MAX_SELECTED = 20; // Config.MAX_SELECTED_OBJECTS in the original client
+    const MAX_SELECTED = 30; // the original's Config.MAX_SELECTED_OBJECTS was 20; 30 was asked for
     let selection = [];
     const rectEl = document.createElement("div");
     rectEl.id = "select-rect";
@@ -685,14 +690,48 @@ async function main() {
             Math.max(0, PRESS_MIN_MS - (performance.now() - pressedAt)));
     }
     function setSelection(list) {
+        const wasGroup = groupShown();
         selection = list.slice(0, MAX_SELECTED);
         drawRings();
         if (selection.length > 1) {
-            closeBottomPanel();
+            showGroupPanel();
             setStatus(selection.length + " units selected. Tap an empty tile to move them.");
         } else if (selection.length === 1) {
             setStatus("");
-        }
+            if (wasGroup) showBottomPanel(selection[0]);
+        } else if (wasGroup) closeBottomPanel();
+    }
+    // Several units: the original's RecuadroInfo shows their portraits in two rows.
+    function groupShown() { return bottomPanel.classList.contains("is-active") && bottomPanel.dataset.state === "group"; }
+    function showGroupPanel() {
+        selectedPanelItem = null;
+        highlightedItem = null;
+        panelTick = null;
+        bottomPanelState = "group";
+        bottomPanel.classList.add("is-active");
+        bottomPanel.dataset.state = bottomPanelState;
+        bottomPanelArt.removeAttribute("src");
+        bottomPanelContent.replaceChildren(...selection.map((unit, i) => {
+            const card = document.createElement("button");
+            card.type = "button";
+            card.className = "gp-card";
+            card.title = card.ariaLabel = unit.def.name;
+            card.style.left = 14 + (i % 15) * 36.8 + "px";
+            card.style.top = 36 + Math.floor(i / 15) * 46 + "px";
+            const img = thumbImage(unit.def, "gp-thumb", 0, 0, 32);
+            img.style.position = img.style.left = img.style.top = img.style.width = img.style.height = "";
+            const bar = document.createElement("span");
+            bar.appendChild(document.createElement("i"));
+            card.append(img, bar);
+            card.unit = unit;
+            updateCardHealth(card);
+            card.onclick = () => { setSelection([unit]); showBottomPanel(unit); };   // Portrait.clickItem
+            return card;
+        }));
+    }
+    function updateCardHealth(card) {
+        const max = Number(card.unit.def.life) || 1;
+        card.querySelector("i").style.width = Math.max(0, Math.min(1, (card.unit.health ?? max) / max)) * 100 + "%";
     }
     function selectInRect(x1, y1, x2, y2) {
         const l = Math.min(x1, x2), r = Math.max(x1, x2), t = Math.min(y1, y2), b = Math.max(y1, y2);
@@ -739,16 +778,10 @@ async function main() {
             .filter(j => routeFor(j.u, j.x, j.y));
         if (!jobs.length) { setStatus(NO_PATH, true); return; }
         gathering.cancel(jobs.map(j => j.u));
-        selection = [];
-        drawRings();
-        closeBottomPanel();
-        const ids = jobs.map(j => ({ id: Number(j.u.item[0]), x: j.x, y: j.y }));
         await runCommand(jobs.length > 1 ? "Moving " + jobs.length + " units…" : "Moving " + jobs[0].u.def.name + "…",
             jobs.map(j => ["move", j.u.x, j.u.y, Number(j.u.item[0]), j.x, j.y, 0, townId, "MouseUsed"]),
             () => Promise.all(jobs.map(j => animateUnitMove(j.u, j.x, j.y))));
-        // Units stay selected after moving, as in the original.
-        setSelection(ids.map(d => placed.find(p => p.def.type === "u" && p.x === d.x && p.y === d.y && Number(p.item[0]) === d.id)).filter(Boolean));
-        if (selection.length === 1) showBottomPanel(selection[0]);
+        // Units stay selected (and the panel stays up) until the player deselects them.
     }
     canvas.addEventListener("wheel", e => {
         e.preventDefault();
@@ -945,12 +978,14 @@ async function main() {
             if (!gathering.order(selection, hit)) setStatus("Your villagers' work queue is full.", true);
             return;
         }
-        if (island && hit) {
-            if (quest.tap(hit)) return;
-            if (island.neutral.has(hit.item)) {
-                if (selection.length) { const t = tileTargetAt(wx, wy); await moveSelection(t.x, t.y); }
-                return;
-            }
+        if (island && hit && quest.tap(hit)) return;
+        // Tapping scenery (tree, stone, gold, decoration) lets go of the selection. Villagers
+        // tapping a resource harvest it instead (handled above).
+        const scenery = hit && hit.def.type !== "u" && !combat.isEnemy(hit)
+            && (isGatherable(hit.def) || Number(hit.def.subcat_functional) === 1011 || island?.neutral.has(hit.item));
+        if (scenery && selection.length) {
+            setSelection([]); closeBottomPanel(); setStatus("");
+            return;
         }
         if (hit?.def?.type === "u" || (hit && combat.isEnemy(hit))) {
             // Own units selected + tap an enemy = attack it (original behaviour).
@@ -1682,7 +1717,13 @@ async function main() {
         pointerMenu.hidden = !open;
         pointerBtn.setAttribute("aria-expanded", String(open));
     }
-    pointerBtn.onclick = () => setPointerMenu(pointerMenu.hidden);
+    // The mouse-cursor button lets go of the selection; with nothing selected it opens the tool menu.
+    pointerBtn.onclick = () => {
+        if (selection.length || bottomPanel.classList.contains("is-active")) {
+            setPointerMenu(false);
+            setTool("inspect");
+        } else if (!island) setPointerMenu(pointerMenu.hidden);
+    };
     pointerMenu.addEventListener("click", () => setPointerMenu(false));
 
     // ---- BUILD window, rebuilt from the original StoreMC / BuildingWindow / ItemButtonLarge ----------
