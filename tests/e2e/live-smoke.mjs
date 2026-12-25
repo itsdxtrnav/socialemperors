@@ -95,7 +95,7 @@ try {
         res.end(`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>
           <div id="bottom-ui-lane" style="position:fixed;left:50%;bottom:0;transform:translateX(-50%);width:760px;height:125px;pointer-events:none">
             <nav id="dock-tools" style="pointer-events:auto"><button id="btn-world" type="button">World</button></nav>
-          </div></body></html>`);
+          </div><script type="module" src="/js/world-menu.js"></script></body></html>`);
         return;
       }
       const filePath = path.resolve(clientRoot, "." + pathname);
@@ -114,7 +114,7 @@ try {
   const fixtureUrl = "http://127.0.0.1:" + fixtureServer.address().port;
   const uiPage = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   await uiPage.goto(fixtureUrl + "/fixture.html");
-  await uiPage.addScriptTag({ url: fixtureUrl + "/js/world-menu.js" });
+  await uiPage.waitForFunction(() => Boolean(document.querySelector("#world-menu")));
   await uiPage.locator("#btn-world").click();
   const uiMenu = uiPage.locator("#world-menu");
   await uiMenu.waitFor({ state: "visible" });
