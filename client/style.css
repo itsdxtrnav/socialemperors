@@ -453,3 +453,44 @@ body.on-quest #status { top: calc(var(--safe-top, 0px) + 190px); }
 .bp-build-clip { height: 14px; overflow: hidden; pointer-events: none; }
 .bp-build-clip img { width: 107px; height: 14px; max-width: none; display: block; }
 .bp-build-percent { width: 110px; text-align: center; font: 700 12px/14px Arial, sans-serif; color: #252525; pointer-events: none; }
+
+
+/* King Arthur goals rail and mission book. */
+#goals-rail { left: 8px; top: calc(var(--safe-top) + 112px); gap: 8px; }
+.goal-row { display:flex; align-items:center; gap:7px; width:158px; min-height:49px; padding:3px 8px 3px 3px;
+    border:2px solid #75431a; border-radius:9px; color:#fff6c5; cursor:pointer; text-align:left;
+    background:linear-gradient(180deg,#b87932,#704018); box-shadow:0 2px 5px #24150699,inset 0 1px #f7d98b; }
+.goal-row img { width:42px; height:42px; flex:none; object-fit:contain; }
+.goal-row span { font:700 13px/1.1 "SE Rounded",var(--font); text-shadow:1px 1px 1px #3b2008; }
+.goal-row:hover,.goal-row.active { filter:brightness(1.13); border-color:#f5d56c; }
+#goals-window { position:fixed; z-index:12; left:170px; top:calc(var(--safe-top) + 112px); width:min(390px,calc(100vw - 190px));
+    max-height:min(66vh,520px); overflow:hidden; color:#4a2c0e; border:5px solid #714018; border-radius:13px;
+    background:linear-gradient(#fff3bc,#e8c66e); box-shadow:0 8px 24px #1d160dcc; pointer-events:auto; }
+#goals-window[hidden] { display:none; }
+#goals-window header { display:flex; align-items:center; gap:10px; min-height:66px; padding:6px 10px;
+    background:linear-gradient(#a96d2b,#704018); color:#fff3c0; }
+#goals-window header img { width:58px; height:58px; object-fit:contain; object-position:center bottom; filter:drop-shadow(0 2px 2px #251506); }
+#goals-window header div { display:flex; flex:1; flex-direction:column; gap:3px; min-width:0; }
+#goals-window header strong { font-size:15px; }
+#goals-window header small { font:11px Arial,sans-serif; opacity:.9; }
+#goals-window-close { width:30px; height:30px; border:1px solid #f2d18a; border-radius:6px; color:white; background:#592c12; font-size:22px; cursor:pointer; }
+#goals-window nav { display:flex; gap:5px; padding:8px; background:#d8ad55; }
+#goals-window nav button { flex:1; min-width:0; padding:7px 4px; border:1px solid #86531f; border-radius:6px; color:#4a2c0e;
+    background:#f8e5a2; font-weight:700; font-size:12px; cursor:pointer; }
+#goals-window nav button.active { color:#fff; background:#805020; }
+#goals-window-body { max-height:calc(min(66vh,520px) - 112px); overflow:auto; padding:9px; overscroll-behavior:contain; }
+.goals-intro { margin:0 0 8px; font:12px/1.4 Arial,sans-serif; }
+.mission-entry,.goals-empty { margin:0 0 7px; padding:9px 10px; border:1px solid #b78a3f; border-radius:7px; background:#fff4c9; }
+.mission-entry b,.goals-empty b { font-size:13px; }
+.mission-entry p,.goals-empty p { margin:4px 0; font:12px/1.4 Arial,sans-serif; }
+.mission-entry span { color:#76501f; font:10px Arial,sans-serif; text-transform:uppercase; letter-spacing:.4px; }
+@media(max-width:640px) {
+  #goals-rail { left:4px; top:calc(var(--safe-top) + 102px); gap:5px; }
+  .goal-row { width:116px; min-height:40px; gap:5px; padding:2px 5px 2px 2px; }
+  .goal-row img { width:34px; height:34px; }
+  .goal-row span { font-size:11px; }
+  #goals-window { left:124px; top:calc(var(--safe-top) + 102px); width:calc(100vw - 132px); max-height:62vh; }
+  #goals-window header img { width:44px; height:44px; }
+  #goals-window header strong { font-size:12px; }
+  #goals-window nav button { font-size:10px; }
+}
