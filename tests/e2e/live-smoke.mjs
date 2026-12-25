@@ -2,9 +2,26 @@ import { chromium } from "playwright";
 import fs from "node:fs/promises";
 import http from "node:http";
 import path from "node:path";
+import assert from "node:assert/strict";
+import { groupPortraitPosition, GROUP_SELECTION_MAX, GROUP_SELECTION_CARD_WIDTH, GROUP_SELECTION_CARD_HEIGHT, GROUP_SELECTION_PANEL_WIDTH, GROUP_SELECTION_PANEL_HEIGHT } from "../../client/js/group-selection-layout.mjs";
 
 const base = (process.env.GAME_URL || "https://socialemperors-5545.onrender.com").replace(/\/$/, "");
 const userId = process.env.TEST_USERID;
+const positions = Array.from({ length: GROUP_SELECTION_MAX }, (_, i) => groupPortraitPosition(i));
+assert.equal(positions.length, 30);
+for (let i = 0; i < positions.length; i++) {
+  const p = positions[i];
+  assert.ok(p.left >= 0 && p.top >= 0, "portrait " + i + " has a negative coordinate");
+  assert.ok(p.left + GROUP_SELECTION_CARD_WIDTH <= GROUP_SELECTION_PANEL_WIDTH, "portrait " + i + " exceeds panel width");
+  assert.ok(p.top + GROUP_SELECTION_CARD_HEIGHT <= GROUP_SELECTION_PANEL_HEIGHT, "portrait " + i + " exceeds panel height");
+  for (let j = 0; j < i; j++) {
+    const q = positions[j];
+    const separated = p.left + GROUP_SELECTION_CARD_WIDTH <= q.left || q.left + GROUP_SELECTION_CARD_WIDTH <= p.left ||
+      p.top + GROUP_SELECTION_CARD_HEIGHT <= q.top || q.top + GROUP_SELECTION_CARD_HEIGHT <= p.top;
+    assert.ok(separated, "portraits " + j + " and " + i + " overlap");
+  }
+}
+console.log("PASS: 30 group portraits fit inside the 580×146 panel with no overlap.");
 await fs.mkdir("test-results", { recursive: true });
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
