@@ -94,7 +94,7 @@ try {
         res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
         res.end(`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>
           <div id="bottom-ui-lane" style="position:fixed;left:50%;bottom:0;transform:translateX(-50%);width:760px;height:125px;pointer-events:none">
-            <nav id="dock-tools" style="pointer-events:auto"><button id="btn-world" type="button" disabled>World</button></nav>
+            <nav id="dock-tools" style="pointer-events:auto"><button id="btn-world" type="button">World</button></nav>
           </div></body></html>`);
         return;
       }
