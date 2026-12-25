@@ -494,3 +494,6 @@ body.on-quest #status { top: calc(var(--safe-top, 0px) + 190px); }
   #goals-window header strong { font-size:12px; }
   #goals-window nav button { font-size:10px; }
 }
+
+#king-arthur-dock { position:absolute; z-index:4; left:5px; top:-30px; width:78px; height:104px; object-fit:contain; object-position:center bottom; pointer-events:none; filter:drop-shadow(0 3px 3px rgba(0,0,0,.55)); }
+@media(max-width:759px){ #king-arthur-dock { left:3px; top:-25px; width:68px; height:92px; } }
