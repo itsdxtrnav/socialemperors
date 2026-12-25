@@ -1795,23 +1795,48 @@ async function main() {
         return mask.g.getImageData(x, y, 1, 1).data[3] > 40;
     }
 
+    // Unit hit testing must follow the rendered position, not the server-side
+    // destination (item.x/item.y are updated as soon as a move command is sent).
+    // For sprite units, test opaque pixels only so transparent sprite margins do
+    // not make nearby empty grass selectable. Mirrored sprites need reversed X.
+    function opaqueUnitAt(node, wx, wy) {
+        const x = Math.floor(node.scale.x < 0 ? node.x - wx : wx - node.x);
+        const y = Math.floor(wy - node.y);
+        const tex = node.texture;
+        if (x < 0 || y < 0 || x >= tex.width || y >= tex.height) return false;
+        let mask = alphaMasks.get(tex);
+        if (!mask) {
+            const c = document.createElement("canvas"), f = tex.frame, res = tex.source.resolution;
+            c.width = Math.ceil(tex.width); c.height = Math.ceil(tex.height);
+            const g = c.getContext("2d", { willReadFrequently: true });
+            g.drawImage(tex.source.resource, f.x * res, f.y * res, f.width * res, f.height * res, 0, 0, tex.width, tex.height);
+            alphaMasks.set(tex, mask = { g });
+        }
+        return mask.g.getImageData(x, y, 1, 1).data[3] > 40;
+    }
+
     function pickItem(wx, wy) {
         const t = worldToTile(wx, wy);
         let best = null;
         for (const p of placed) {
             if (p.c?.dead) continue;
-            // Hit-test against the footprint plus the sprite's own pixels for tall buildings.
-            const inFootprint = t.x + 0.5 >= footX(p) && t.x + 0.5 < p.x + 1 && t.y + 0.5 >= footY(p) && t.y + 0.5 < p.y + 1;
-            const inSprite = p.node instanceof PIXI.Sprite && (p.def.type === "u"
-                ? wx >= p.node.x && wx <= p.node.x + p.node.width && wy >= p.node.y && wy <= p.node.y + p.node.height
-                : opaqueAt(p.node, wx, wy));
-            const unitCenter = p.def.type === "u" ? (({ x, y }) => tileCenter(x, y))(unitPos(p)) : null;
-            // Give tiny unit sprites a forgiving touch target, including when
-            // the exported art is missing and a placeholder is drawn instead.
-            const inUnitTarget = unitCenter &&
-                Math.abs(wx - unitCenter.x) <= TILE_W * 0.45 &&
-                wy >= unitCenter.y - TILE_H * 1.5 && wy <= unitCenter.y + TILE_H * 0.55;
-            if ((inFootprint || inSprite || inUnitTarget) && (!best || p.node.zIndex > best.node.zIndex)) best = p;
+            const isUnit = p.def.type === "u";
+            // Buildings remain selectable by footprint; units are selectable only
+            // where they are visibly rendered, never at their queued destination.
+            const inFootprint = !isUnit &&
+                t.x + 0.5 >= footX(p) && t.x + 0.5 < p.x + 1 &&
+                t.y + 0.5 >= footY(p) && t.y + 0.5 < p.y + 1;
+            const inSprite = p.node instanceof PIXI.Sprite &&
+                (isUnit ? opaqueUnitAt(p.node, wx, wy) : opaqueAt(p.node, wx, wy));
+            // Placeholder units have no texture, so use a compact box around their
+            // current visual position rather than their saved destination tile.
+            const up = isUnit ? unitPos(p) : null;
+            const c = up ? tileCenter(up.x, up.y) : null;
+            const inPlaceholder = isUnit && !(p.node instanceof PIXI.Sprite) && c &&
+                Math.abs(wx - c.x) <= TILE_W * 0.3 &&
+                wy >= c.y - TILE_H * 0.8 && wy <= c.y + TILE_H * 0.3;
+            if ((inFootprint || inSprite || inPlaceholder) &&
+                (!best || p.node.zIndex > best.node.zIndex)) best = p;
         }
         return best;
     }
