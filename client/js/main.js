@@ -2140,6 +2140,7 @@ async function main() {
     // the worker walks to an adjacent tile, loops the original PICAR animation while
     // the saved construction clock runs, then walks back to its saved position.
     const activeConstructionWorkers = new Set();
+    const activeConstructionBuildings = new Set();
     function constructionWorkSpot(building, worker) {
         const left = footX(building), top = footY(building);
         const right = left + building.w - 1, bottom = top + building.h - 1;
@@ -2151,7 +2152,11 @@ async function main() {
                 if (x < 0 || y < 0 || x >= MAP_SIZE || y >= MAP_SIZE) continue;
                 const route = findUnitPath(worker, from.x, from.y, x, y);
                 if (!route) continue;
-                const score = route.length;
+                // Keep the builder on the front/right side of the building so its sprite
+                // is depth-sorted in front of the structure instead of hidden behind it.
+                const buildingDepth = (left + top) * 10 + building.w + building.h;
+                const workerDepth = (x + y) * 10 + 7;
+                const score = route.length + (workerDepth <= buildingDepth ? 100 : 0);
                 if (!best || score < best.score) best = { x, y, score };
             }
         }
@@ -2160,7 +2165,7 @@ async function main() {
 
     async function animateConstructionBuilder(building) {
         const meta = building?.item?.[8]?.construction || building?.item?.[6]?.construction;
-        if (!meta || building.def?.type !== "b") return;
+        if (!meta || building.def?.type !== "b" || activeConstructionBuildings.has(building)) return;
         const endAt = Number(meta.started_at) + Number(meta.duration);
         if (!Number.isFinite(endAt) || Date.now() / 1000 >= endAt) return;
 
@@ -2176,6 +2181,7 @@ async function main() {
         if (!choice) return;
 
         const worker = choice.worker, spot = choice.spot;
+        activeConstructionBuildings.add(building);
         activeConstructionWorkers.add(worker);
         worker.buildingWorker = true;
 
@@ -2254,6 +2260,7 @@ async function main() {
             } catch { /* local storage is optional */ }
             worker.buildingWorker = false;
             activeConstructionWorkers.delete(worker);
+            activeConstructionBuildings.delete(building);
         }
     }
 
@@ -2266,6 +2273,18 @@ async function main() {
             }
         }
     }
+
+    // Retry once per second when villagers were busy at placement time; this keeps a
+    // saved construction from silently having no builder merely because every peasant
+    // was walking or working during the first attempt.
+    let builderRetryElapsed = 0;
+    app.ticker.add(t => {
+        builderRetryElapsed += t.deltaMS;
+        if (builderRetryElapsed >= 1000) {
+            builderRetryElapsed = 0;
+            resumeConstructionBuilders();
+        }
+    });
 
     async function runCommand(message, commands, afterSave = null) {
         busy = true;
