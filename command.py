@@ -82,19 +82,7 @@ def do_command(USERID, cmd, args):
             # HTML5 client only: training soldiers also costs food (the Flash client sends 8 args).
             if len(args) > 8:
                 map["food"] = max(map["food"] - max(int(args[8]), 0), 0)
-        # Buildings reserve producer slots at [6] (workers) and [7] (work choice)
-        # before storing construction metadata at [8]. Unit item arrays stay unchanged.
-        item = [id, x, y, orientation, collected_at_timestamp, level]
-        if str(type).lower() in ("b", "building"):
-            item.extend([[], {}])
-            width = max(1, int(get_attribute_from_item_id(id, "width") or 1))
-            height = max(1, int(get_attribute_from_item_id(id, "height") or 1))
-            cost = max(0, int(get_attribute_from_item_id(id, "cost") or 0))
-            # Revival rule (the original item config has no build-duration field):
-            # 30s base + 20s per footprint tile + 1s per 100 resource cost, capped at 30m.
-            duration = min(1800, max(30, 30 + width * height * 20 + cost // 100))
-            item.append({"construction": {"started_at": collected_at_timestamp, "duration": duration}})
-        map["items"].append(item)
+        map["items"] += [[id, x, y, orientation, collected_at_timestamp, level]]
     
     elif cmd == Constant.CMD_COMPLETE_TUTORIAL:
         tutorial_step = args[0]
@@ -228,12 +216,6 @@ def do_command(USERID, cmd, args):
             workplace.append([])
         if not isinstance(workplace[6], list):
             workplace[6] = []
-        construction_data = (workplace[8].get("construction") if len(workplace) > 8 and isinstance(workplace[8], dict) else None)
-        if not construction_data and len(workplace) > 6 and isinstance(workplace[6], dict):
-            construction_data = workplace[6].get("construction")  # compatibility with the earlier HTML5 save layout
-        if construction_data and timestamp_now() < int(construction_data.get("started_at", 0)) + int(construction_data.get("duration", 0)):
-            print("Push rejected: building is still under construction.")
-            return
         if len(workplace[6]) >= capacity:
             print("Push rejected: workplace is at capacity.")
             return
@@ -638,12 +620,6 @@ def building_state(building):
         building[7] = {}
     return building[6], building[7]
 
-def under_construction(building):
-    data = building[8].get("construction") if len(building) > 8 and isinstance(building[8], dict) else None
-    if not data and len(building) > 6 and isinstance(building[6], dict):
-        data = building[6].get("construction")  # compatibility with the earlier HTML5 save layout
-    return bool(data and timestamp_now() < int(data.get("started_at", 0)) + int(data.get("duration", 0)))
-
 def stop_work(building):
     _, attrs = building_state(building)
     attrs["cp"] = 0
@@ -651,9 +627,6 @@ def stop_work(building):
 
 def activate_production(building, choice):
     workers, attrs = building_state(building)
-    if under_construction(building):
-        print("Work rejected: building is still under construction.")
-        return
     if not workers or not is_variable(building[0]) or choice not in (1, 2, 3, 4) or int(attrs.get("cp", 0)):
         print("Work time rejected.")
         return
@@ -661,9 +634,6 @@ def activate_production(building, choice):
     building[4] = timestamp_now()
 
 def collect_production(player, town, building):
-    if under_construction(building):
-        print("Collect rejected: building is still under construction.")
-        return
     item_id = int(building[0])
     workers, attrs = building_state(building)
     resource = RESOURCE_KEYS.get(get_attribute_from_item_id(item_id, "collect_type"))

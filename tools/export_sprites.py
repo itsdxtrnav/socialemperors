@@ -528,7 +528,7 @@ def main():
                     existing = manifest[name].setdefault("anims", {})
                     existing.update(entry)
                 else:
-                    manifest[name]["anims"] = entry
+                    manifest[name]["anims"] = {**manifest[name].get("anims", {}), **entry}
             elif entry and args.walk:
                 # The exporter discovers frame bounds but not the idle/rest frame.
                 # Keep the source-derived rest index for each facing.

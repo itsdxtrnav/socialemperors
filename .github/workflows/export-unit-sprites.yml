@@ -1,13 +1,6 @@
 name: Export all HTML5 sprites
 
 on:
-  push:
-    branches:
-      - feature/html5-stage2
-    paths:
-      - .github/workflows/export-unit-sprites.yml
-      - client/js/main.js
-      - tools/export_sprites.py
   workflow_dispatch:
     inputs:
       scope:
@@ -79,21 +72,6 @@ jobs:
               f.write(jars[0])
           print("Extracted FFDec distribution to", jars[0])
           PY
-
-      - name: Export Villager I directional idle frames
-        if: github.event_name == 'push'
-        timeout-minutes: 20
-        run: python tools/export_sprites.py --ffdec "$(cat ffdec-home.txt)" --names aldeanohombre,aldeanamujer --force --workers 2 --timeout 3000
-
-      - name: Export villager walk cycles
-        if: github.event_name == 'push'
-        timeout-minutes: 30
-        run: python tools/export_sprites.py --ffdec "$(cat ffdec-home.txt)" --names aldeanohombre,aldeanamujer --walk --force --workers 2 --timeout 3000
-
-      - name: Export villager pickaxe work cycles used for construction
-        if: github.event_name == 'push'
-        timeout-minutes: 30
-        run: python tools/export_sprites.py --ffdec "$(cat ffdec-home.txt)" --names aldeanohombre,aldeanamujer --anims --anim-labels PICAR --force --workers 2 --timeout 3000
 
       - name: Export configured unit sprites
         id: export_units

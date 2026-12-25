@@ -23,27 +23,6 @@ for (let i = 0; i < positions.length; i++) {
 }
 console.log("PASS: 30 group portraits fit inside the 580×146 panel with no overlap.");
 
-const clientRootForAssets = path.resolve("client");
-const constructionMain = await fs.readFile(path.join(clientRootForAssets, "js/main.js"), "utf8");
-const constructionManifest = JSON.parse(await fs.readFile(path.join(clientRootForAssets, "assets/sprites/manifest.json"), "utf8"));
-assert.ok(constructionMain.includes('playUnitAnimation(actor, "PICAR"'), "builder must loop the original PICAR work animation");
-assert.ok(constructionMain.includes("resumeConstructionBuilders()"), "construction workers must resume from saved timers");
-for (const villager of ["aldeanohombre", "aldeanamujer"]) {
-  const sprite = constructionManifest[villager];
-  assert.ok(sprite?.anims?.PICAR && sprite?.walk, villager + " is missing construction/walk metadata");
-  for (let facing = 1; facing <= 5; facing++) {
-    const work = sprite.anims.PICAR[String(facing)];
-    const walk = sprite.walk[String(facing)];
-    assert.ok(work?.frames > 0 && walk?.frames > 0, villager + " is missing facing " + facing + " animation metadata");
-    for (let frame = 1; frame <= work.frames; frame++) {
-      await fs.access(path.join(clientRootForAssets, "assets/sprites", villager, "anim", "PICAR", String(facing), frame + ".png"));
-    }
-    for (let frame = 1; frame <= walk.frames; frame++) {
-      await fs.access(path.join(clientRootForAssets, "assets/sprites", villager, "walk", String(facing), frame + ".png"));
-    }
-  }
-}
-console.log("PASS: male/female villagers have all five exported walk cycles and PICAR construction-work frames.");
 await fs.mkdir("test-results", { recursive: true });
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
