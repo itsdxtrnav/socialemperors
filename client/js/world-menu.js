@@ -20,14 +20,17 @@ const coords = [
 
 const style = document.createElement("style");
 style.textContent = `
-#world-menu{position:absolute;z-index:30;left:574px;top:-222px;width:174px;padding:8px;box-sizing:border-box;
- display:grid;grid-template-columns:1fr 1fr;gap:7px;pointer-events:auto}
+/* iconMenuWorld (0.9.26b): a 69x306 banner whose tip points at the World button. */
+#world-menu{position:absolute;z-index:30;left:634.45px;top:-240.9px;width:69px;height:306.4px;pointer-events:auto;
+ background:url("assets/ui/world_menu.png") 0 0/100% 100% no-repeat}
 #world-menu[hidden],#quest-world[hidden]{display:none}
-#world-menu button{min-height:62px;border:0;padding:4px;color:#fff;font:700 13px Arial,sans-serif;
- text-shadow:-1px -1px #55320e,1px -1px #55320e,-1px 1px #55320e,1px 1px #55320e;
- background:url("assets/ui/btn_blue.png") center/100% 100% no-repeat;cursor:pointer;pointer-events:auto}
-#world-menu button:focus-visible,#quest-world button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#world-menu button{position:absolute;left:0;width:69px;border:0;padding:0;cursor:pointer;pointer-events:auto;
+ background:url("assets/ui/world_menu.png") no-repeat;background-size:69px 306.4px;background-color:transparent}
+#world-menu button:hover,#world-menu button:focus-visible{filter:brightness(1.14) saturate(1.1);outline:0}
 #world-menu button:active{transform:translateY(1px)}
+#world-tip{position:absolute;left:34px;transform:translateX(-50%);white-space:nowrap;padding:4px 9px;border:2px solid #5a3414;
+ border-radius:8px;background:#fff4c8;color:#3c240c;font:bold 12px Arial,sans-serif;pointer-events:none;z-index:1}
+#world-tip[hidden]{display:none}
 #quest-world{position:fixed;z-index:100;inset:0;background:rgba(18,13,8,.82);display:flex;
  align-items:center;justify-content:center;padding:10px;box-sizing:border-box;pointer-events:auto;touch-action:auto}
 #quest-frame{position:relative;width:min(723px,calc(100vw - 20px));aspect-ratio:723/562;
@@ -57,8 +60,6 @@ style.textContent = `
 #quest-page{position:absolute;z-index:4;left:12px;top:12px;bottom:auto;transform:none;
  color:#fff;font:bold 13px Arial,sans-serif;text-shadow:0 1px 3px #000;pointer-events:none}
 #quest-prev:disabled,#quest-next:disabled{opacity:.45;cursor:default}
-@media(max-width:520px){#world-menu{left:auto;right:0;top:-150px;width:160px}
- #world-menu button{min-height:54px;font-size:12px}}
 `;
 document.head.append(style);
 
@@ -77,17 +78,44 @@ menu.hidden = true;
 menu.setAttribute("role", "group");
 menu.setAttribute("aria-label", "World options");
 
-const questButton = document.createElement("button");
-for (const label of ["PvP","Quests","Survival","Tourney"]) {
-  const button = label === "Quests" ? questButton : document.createElement("button");
+// Top edge and height of each entry inside the banner; level needed (Config.MIN_LEVEL_*).
+const entries = [["Tourney",0,85,15],["Survival",85,70,20],["Quests",155,63,6],["PvP",218,66,6]];
+const tip = document.createElement("div");
+tip.id = "world-tip";
+tip.hidden = true;
+const buttons = {};
+let maintenance = false;   // globals.TOURNAMENT_ACTIVATED
+// GuiManager.showTooltipWorld: only a locked entry has a tooltip.
+function lockText(label, minLevel) {
+  if (label === "Tourney" && maintenance) return "Under maintenance";
+  return progress && progress.level < minLevel ? "Unlock level " + minLevel : "";
+}
+for (const [label, top, height, minLevel] of entries) {
+  const button = document.createElement("button");
   button.type = "button";
-  button.textContent = label;
-  if (label !== "Quests") {
-    button.title = label + " is not connected in this HTML5 client yet";
-    button.addEventListener("click", () => { menu.hidden = true; worldBtn.setAttribute("aria-expanded","false"); });
-  }
+  button.setAttribute("aria-label", label);
+  button.style.cssText = `top:${top}px;height:${height}px;background-position:0 -${top}px`;
+  const show = () => {
+    tip.textContent = lockText(label, minLevel);
+    tip.hidden = !tip.textContent;
+    tip.style.top = Math.max(0, top - 6) + "px";
+  };
+  for (const type of ["pointerenter", "focus"]) button.addEventListener(type, show);
+  for (const type of ["pointerleave", "blur"]) button.addEventListener(type, () => { tip.hidden = true; });
+  // A locked entry does nothing but show why (touch screens have no hover).
+  button.addEventListener("click", event => {
+    if (lockText(label, minLevel)) { event.stopImmediatePropagation(); show(); return; }
+    if (label !== "Quests") {   // not in this client yet
+      tip.textContent = "Not available yet";
+      tip.style.top = Math.max(0, top - 6) + "px";
+      tip.hidden = false;
+    }
+  });
+  buttons[label] = button;
   menu.append(button);
 }
+menu.append(tip);
+const questButton = buttons.Quests;
 lane.append(menu);
 
 const overlay = document.createElement("div");
@@ -110,6 +138,7 @@ async function loadProgress() {
     unlocked: Number(info.privateState.unlockedQuestIndex) || 0, ranks: info.privateState.questsRank || {},
     level: Number(info.map?.level ?? info.playerInfo?.level) || 1, minLevels: g.QUESTS_MIN_LEVELS || {}, forever: g.UNLOCKED_FOREVER_QUESTS || [],
   };
+  maintenance = Number(g.TOURNAMENT_ACTIVATED) !== 1;
   return session;
 }
 const frame = overlay.querySelector("#quest-frame");
@@ -167,6 +196,10 @@ function renderPage() {
 worldBtn.addEventListener("click", event => {
   event.stopPropagation();
   menu.hidden = !menu.hidden;
+  tip.hidden = true;
+  const tools = document.getElementById("pointer-menu");   // only one dock menu at a time
+  if (tools) tools.hidden = true;
+  if (!menu.hidden) loadProgress().catch(() => {});
   worldBtn.setAttribute("aria-expanded", String(!menu.hidden));
 });
 document.addEventListener("click", event => {
