@@ -40,17 +40,21 @@ style.textContent = `
 #quest-map-art{position:absolute;inset:0;width:723px;height:562px;object-fit:fill;pointer-events:none}
 #quest-islands{position:absolute;inset:0;pointer-events:none}
 .quest-island{position:absolute;width:146px;height:165px;left:0;top:0;transform:translate(-71.15px,-142.45px);
- border:0;padding:0;background:url("assets/ui/world_quest_island_button.png") center/100% 100% no-repeat;
- cursor:pointer;pointer-events:auto}
-.quest-island::before{content:"";position:absolute;left:10px;right:10px;bottom:0;height:61px;
- background:linear-gradient(#f2d18a,#b77b35);clip-path:polygon(0 0,100% 0,100% 76%,50% 100%,0 76%);pointer-events:none}
-.quest-island span{position:absolute;left:12px;right:12px;bottom:17px;min-height:18px;text-align:center;
- color:#3c240c;font:bold 10px Arial,sans-serif;text-shadow:0 1px #fff1b8;pointer-events:none;z-index:1}
+ border:0;padding:0;background:transparent;cursor:pointer;pointer-events:auto}
+.quest-island::before{content:"";position:absolute;left:5px;right:5px;bottom:1px;height:25px;z-index:1;
+ background:linear-gradient(180deg,#f3d493 0%,#d3a45a 52%,#9a642c 100%);
+ border:1px solid #75451c;clip-path:polygon(0 0,100% 0,100% 72%,50% 100%,0 72%);
+ filter:drop-shadow(0 2px 1px #54310f);pointer-events:none}
+.quest-island span{position:absolute;left:7px;right:7px;bottom:4px;min-height:18px;line-height:18px;text-align:center;
+ color:#251507;font:bold 11px Georgia,serif;text-shadow:0 1px #fff1bd;pointer-events:none;z-index:3}
 .quest-island.locked{cursor:default}
-.quest-island.level-locked::after{content:"";position:absolute;left:34px;top:4px;width:79px;height:124px;z-index:1;
- background:url("assets/ui/world_quest_level_lock.png") center/100% 100% no-repeat;pointer-events:none}
-.quest-island i{position:absolute;left:0;right:0;top:80px;text-align:center;color:#fff;font:bold 12px Arial,sans-serif;font-style:normal;text-shadow:0 1px 2px #0a2a55;pointer-events:none}
-.quest-island b{position:absolute;left:0;right:0;bottom:38px;z-index:1;text-align:center;color:#ffd83a;font:bold 14px Arial,sans-serif;text-shadow:0 1px 3px #000}
+.quest-island.show-lock::after{content:"";position:absolute;left:32px;top:0;width:82px;height:105px;z-index:2;
+ background:url("assets/ui/world_quest_lock.png") center/contain no-repeat;pointer-events:none}
+.quest-island i{position:absolute;left:17px;right:17px;top:72px;height:36px;z-index:2;display:flex;align-items:center;justify-content:center;
+ background:url("assets/ui/btn_blue.png") center/100% 100% no-repeat;color:#fff;font:bold 12px Arial,sans-serif;font-style:normal;
+ text-shadow:0 1px 2px #0a2a55;pointer-events:none}
+.quest-island b{position:absolute;left:0;right:0;bottom:-19px;z-index:3;text-align:center;color:#c9c9c9;
+ font:bold 19px Arial,sans-serif;letter-spacing:-2px;text-shadow:0 1px 2px #4b4b4b}
 .quest-island:focus-visible{filter:drop-shadow(0 0 5px #fff27a)}
 #quest-frame-art{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #quest-close,#quest-prev,#quest-next{position:absolute;z-index:4;border:0;padding:0;cursor:pointer;
@@ -133,10 +137,16 @@ async function loadProgress() {
   const session = await api.loadSession();
   const [config, info, list] = await Promise.all([api.getGameConfig(), api.getPlayerInfo(), fetch("assets/quests.json").then(r => r.json())]);
   const g = config.globals;
+  const mapLevel = Number(info.map?.level);
+  const profileLevel = Number(info.playerInfo?.level);
+  // Prefer the village map level (also used by the HUD); fall back only when it is missing/invalid.
+  // A missing level is treated as 0 so a level-gated island fails closed instead of unlocking by default.
+  const level = Number.isFinite(mapLevel) && mapLevel > 0 ? mapLevel
+    : Number.isFinite(profileLevel) && profileLevel > 0 ? profileLevel : 0;
   progress = {
     order: list.map(q => q.id), quests: list.map(q => q.id),
     unlocked: Number(info.privateState.unlockedQuestIndex) || 0, ranks: info.privateState.questsRank || {},
-    level: Number(info.map?.level ?? info.playerInfo?.level) || 1, minLevels: g.QUESTS_MIN_LEVELS || {}, forever: g.UNLOCKED_FOREVER_QUESTS || [],
+    level, minLevels: g.QUESTS_MIN_LEVELS || {}, forever: g.UNLOCKED_FOREVER_QUESTS || [],
   };
   maintenance = Number(g.TOURNAMENT_ACTIVATED) !== 1;
   return session;
@@ -169,19 +179,25 @@ function renderPage() {
     // PopupQuestsManager: islands open one after another; two also need a level, the God Isles are always open.
     const state = progress, quest = state?.order.indexOf(state.quests[index]) ?? -1;
     const id = state?.quests[index];
-    const minLevel = state?.minLevels[id] || 0;
-    const levelLocked = !!state && minLevel > state.level;
+    const minLevel = Number(state?.minLevels?.[id]) || 0;
+    const levelLocked = !!state && minLevel > 0 && state.level < minLevel;
     const progressionLocked = !!state && quest > state.unlocked && !state.forever.includes(id);
     const open = !!state && !levelLocked && !progressionLocked;
-    marker.title = levelLocked ? `${name} · Requires level ${minLevel}` : name;
+    // Keep the padlock for ordinary progression-locked islands. For islands with an
+    // explicit level gate, the padlock is tied to that requirement and disappears
+    // as soon as the player reaches it, even if progression still blocks entry.
+    const showLock = levelLocked || (minLevel === 0 && progressionLocked);
+    marker.title = levelLocked ? `${name} · Requires level ${minLevel}`
+      : progressionLocked ? `${name} · Complete the previous quest to unlock` : name;
     if (levelLocked) marker.classList.add("level-locked");
+    if (showLock) marker.classList.add("show-lock");
     if (!open) marker.classList.add("locked");
     const label = document.createElement("span");
     label.textContent = name;
     marker.append(label);
+    const rank = Math.max(0, Math.min(3, Number(state?.ranks?.[id]) || 0));
     const badge = document.createElement("b");
-    badge.textContent = open ? "★".repeat(state.ranks[id] || 0) + "☆".repeat(3 - (state.ranks[id] || 0))
-        : levelLocked ? "Level " + minLevel : "";
+    badge.textContent = "★".repeat(rank) + "☆".repeat(3 - rank);
     marker.append(badge);
     if (open) { const enter = document.createElement("i"); enter.textContent = "Enter now"; marker.append(enter); }
     marker.addEventListener("click", () => { if (open) location.href = "?quest=" + id; });
