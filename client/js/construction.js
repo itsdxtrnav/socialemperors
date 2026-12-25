@@ -16,6 +16,7 @@ export function createConstructionManager(PIXI, layer) {
     const active = new Map();
     function destroy(record) {
         layer.removeChild(record.graphics, record.label);
+        if (record.entry?.node && !record.entry.node.destroyed) record.entry.node.alpha = record.originalAlpha;
         record.graphics.destroy();
         record.label.destroy();
     }
@@ -32,6 +33,8 @@ export function createConstructionManager(PIXI, layer) {
             x: corners.reduce((sum, p) => sum + p.x, 0) / corners.length,
             y: corners.reduce((sum, p) => sum + p.y, 0) / corners.length,
         };
+        const originalAlpha = entry.node?.alpha ?? 1;
+        if (entry.node && !entry.node.destroyed) entry.node.alpha = 0.72;
         const graphics = new PIXI.Graphics();
         graphics.zIndex = (footX(entry) + footY(entry)) * 10 + entry.w + entry.h + 20;
         const label = new PIXI.Text({ text: "", style: {
@@ -41,7 +44,7 @@ export function createConstructionManager(PIXI, layer) {
         label.anchor.set(0.5);
         label.zIndex = graphics.zIndex + 1;
         layer.addChild(graphics, label);
-        active.set(entry, { entry, started, duration, points, corners, center, graphics, label, lastSecond: -1 });
+        active.set(entry, { entry, started, duration, points, corners, center, graphics, label, lastSecond: -1, originalAlpha });
     }
     function update() {
         const now = Date.now() / 1000;

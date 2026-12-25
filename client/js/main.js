@@ -411,6 +411,7 @@ async function main() {
         missing = 0;
         await Promise.all(map.items.map(addItem));
         combat.attach(combatSnapshot);
+        resumeConstructionBuilders();
         gathering.rebind();
         gathering.setPaused(false);
         updateAmbient();
@@ -827,11 +828,12 @@ async function main() {
             const buildingId = Number(buildChoice.id);
             const buildingName = buildChoice.name;
             await runCommand("Buying " + buildingName + "…", [["buy", buildingId, x, y, 0, townId, 0, 1, buildChoice.type]]);
-            const built = placed.find(p => Number(p.item[0]) === buildingId && p.x === x && p.y === y);
-            if (built) {
-                sfx("build");
-                playConstructionAnimation(PIXI, app, selectionOverlay, built);
-            }
+            sfx("build");
+            return;
+        }
+
+        if (hit?.buildingWorker) {
+            setStatus("This villager is helping build a structure.");
             return;
         }
 
@@ -1983,7 +1985,7 @@ async function main() {
 
     async function animateUnitMove(item, targetX, targetY, targetOffsetX = 0, targetOffsetY = 0) {
         const fromTile = { ...unitPos(item) };
-        const route = findUnitPath(item, fromTile.x, fromTile.y, targetX, targetY);
+        const route = findUnitPath(item.pathEntry || item, fromTile.x, fromTile.y, targetX, targetY);
         if (!route) {
             setStatus(NO_PATH, true);
             return false;
@@ -2134,6 +2136,137 @@ async function main() {
         item.animating = false;
         return true;
     }
+    // A building uses one free villager as its builder. Movement is visual-only:
+    // the worker walks to an adjacent tile, loops the original PICAR animation while
+    // the saved construction clock runs, then walks back to its saved position.
+    const activeConstructionWorkers = new Set();
+    function constructionWorkSpot(building, worker) {
+        const left = footX(building), top = footY(building);
+        const right = left + building.w - 1, bottom = top + building.h - 1;
+        const from = unitPos(worker);
+        let best = null;
+        for (let y = top - 1; y <= bottom + 1; y++) {
+            for (let x = left - 1; x <= right + 1; x++) {
+                if (x >= left && x <= right && y >= top && y <= bottom) continue;
+                if (x < 0 || y < 0 || x >= MAP_SIZE || y >= MAP_SIZE) continue;
+                const route = findUnitPath(worker, from.x, from.y, x, y);
+                if (!route) continue;
+                const score = route.length;
+                if (!best || score < best.score) best = { x, y, score };
+            }
+        }
+        return best;
+    }
+
+    async function animateConstructionBuilder(building) {
+        const meta = building?.item?.[8]?.construction;
+        if (!meta || building.def?.type !== "b") return;
+        const endAt = Number(meta.started_at) + Number(meta.duration);
+        if (!Number.isFinite(endAt) || Date.now() / 1000 >= endAt) return;
+
+        let choice = null;
+        for (const worker of placed) {
+            if (!isVillager(worker) || !(worker.node instanceof PIXI.Sprite) ||
+                worker.node.destroyed || worker.moving || worker.animating ||
+                worker.buildingWorker || activeConstructionWorkers.has(worker)) continue;
+            const spot = constructionWorkSpot(building, worker);
+            if (!spot) continue;
+            if (!choice || spot.score < choice.spot.score) choice = { worker, spot };
+        }
+        if (!choice) return;
+
+        const worker = choice.worker, spot = choice.spot;
+        activeConstructionWorkers.add(worker);
+        worker.buildingWorker = true;
+
+        const original = {
+            x: worker.x, y: worker.y, offsetX: worker.offsetX || 0, offsetY: worker.offsetY || 0,
+            nodeX: worker.node.x, nodeY: worker.node.y, scaleX: worker.node.scale.x,
+            zIndex: worker.node.zIndex,
+            combat: worker.c ? { fx: worker.c.fx, fy: worker.c.fy, drawn: worker.c.drawn } : null,
+        };
+        const originFacingKey = unitFacingId(worker.item[0], original.x, original.y);
+        const targetFacingKey = unitFacingId(worker.item[0], spot.x, spot.y);
+        const originOffsetKey = unitOffsetId(worker.item[0], original.x, original.y);
+        const targetOffsetKey = unitOffsetId(worker.item[0], spot.x, spot.y);
+        const snapshotEntry = (map, key) => map.has?.(key) ? map.get(key) : map[key];
+        const savedOriginFacing = snapshotEntry(unitFacing, originFacingKey);
+        const savedTargetFacing = snapshotEntry(unitFacing, targetFacingKey);
+        const savedOriginFacingJson = savedUnitFacing[originFacingKey];
+        const savedTargetFacingJson = savedUnitFacing[targetFacingKey];
+        const savedOriginOffset = unitOffsets[originOffsetKey] ? { ...unitOffsets[originOffsetKey] } : undefined;
+        const savedTargetOffset = unitOffsets[targetOffsetKey] ? { ...unitOffsets[targetOffsetKey] } : undefined;
+
+        // The proxy shares the real sprite, but not the saved item coordinates.
+        // animateUnitMove can therefore show a walk without persisting a unit move.
+        const actor = {
+            ...worker,
+            item: [...worker.item],
+            c: worker.c,
+            node: worker.node,
+            pathEntry: worker,
+            x: worker.x, y: worker.y,
+            offsetX: worker.offsetX || 0, offsetY: worker.offsetY || 0,
+            moving: false, animating: false, walkToken: 0,
+        };
+
+        const restoreMapValue = (map, key, value) => {
+            if (value === undefined) map.delete(key); else map.set(key, value);
+        };
+        try {
+            const reached = await animateUnitMove(actor, spot.x, spot.y);
+            if (!reached || worker.node.destroyed) return;
+            while (Date.now() / 1000 < endAt && !worker.node.destroyed) {
+                const played = await playUnitAnimation(actor, "PICAR", { loops: 1 });
+                if (!played) break;
+            }
+            if (!worker.node.destroyed && Date.now() / 1000 >= endAt) {
+                await animateUnitMove(actor, original.x, original.y, original.offsetX, original.offsetY);
+            }
+        } catch (error) {
+            console.warn("Construction worker animation failed:", error);
+        } finally {
+            if (!worker.node.destroyed) {
+                worker.x = original.x; worker.y = original.y;
+                worker.item[1] = original.x; worker.item[2] = original.y;
+                worker.offsetX = original.offsetX; worker.offsetY = original.offsetY;
+                worker.node.position.set(original.nodeX, original.nodeY);
+                worker.node.scale.x = original.scaleX;
+                worker.node.zIndex = original.zIndex;
+                if (worker.c && original.combat) {
+                    worker.c.fx = original.combat.fx; worker.c.fy = original.combat.fy;
+                    worker.c.drawn = original.combat.drawn;
+                }
+            }
+            restoreMapValue(unitFacing, originFacingKey, savedOriginFacing);
+            restoreMapValue(unitFacing, targetFacingKey, savedTargetFacing);
+            if (savedOriginFacingJson === undefined) delete savedUnitFacing[originFacingKey];
+            else savedUnitFacing[originFacingKey] = savedOriginFacingJson;
+            if (savedTargetFacingJson === undefined) delete savedUnitFacing[targetFacingKey];
+            else savedUnitFacing[targetFacingKey] = savedTargetFacingJson;
+            if (savedOriginOffset === undefined) delete unitOffsets[originOffsetKey];
+            else unitOffsets[originOffsetKey] = savedOriginOffset;
+            if (savedTargetOffset === undefined) delete unitOffsets[targetOffsetKey];
+            else unitOffsets[targetOffsetKey] = savedTargetOffset;
+            try {
+                localStorage.setItem(UNIT_FACING_KEY, JSON.stringify(savedUnitFacing));
+                localStorage.setItem(UNIT_OFFSET_KEY, JSON.stringify(unitOffsets));
+            } catch { /* local storage is optional */ }
+            worker.buildingWorker = false;
+            activeConstructionWorkers.delete(worker);
+        }
+    }
+
+    function resumeConstructionBuilders() {
+        for (const entry of placed) {
+            const meta = entry.item?.[8]?.construction;
+            if (meta && Number(meta.started_at) + Number(meta.duration) > Date.now() / 1000) {
+                // Start independently so one worker's walk never blocks rendering or input.
+                void animateConstructionBuilder(entry);
+            }
+        }
+    }
+
     async function runCommand(message, commands, afterSave = null) {
         busy = true;
         if (afterSave) {
@@ -2186,6 +2319,7 @@ async function main() {
 
     app.renderer.on("resize", applyView);
     await gathering.populate();
+    resumeConstructionBuilders();
     combat.attach(combat.snapshot());   // gives a newly spawned villager its combat state
     gathering.regrow();
     if (island) startIsland();
