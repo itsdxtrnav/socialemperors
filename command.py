@@ -82,10 +82,11 @@ def do_command(USERID, cmd, args):
             # HTML5 client only: training soldiers also costs food (the Flash client sends 8 args).
             if len(args) > 8:
                 map["food"] = max(map["food"] - max(int(args[8]), 0), 0)
-        # Reserve the established producer slots at [6] (workers) and [7] (work choice)
-        # before storing construction metadata at [8]. item[4] stays the production timestamp.
-        item = [id, x, y, orientation, collected_at_timestamp, level, [], {}]
+        # Buildings reserve producer slots at [6] (workers) and [7] (work choice)
+        # before storing construction metadata at [8]. Unit item arrays stay unchanged.
+        item = [id, x, y, orientation, collected_at_timestamp, level]
         if str(type).lower() in ("b", "building"):
+            item.extend([[], {}])
             width = max(1, int(get_attribute_from_item_id(id, "width") or 1))
             height = max(1, int(get_attribute_from_item_id(id, "height") or 1))
             cost = max(0, int(get_attribute_from_item_id(id, "cost") or 0))
