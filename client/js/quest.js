@@ -5,11 +5,21 @@ import { TILE_H, tileTop, MAP_SIZE } from "./iso.js";
 import { BIG_TILE } from "./terrain.js";
 
 // Constants.SUBCATFUNC_*
-const DECO = 411, TREASURE = 811, ACTIVATOR = 812, ATREZZO = 1011, TOWNHALL = 135;
-const NEUTRAL = new Set([DECO, TREASURE, ACTIVATOR, ATREZZO]);
+const DECO = 411, TREASURE = 811, ACTIVATOR = 812, ATREZZO = 1011, TOWNHALL = 135, GATE = 813, BOSS = 84;
+const NEUTRAL = new Set([DECO, TREASURE, ACTIVATOR, ATREZZO, GATE]);
 const STAY_HOME = new Set([71, 73, 74, 75, 76, 88, 90]);   // IsoEngine.getCurrentArmy leaves these behind
 const RECOVERED = 0.6;   // PERCENT_UNITS_RECOVERED_ISLE
 const num = v => Number(v) || 0;
+
+// QuestBossYeti / QuestBossGolem / QuestBossWorm: the map is split in four groups of enemies. Wiping one
+// out makes its key, gem or brazier collectable; the fourth opens the gate or brings out the boss.
+const nearest = points => (x, y) => points.map(([px, py]) => Math.hypot(x - px, y - py))
+    .reduce((best, d, i, all) => d < all[best] ? i : best, 0);
+const PUZZLES = {
+    QuestBossYeti: { noun: "Keys", group: nearest([[18, 38], [18, 59], [29, 79], [58, 78]]), penguin: 546 },
+    QuestBossGolem: { noun: "Gems", group: (x, y) => (x <= 50 ? 0 : 1) + (y <= 54 ? 0 : 2), boss: 538, life: [1, 2, 2], at: "gate" },
+    QuestBossWorm: { noun: "Braziers", group: (x, y) => (x < 50 ? 0 : 1) + (y < 50 ? 0 : 2), boss: 566, life: [0.8, 2, 2], at: [49, 49], buildings: true },
+};
 
 export const questIdFromUrl = () => new URLSearchParams(location.search).get("quest");
 
@@ -127,6 +137,71 @@ export function createQuest(quest, ctx) {
     const ownUnits = () => placed.filter(p => p.mine && alive(p));
     const givesGold = p => p.foe && num(p.def.attack) > 0 && !num(p.def.collect);
 
+    const puzzle = PUZZLES[def.class];
+    const groups = [[], [], [], []], keys = [], markers = new Map();   // key item -> its collect icon
+    let gates = [], bosses = [], found = 0, needed = 0;
+    async function setUpPuzzle() {
+        const all = placed.filter(p => Number(p.def.subcat_functional) === ACTIVATOR);
+        // The worm map also has a skeleton statue of the same kind: the keys are the repeated item.
+        const count = p => all.filter(q => q.item[0] === p.item[0]).length;
+        keys.push(...all.filter(p => count(p) === Math.max(...all.map(count))));
+        needed = keys.length;
+        gates = placed.filter(p => Number(p.def.subcat_functional) === GATE);
+        for (const p of placed) {
+            if (!p.foe) continue;
+            if (Number(p.def.subcat_functional) === BOSS) { bosses.push(p); continue; }
+            const counts = p.def.type === "u" || (puzzle.buildings && p.def.race && p.def.race !== quest.map.race);
+            if (counts) groups[puzzle.group(p.x, p.y)].push(p);
+        }
+        // Third star: a second Yeti beside the first.
+        if (difficulty === 3 && bosses.length === 1) {
+            const extra = await ctx.spawnFoe(Number(bosses[0].item[0]), bosses[0].x, bosses[0].y + 3, {});
+            if (extra) { strengthen(extra); bosses.push(extra); }
+        }
+        checkGroups();
+    }
+    function checkGroups() {
+        for (const key of keys) {
+            if (markers.has(key) || !placed.includes(key)) continue;
+            if (groups[puzzle.group(key.x, key.y)].every(p => p.c?.dead || !placed.includes(p))) markers.set(key, ctx.mark(key));
+        }
+    }
+    async function collect(key) {
+        const marker = markers.get(key);
+        if (!marker) return;
+        markers.delete(key);
+        marker.then(icon => icon.destroy());
+        keys.splice(keys.indexOf(key), 1);
+        const { x, y } = key;
+        ctx.remove(key);
+        found++;
+        if (puzzle.penguin) {
+            for (const [dx, dy] of [[1, 1], [-2, 1], [1, -2]]) {
+                const lent = await ctx.spawnOwn(puzzle.penguin, x + dx, y + dy);
+                if (lent) quest.gifts.add(lent.item);
+            }
+        }
+        if (found === needed) await openBoss();
+        report();
+    }
+    async function openBoss() {
+        const gate = gates[0];
+        for (const g of gates) ctx.remove(g);
+        gates = [];
+        if (!puzzle.boss) { if (bosses[0]) ctx.focus(bosses[0]); return; }   // the Yeti waits behind its gate
+        const at = puzzle.at === "gate" ? [gate.x, gate.y] : puzzle.at;
+        const base = num(itemDefs.get(puzzle.boss)?.life);
+        for (let n = 0; n < (difficulty === 3 ? 2 : 1); n++) {
+            const life = Math.round(base * puzzle.life[difficulty - 1]);
+            const boss = await ctx.spawnFoe(puzzle.boss, at[0] + n * 3, at[1], { life });
+            if (boss) { boss.health = life; bosses.push(boss); }
+        }
+        if (bosses[0]) ctx.focus(bosses[0]);
+    }
+    const bossesDead = () => bosses.length && bosses.every(p => p.c?.dead || !placed.includes(p));
+    // The collect icon can be tapped as well as the key under it.
+    const markerAt = (x, y) => [...markers.keys()].find(key => Math.hypot(key.node.x + key.node.width / 2 - x, key.node.y - 20 - y) < 30) || null;
+
     function start() {
         const total = num(def.gold[difficulty - 1]);
         const count = placed.filter(givesGold).length || 1;
@@ -134,6 +209,7 @@ export function createQuest(quest, ctx) {
         pot = Math.floor(total / 2);
         for (const p of placed) if (p.foe) strengthen(p);
         report();
+        if (puzzle) setUpPuzzle().then(report);
     }
     // Stars 2 and 3: stronger enemies (the islands' difficulty setters).
     function strengthen(p) {
@@ -147,7 +223,8 @@ export function createQuest(quest, ctx) {
         const stars = "★".repeat(difficulty) + "☆".repeat(3 - difficulty);
         const left = def.goal === "townhalls" ? `Town halls left: ${townhalls().length}` :
             def.goal === "egg" && !bossOut ? "Destroy the giant egg" :
-            chestOpen ? "Tap the treasure chest!" : `Enemies alive: ${enemyUnits().length}`;
+            chestOpen ? "Tap the treasure chest!" :
+            puzzle && found < needed ? `${puzzle.noun}: ${found}/${needed}` : puzzle ? "Defeat the boss!" : `Enemies alive: ${enemyUnits().length}`;
         text.textContent = `${stars}  ${left}`;
     }
 
@@ -168,10 +245,11 @@ export function createQuest(quest, ctx) {
             if (boss) goldPerKill = 0;
             pot *= 2;   // QuestBossDragon.summonBoss doubles the completion reward
         }
+        if (puzzle) checkGroups();
         report();
         if (!ownUnits().length) return finish(false);
         if (chestOpen) return;
-        const won = def.goal === "townhalls" ? !townhalls().length :
+        const won = puzzle ? bossesDead() : def.goal === "townhalls" ? !townhalls().length :
             def.goal === "egg" ? bossOut && !enemyUnits().length : !enemyUnits().length;
         if (!won) return;
         const chest = def.goal === "chest" && placed.find(q => Number(q.def.subcat_functional) === TREASURE);
@@ -182,6 +260,7 @@ export function createQuest(quest, ctx) {
     }
 
     function tap(p) {
+        if (!over && markers.has(p)) { collect(p); return true; }
         if (over || !chestOpen || Number(p.def.subcat_functional) !== TREASURE) return false;
         finish(true);
         return true;
@@ -219,5 +298,5 @@ export function createQuest(quest, ctx) {
         await send();
     }
 
-    return { start, onDeath, tap, report };
+    return { start, onDeath, tap, report, markerAt, puzzle: () => ({ groups, keys, markers, bosses, found }) };
 }

@@ -1075,6 +1075,8 @@ async function main() {
             if (!gathering.order(selection, hit)) setStatus("Your villagers' work queue is full.", true);
             return;
         }
+        const key = island && quest.markerAt(wx, wy);
+        if (key && quest.tap(key)) return;
         if (island && hit && quest.tap(hit)) return;
         // Tapping scenery (tree, stone, gold, decoration) lets go of the selection. Villagers
         // tapping a resource harvest it instead (handled above).
@@ -2341,6 +2343,15 @@ async function main() {
     combat.attach(combat.snapshot());   // gives a newly spawned villager its combat state
     gathering.regrow();
     if (island) startIsland();
+    // Nearest tile no footprint covers.
+    function freeTile(tx, ty) {
+        for (let r = 0; r < 12; r++) for (let dx = -r; dx <= r; dx++) for (let dy = -r; dy <= r; dy++) {
+            const x = tx + dx, y = ty + dy;
+            if (Math.max(Math.abs(dx), Math.abs(dy)) === r && x >= 0 && y >= 0 && x < MAP_SIZE && y < MAP_SIZE
+                && !placed.some(p => x >= footX(p) && x <= p.x && y >= footY(p) && y <= p.y)) return [x, y];
+        }
+        return [tx, ty];
+    }
     function startIsland() {
         document.body.classList.add("on-quest");
         quest = createQuest(island, {
@@ -2350,7 +2361,7 @@ async function main() {
             selectArmy: () => setSelection(placed.filter(p => p.mine && combat.isAlive(p))),
             spawnFoe: async (unit, x, y, stats) => {
                 const def = itemDefs.get(unit);
-                const item = [unit, x, y, 0, 0, 0];
+                const item = [unit, ...freeTile(x, y), 0, 0, 0];
                 island.foes.add(item);
                 map.items.push(item);
                 await addItem(item);
@@ -2359,6 +2370,23 @@ async function main() {
                 p.def = { ...def, ...stats };
                 combat.attach(combat.snapshot());
                 return p;
+            },
+            spawnOwn: async (unit, x, y) => {
+                const item = [unit, ...freeTile(x, y), 0, 0, 0];
+                island.mine.add(item);
+                map.items.push(item);
+                await addItem(item);
+                combat.attach(combat.snapshot());
+                return placed.find(q => q.item === item) || null;
+            },
+            remove: removeEntry,
+            mark: async p => {
+                const icon = new PIXI.Sprite(await PIXI.Assets.load("assets/ui/icon_collect.png"));
+                icon.anchor.set(0.5, 1);
+                icon.position.set(p.node.x + p.node.width / 2, p.node.y);
+                icon.zIndex = 1e6;
+                objects.addChild(icon);
+                return icon;
             },
         });
         quest.start();
