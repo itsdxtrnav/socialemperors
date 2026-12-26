@@ -371,7 +371,7 @@ async function main() {
         },
     });
     combat.attach();
-    app.ticker.add(t => combat.update(t.deltaMS));
+    app.ticker.add(t => { combat.update(t.deltaMS); quest?.update(t.deltaMS); });
 
     // ---- Enemy camps (camps.js) -------------------------------------------------
     const campTimer = document.getElementById("camp-timer");
@@ -2368,7 +2368,7 @@ async function main() {
                 const p = placed.find(q => q.item === item);
                 if (!p) return null;
                 p.def = { ...def, ...stats };
-                combat.attach(combat.snapshot());
+                combat.add(p);
                 return p;
             },
             spawnOwn: async (unit, x, y) => {
@@ -2376,10 +2376,12 @@ async function main() {
                 island.mine.add(item);
                 map.items.push(item);
                 await addItem(item);
-                combat.attach(combat.snapshot());
-                return placed.find(q => q.item === item) || null;
+                const p = placed.find(q => q.item === item) || null;
+                if (p) combat.add(p);
+                return p;
             },
             remove: removeEntry,
+            combat, layer: objects,
             mark: async p => {
                 const icon = new PIXI.Sprite(await PIXI.Assets.load("assets/ui/icon_collect.png"));
                 icon.anchor.set(0.5, 1);

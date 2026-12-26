@@ -55,6 +55,7 @@ export function createCombat(ctx) {
         : isCombatant(p) && Boolean(p.def.race) && p.def.race !== playerRace;
     const radius = p => p.c?.building ? (Math.max(p.w, p.h) - 1) / 2 : 0;
     const isAlive = p => p && p.c && !p.c.dead;
+    const targetable = p => isAlive(p) && !p.c.burrowed;
     const range = p => Math.max(1, num(p.def.attack_range));
     const pos = p => ({ x: p.c.fx, y: p.c.fy });
     const screenDelta = (a, b) => {
@@ -148,32 +149,35 @@ export function createCombat(ctx) {
     function attach(saved = []) {
         obstacles = placed.filter(p => p.def.type !== "u");
         const byKey = new Map(saved.map(s => [s.key, s]));
-        for (const p of placed.slice()) {
-            if (!isCombatant(p)) continue;
-            if (p.def.type !== "u") {
-                p.c = { building: true, fx: p.x - (p.w - 1) / 2, fy: p.y - (p.h - 1) / 2, facing: 5, mirror: false,
-                    target: null, attacking: null, nextAttack: 0, dead: false, deadAt: 0 };
-                p.health = num(p.def.life);
-                continue;
-            }
-            const off = { x: p.offsetX || 0, y: p.offsetY || 0 };
-            const kept = ctx.getFacing(p);
-            p.c = {
-                key: `${Number(p.item[0])}:${p.x},${p.y}`,
-                fx: p.x + off.x, fy: p.y + off.y,
-                facing: kept ? kept[0] : 5, mirror: kept ? kept[1] : false,
-                home: tileCenter(p.x + off.x, p.y + off.y),
-                target: null, forced: false, attacking: null, nextAttack: 0, walkT: 0,
-                dead: false, deadAt: 0, ignore: null, ignoreUntil: 0, progress: null,
-            };
+        for (const p of placed.slice()) init(p, byKey);
+    }
+    // Give one item its combat state. Used alone for a unit that arrives mid-fight, so that everyone
+    // else keeps their orders.
+    function init(p, byKey = new Map()) {
+        if (!isCombatant(p)) return;
+        if (p.def.type !== "u") {
+            p.c = { building: true, fx: p.x - (p.w - 1) / 2, fy: p.y - (p.h - 1) / 2, facing: 5, mirror: false,
+                target: null, attacking: null, nextAttack: 0, dead: false, deadAt: 0 };
             p.health = num(p.def.life);
-            const s = byKey.get(p.c.key);
-            if (s) {
-                p.health = s.health; Object.assign(p.c, { fx: s.fx, fy: s.fy, facing: s.facing, mirror: s.mirror });
-                if (s.dead) { placed.splice(placed.indexOf(p), 1); p.node.destroy({ children: true }); continue; }
-            }
-            showRest(p);
+            return;
         }
+        const off = { x: p.offsetX || 0, y: p.offsetY || 0 };
+        const kept = ctx.getFacing(p);
+        p.c = {
+            key: `${Number(p.item[0])}:${p.x},${p.y}`,
+            fx: p.x + off.x, fy: p.y + off.y,
+            facing: kept ? kept[0] : 5, mirror: kept ? kept[1] : false,
+            home: tileCenter(p.x + off.x, p.y + off.y),
+            target: null, forced: false, attacking: null, nextAttack: 0, walkT: 0,
+            dead: false, deadAt: 0, ignore: null, ignoreUntil: 0, progress: null,
+        };
+        p.health = num(p.def.life);
+        const s = byKey.get(p.c.key);
+        if (s) {
+            p.health = s.health; Object.assign(p.c, { fx: s.fx, fy: s.fy, facing: s.facing, mirror: s.mirror });
+            if (s.dead) { placed.splice(placed.indexOf(p), 1); p.node.destroy({ children: true }); return; }
+        }
+        showRest(p);
     }
     function snapshot() {
         // Key by the unit's CURRENT saved tile (it changes when the player moves it), otherwise a stale
@@ -186,7 +190,7 @@ export function createCombat(ctx) {
 
     // ---- orders and AI -----------------------------------------------------------------
     function orderAttack(units, target) {
-        if (!isAlive(target)) return 0;
+        if (!targetable(target)) return 0;
         const attackers = units.filter(u => isAlive(u) && u !== target && isEnemy(u) !== isEnemy(target))
             .sort((a, b) => range(b) - range(a));              // longest range picks first
         for (const u of attackers) Object.assign(u.c, { target, forced: true, ignore: null, progress: null, route: null, slotFor: null });
@@ -198,7 +202,7 @@ export function createCombat(ctx) {
         let best = null, bestD = AGGRO_RANGE;
         if (num(p.def.attack) <= 0) return;
         for (const q of placed) {
-            if (!isAlive(q) || !isCombatant(q) || isEnemy(q) === isEnemy(p)) continue;
+            if (!targetable(q) || !isCombatant(q) || isEnemy(q) === isEnemy(p)) continue;
             if (s.ignore === q && clock < s.ignoreUntil) continue;
             // Units are picked before buildings.
             const d = Math.hypot(q.c.fx - me.x, q.c.fy - me.y) - radius(q) + (q.c.building ? AGGRO_RANGE / 2 : 0);
@@ -220,7 +224,7 @@ export function createCombat(ctx) {
     }
     function strike(p) {
         const s = p.c, t = s.target;
-        if (!isAlive(t)) return;
+        if (!targetable(t)) return;
         const d = tileDistance(pos(p), t);
         ctx.onStrike?.(range(p) > 1);
         if (range(p) <= 1) {
@@ -235,9 +239,9 @@ export function createCombat(ctx) {
             dur: Math.max(120, len / ARROW_PX_PER_S * 1000), shooter: p, target: t, ax: to.x, ay: to.y,
         });
     }
-    function hurt(t, attacker) {
-        if (!isAlive(t)) return;
-        const { damage, crit } = calculateDamage(num(attacker.def.attack), num(t.def.defense));
+    function hurt(t, attacker, power = num(attacker.def.attack)) {
+        if (!targetable(t)) return;
+        const { damage, crit } = calculateDamage(power, num(t.def.defense));
         t.health = Math.max(0, t.health - damage);
         float(t, String(damage), isEnemy(t) ? 0xffe14d : 0xff5a4d, crit ? 1.4 : 1);
         // IA.BeingAttacked: an idle aggressive unit answers whoever hit it.
@@ -280,6 +284,11 @@ export function createCombat(ctx) {
             if (kept) { s.facing = kept[0]; s.mirror = kept[1]; }
         }
         if (p.animating) return;
+        if (s.burrowed) {
+            if (!s.route?.length) s.route = ctx.findPath(p, s.fx, s.fy, 40 + Math.floor(Math.random() * 20), 40 + Math.floor(Math.random() * 20))?.slice(1) || [];
+            walk(p, dt);
+            return;
+        }
         if (s.redraw && !s.attacking) showRest(p);
 
         if (s.attacking) {
@@ -290,7 +299,7 @@ export function createCombat(ctx) {
             return;
         }
 
-        if (s.target && (!isAlive(s.target) || !placed.includes(s.target))) {
+        if (s.target && (!targetable(s.target) || !placed.includes(s.target))) {
             const last = s.target.c ? pos(s.target) : pos(p);
             s.target = null; s.forced = false;
             acquire(p);                       // IA.TargetDead: aggressive units look for the next enemy
@@ -324,7 +333,20 @@ export function createCombat(ctx) {
             s.route = ctx.findPath(p, me.x, me.y, dest.x, dest.y)?.slice(1) || [];
             if (!s.route.length) s.slot = null;               // unreachable: head for the target itself
         }
-        let budget = (num(p.def.velocity) || 3) * ctx.pxPerVelocity * dt / 1000;
+        const moved = walk(p, dt);
+        // No path to the target: drop it. (A path may lead away from it first, so distance is no test.)
+        if (moved) s.progress = null;
+        else if (!s.progress) s.progress = { at: clock };
+        else if (clock - s.progress.at > 2000) {
+            s.ignore = s.target; s.ignoreUntil = clock + 6000;
+            s.target = null; s.forced = false; s.progress = null;
+            showRest(p);
+        }
+    }
+    // Follow s.route for one frame; true if the unit moved.
+    function walk(p, dt) {
+        const s = p.c;
+        let budget = (s.rooted ? 0 : num(p.def.velocity) || 3) * ctx.pxPerVelocity * dt / 1000;
         let moved = false;
         const from = tileCenter(s.fx, s.fy);
         while (budget > 0 && s.route.length) {
@@ -347,14 +369,13 @@ export function createCombat(ctx) {
             else showRest(p);
             ctx.onMoved(p);
         }
-        // No path to the target: drop it. (A path may lead away from it first, so distance is no test.)
-        if (moved) s.progress = null;
-        else if (!s.progress) s.progress = { at: clock };
-        else if (clock - s.progress.at > 2000) {
-            s.ignore = s.target; s.ignoreUntil = clock + 6000;
-            s.target = null; s.forced = false; s.progress = null;
-            showRest(p);
-        }
+        return moved;
+    }
+    // IARockdriller's second phase: underground, wandering round the middle, out of everyone's reach.
+    function setBurrowed(p, under) {
+        const s = p.c;
+        s.burrowed = under; s.route = null; s.target = null; s.attacking = null; s.settled = false;
+        if (under) for (const q of placed) if (q.c?.target === p) { q.c.target = null; q.c.forced = false; }
     }
     // Buildings cannot be walked into: head for the closest reachable tile around the footprint.
     function routeToBuilding(p, b) {
@@ -474,5 +495,5 @@ export function createCombat(ctx) {
 
     function refreshObstacles() { obstacles = placed.filter(p => p.def.type !== "u"); }
 
-    return { refreshObstacles, attach, snapshot, update, orderAttack, isEnemy, isCombatant, isAlive, calculateDamage };
+    return { add: p => init(p), damage: hurt, setBurrowed, refreshObstacles, attach, snapshot, update, orderAttack, isEnemy, isCombatant, isAlive, calculateDamage };
 }

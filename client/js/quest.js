@@ -3,6 +3,7 @@
 // Data: assets/quests.json (tools/build_quests.py). Nothing but the final result is saved.
 import { TILE_H, tileTop, MAP_SIZE } from "./iso.js";
 import { BIG_TILE } from "./terrain.js";
+import { bossLife, createBosses } from "./bosses.js";
 
 // Constants.SUBCATFUNC_*
 const DECO = 411, TREASURE = 811, ACTIVATOR = 812, ATREZZO = 1011, TOWNHALL = 135, GATE = 813, BOSS = 84;
@@ -140,6 +141,23 @@ export function createQuest(quest, ctx) {
     const puzzle = PUZZLES[def.class];
     const groups = [[], [], [], []], keys = [], markers = new Map();   // key item -> its collect icon
     let gates = [], bosses = [], found = 0, needed = 0;
+    const level = num(quest.map.level) || 1;
+    const fights = puzzle && createBosses({
+        placed, combat: ctx.combat, remove: ctx.remove, layer: ctx.layer,
+        spawn: async (unit, x, y, stats) => {
+            if (over) return null;
+            const p = await ctx.spawnFoe(unit, x, y, stats);
+            if (p) p.summoned = true;           // no gold or XP for a boss's helpers
+            return p;
+        },
+    });
+    // BossIA health for the player's level, times the quest's multiplier for the star being played.
+    function arm(p) {
+        const life = Math.round(bossLife(Number(p.item[0]), level) * (puzzle.life || [1, 2, 2])[difficulty - 1]);
+        p.def = { ...p.def, life }; p.health = life;
+        fights.add(p);
+        bosses.push(p);
+    }
     async function setUpPuzzle() {
         const all = placed.filter(p => Number(p.def.subcat_functional) === ACTIVATOR);
         // The worm map also has a skeleton statue of the same kind: the keys are the repeated item.
@@ -149,14 +167,14 @@ export function createQuest(quest, ctx) {
         gates = placed.filter(p => Number(p.def.subcat_functional) === GATE);
         for (const p of placed) {
             if (!p.foe) continue;
-            if (Number(p.def.subcat_functional) === BOSS) { bosses.push(p); continue; }
+            if (Number(p.def.subcat_functional) === BOSS) { arm(p); continue; }
             const counts = p.def.type === "u" || (puzzle.buildings && p.def.race && p.def.race !== quest.map.race);
             if (counts) groups[puzzle.group(p.x, p.y)].push(p);
         }
         // Third star: a second Yeti beside the first.
         if (difficulty === 3 && bosses.length === 1) {
             const extra = await ctx.spawnFoe(Number(bosses[0].item[0]), bosses[0].x, bosses[0].y + 3, {});
-            if (extra) { strengthen(extra); bosses.push(extra); }
+            if (extra) arm(extra);
         }
         checkGroups();
     }
@@ -190,11 +208,9 @@ export function createQuest(quest, ctx) {
         gates = [];
         if (!puzzle.boss) { if (bosses[0]) ctx.focus(bosses[0]); return; }   // the Yeti waits behind its gate
         const at = puzzle.at === "gate" ? [gate.x, gate.y] : puzzle.at;
-        const base = num(itemDefs.get(puzzle.boss)?.life);
         for (let n = 0; n < (difficulty === 3 ? 2 : 1); n++) {
-            const life = Math.round(base * puzzle.life[difficulty - 1]);
-            const boss = await ctx.spawnFoe(puzzle.boss, at[0] + n * 3, at[1], { life });
-            if (boss) { boss.health = life; bosses.push(boss); }
+            const boss = await ctx.spawnFoe(puzzle.boss, at[0] + n * 3, at[1], {});
+            if (boss) arm(boss);
         }
         if (bosses[0]) ctx.focus(bosses[0]);
     }
@@ -234,7 +250,7 @@ export function createQuest(quest, ctx) {
             if (quest.gifts.has(p.item)) return;              // lent for the quest, never lost from home
             const id = Number(p.item[0]);
             losses.set(id, (losses.get(id) || 0) + 1);
-        } else if (p.foe) {
+        } else if (p.foe && !p.summoned) {
             xp += num(p.def.collect_xp) || num(p.def.xp);
             if (givesGold(p)) gold += goldPerKill;
         }
@@ -298,5 +314,5 @@ export function createQuest(quest, ctx) {
         await send();
     }
 
-    return { start, onDeath, tap, report, markerAt, puzzle: () => ({ groups, keys, markers, bosses, found }) };
+    return { update: dt => { if (fights && !over) fights.update(dt); }, start, onDeath, tap, report, markerAt, puzzle: () => ({ groups, keys, markers, bosses, found }) };
 }
