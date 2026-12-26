@@ -21,7 +21,7 @@ const ARROW_DAMAGE_PX = 100;    // Config.DIST_PIXELS_ARROW_DAMAGE
 const HIT_AT = 0.6;             // fraction of the attack animation where the blow lands (unverified)
 const ARROW_PX_PER_S = 900;     // unverified
 const SEARCHES_PER_FRAME = 4;
-const MELEE_REACH = 1.3;        // tiles between centres for attack_range 1 (diagonal neighbours are 1.41)
+const REACH_SLACK = 0.3;        // sub-tile offsets allowed on top of attack_range
 const DEAD_HOLD_MS = 1500, DEAD_FADE_MS = 700;
 const LOADING = Symbol("loading"), NONE = Symbol("none");
 
@@ -187,13 +187,11 @@ export function createCombat(ctx) {
     // ---- orders and AI -----------------------------------------------------------------
     function orderAttack(units, target) {
         if (!isAlive(target)) return 0;
-        let n = 0;
-        for (const u of units) {
-            if (!isAlive(u) || u === target || isEnemy(u) === isEnemy(target)) continue;
-            Object.assign(u.c, { target, forced: true, ignore: null, progress: null, route: null });
-            n++;
-        }
-        return n;
+        const attackers = units.filter(u => isAlive(u) && u !== target && isEnemy(u) !== isEnemy(target))
+            .sort((a, b) => range(b) - range(a));              // longest range picks first
+        for (const u of attackers) Object.assign(u.c, { target, forced: true, ignore: null, progress: null, route: null, slotFor: null });
+        for (const u of attackers) assignSlot(u);
+        return attackers.length;
     }
     function acquire(p) {
         const s = p.c, me = pos(p);
@@ -223,10 +221,10 @@ export function createCombat(ctx) {
     function strike(p) {
         const s = p.c, t = s.target;
         if (!isAlive(t)) return;
-        const d = Math.hypot(t.c.fx - s.fx, t.c.fy - s.fy) - radius(t);
+        const d = tileDistance(pos(p), t);
         ctx.onStrike?.(range(p) > 1);
         if (range(p) <= 1) {
-            if (d <= MELEE_REACH + 0.7) hurt(t, p);
+            if (d <= range(p) + REACH_SLACK + 0.7) hurt(t, p);
             return;
         }
         // Ranged: an arrow that flies to where the target stands now.
@@ -282,7 +280,6 @@ export function createCombat(ctx) {
             if (kept) { s.facing = kept[0]; s.mirror = kept[1]; }
         }
         if (p.animating) return;
-        separate(p);
         if (s.redraw && !s.attacking) showRest(p);
 
         if (s.attacking) {
@@ -304,22 +301,28 @@ export function createCombat(ctx) {
         if (!s.target) { if (!s.drawn) showRest(p); return; }
 
         const me = pos(p), tp = pos(s.target);
-        const dx = tp.x - me.x, dy = tp.y - me.y, dist = Math.hypot(dx, dy) - radius(s.target);
+        const dist = tileDistance(me, s.target);
         if (dist > CHASE_RANGE && !s.forced) { s.target = null; s.forced = false; return; }
-        const reach = range(p) <= 1 ? MELEE_REACH : range(p);
-        if (dist <= reach) {
+        if (s.slotFor !== s.target) assignSlot(p);
+        const spot = s.slot && { x: tp.x + s.slot.x, y: tp.y + s.slot.y };
+        // Once in place a unit holds it until the target leaves its range.
+        if (dist <= range(p) + REACH_SLACK && (s.settled || !spot || Math.hypot(spot.x - me.x, spot.y - me.y) < 0.6)) {
+            s.settled = true; s.route = null;
             s.progress = null;
             face(p, me, tp);
             if (clock >= s.nextAttack) startAttack(p); else showRest(p);
             return;
         }
-        // Walk to the target's tile along the original path (IsoUnit.setMove with objAstar.findPath).
-        const goal = `${Math.round(tp.x)},${Math.round(tp.y)}`;
-        if (s.target.c.building && (s.goal !== goal || !s.route)) { s.goal = goal; s.route = routeToBuilding(p, s.target); }
+        // Walk to the formation tile along the original path (IsoUnit.setMove with objAstar.findPath).
+        s.settled = false;
+        const dest = spot || tp;
+        const goal = `${Math.round(dest.x)},${Math.round(dest.y)}`;
+        if (!spot && s.target.c.building && (s.goal !== goal || !s.route)) { s.goal = goal; s.route = routeToBuilding(p, s.target); }
         if ((s.goal !== goal || !s.route) && (!s.route?.length || searches < SEARCHES_PER_FRAME)) {
             if (searches++ >= SEARCHES_PER_FRAME) return;      // its turn comes next frame
             s.goal = goal;
-            s.route = ctx.findPath(p, me.x, me.y, tp.x, tp.y)?.slice(1) || [];
+            s.route = ctx.findPath(p, me.x, me.y, dest.x, dest.y)?.slice(1) || [];
+            if (!s.route.length) s.slot = null;               // unreachable: head for the target itself
         }
         let budget = (num(p.def.velocity) || 3) * ctx.pxPerVelocity * dt / 1000;
         let moved = false;
@@ -381,17 +384,27 @@ export function createCombat(ctx) {
         if (!s.target || !inReach(s.target)) s.target = placed.find(q => q.mine && inReach(q)) || null;
         if (s.target && clock >= s.nextAttack) startAttack(p);
     }
-    // Units never stand on top of each other: push gently away from anyone closer than 0.6 tile.
-    function separate(p) {
-        const s = p.c;
-        for (const q of placed) {
-            if (q === p || !q.c || q.c.dead || q.moving || q.c.building) continue;
-            const dx = s.fx - q.c.fx, dy = s.fy - q.c.fy, d = Math.hypot(dx, dy);
-            if (d >= 0.6) continue;
-            const push = (0.6 - d) * 0.15, ux = d > 0.001 ? dx / d : 1, uy = d > 0.001 ? dy / d : 0;
-            if (!blocked(s.fx + ux * push, s.fy + uy * push)) { s.fx += ux * push; s.fy += uy * push; s.dirty = true; }
+    // IsoEngine.getAttackFormationTiles: no unit collision in the original (units walk through each
+    // other). Each attacker takes the free tile nearest to it on the square ring around the target at
+    // its own attack range, so archers stand back in formation. A full ring is shared.
+    function assignSlot(p) {
+        const s = p.c, t = s.target, r = range(p), ring = [], taken = new Set();
+        const tx = Math.round(t.c.fx), ty = Math.round(t.c.fy);
+        const x0 = t.c.building ? footX(t) : tx, x1 = t.c.building ? t.x : tx;
+        const y0 = t.c.building ? footY(t) : ty, y1 = t.c.building ? t.y : ty;
+        for (const q of placed) if (q !== p && isAlive(q) && q.c.target === t && q.c.slotFor === t && q.c.slot) taken.add(`${q.c.slot.x},${q.c.slot.y}`);
+        for (let x = x0 - r; x <= x1 + r; x++) for (let y = y0 - r; y <= y1 + r; y++) {
+            if ((x === x0 - r || x === x1 + r || y === y0 - r || y === y1 + r) && !blocked(x, y)) ring.push({ x: x - tx, y: y - ty });
         }
-        if (s.dirty) { s.dirty = false; if (!s.attacking && !s.target) showRest(p); ctx.onMoved(p); }
+        const free = ring.filter(o => !taken.has(`${o.x},${o.y}`));
+        const d = o => Math.hypot(tx + o.x - s.fx, ty + o.y - s.fy);
+        s.slot = (free.length ? free : ring).sort((a, b) => d(a) - d(b))[0] || null;
+        s.slotFor = t; s.settled = false; s.route = null;
+    }
+    // IsoEngine.distance: tiles are counted along the longer axis, so corners are in reach.
+    function tileDistance(a, t) {
+        const b = pos(t);
+        return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) - radius(t);
     }
     function updateDead(p) {
         const s = p.c, el = clock - s.deadAt, img = p.def.img_name;

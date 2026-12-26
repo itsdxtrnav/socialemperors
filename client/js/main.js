@@ -2467,7 +2467,7 @@ function placeholder(def, x, y, w, h, isUnit, offsetX = 0, offsetY = 0) {
     return c;
 }
 
-main().catch(err => {
+main().then(finishBootScreen).catch(err => {
     console.error(err);
     failBootScreen(err);
     setStatus("Could not load the game: " + err.message, true);
