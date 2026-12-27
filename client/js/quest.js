@@ -6,6 +6,7 @@ import { BIG_TILE } from "./terrain.js";
 import { bossLife, createBosses } from "./bosses.js";
 import { showQuestResult } from "./quest-result.js";
 import { createDragons } from "./dragons.js";
+import { showQuestIntro } from "./quest-intro.js";
 
 // Constants.SUBCATFUNC_*
 const DECO = 411, TREASURE = 811, ACTIVATOR = 812, ATREZZO = 1011, TOWNHALL = 135, GATE = 813, BOSS = 84;
@@ -26,9 +27,6 @@ const PUZZLES = {
 
 export const questIdFromUrl = () => new URLSearchParams(location.search).get("quest");
 
-// Which star is being played: one above the best already earned, at most 3.
-export const difficultyOf = (privateState, id) => Math.min(3, num(privateState?.questsRank?.[id]) + 1);
-
 export async function loadQuest(id, { api, info, itemDefs }) {
     const [list, data] = await Promise.all([
         fetch("assets/quests.json").then(r => r.json()),
@@ -36,7 +34,7 @@ export async function loadQuest(id, { api, info, itemDefs }) {
     ]);
     const def = list.find(q => q.id === id);
     if (!def || !data?.map?.items) throw new Error("Unknown quest " + id);
-    const difficulty = difficultyOf(info.privateState, id);
+    const best = Math.min(3, num(info.privateState?.questsRank?.[id]));
     const home = info.map;
     const foes = new Set(), neutral = new Set(), mine = new Set(), gifts = new Set();
     const items = data.map.items.map(i => [...i]);
@@ -91,19 +89,11 @@ export async function loadQuest(id, { api, info, itemDefs }) {
     for (const [unit, count] of free) for (let n = 0; n < count; n++) gifts.add(add(unit, def.start, mine));
     // Scripted enemies (QuestBossDragon2).
     for (const [unit, x, y] of def.spawn || []) add(unit, [x, y], foes);
-    // Stars 2 and 3 on the troll islands bring extra copies of every enemy unit.
-    if (def.scaling === "copies") {
-        for (const item of [...foes]) {
-            if (itemDefs.get(Number(item[0]))?.type !== "u") continue;
-            for (let n = 1; n < difficulty; n++) add(Number(item[0]), [item[1], item[2]], foes);
-        }
-    }
-
     const map = {
         ...home, items, expansions: Array.from({ length: 25 }, (_, i) => i + 1),
         skin: data.map.skin, race: home.race, h5Camp: [],
     };
-    return { id, def, difficulty, map, foes, neutral, mine, gifts, items };
+    return { id, def, best, map, foes, neutral, mine, gifts, items };
 }
 
 // Island ground: one 20x20 block per table entry; frame 5 is open water.
@@ -124,9 +114,9 @@ export async function buildQuestTerrain(def) {
 }
 
 export function createQuest(quest, ctx) {
-    const { def, difficulty, foes, mine } = quest;
+    const { def, foes, mine } = quest;
+    let difficulty = 1, started = 0, waiting = true;   // stars are picked in the opening window
     const { itemDefs, placed, api } = ctx;
-    const started = Date.now();
     const losses = new Map();   // unit id -> killed
     let gold = 0, xp = 0, over = false, bossOut = false, chestOpen = false, goldPerKill = 0, pot = 0;
 
@@ -156,15 +146,7 @@ export function createQuest(quest, ctx) {
             return p;
         },
     });
-    const dragons = !def.class.startsWith("QuestBossDragon") ? null : createDragons({
-        def, difficulty, placed, combat: ctx.combat, remove: ctx.remove, focus: ctx.focus, layer: ctx.layer, prop: ctx.spawnProp,
-        spawn: async (unit, x, y, stats) => {
-            if (over) return null;
-            const p = await ctx.spawnFoe(unit, x, y, stats);
-            if (p && p.def.type === "u") p.summoned = true;     // eggs still pay gold and XP
-            return p;
-        },
-    });
+    let dragons = null;
     // BossIA health for the player's level, times the quest's multiplier for the star being played.
     function arm(p) {
         const life = Math.round(bossLife(Number(p.item[0]), level) * (puzzle.life || [1, 2, 2])[difficulty - 1]);
@@ -232,7 +214,24 @@ export function createQuest(quest, ctx) {
     // The collect icon can be tapped as well as the key under it.
     const markerAt = (x, y) => [...markers.keys()].find(key => Math.hypot(key.node.x + key.node.width / 2 - x, key.node.y - 20 - y) < 30) || null;
 
-    function start() {
+    async function start() {
+        report();
+        difficulty = await showQuestIntro({ questClass: def.class, best: quest.best });
+        if (def.class.startsWith("QuestBossDragon")) dragons = createDragons({
+            def, difficulty, placed, combat: ctx.combat, remove: ctx.remove, focus: ctx.focus, layer: ctx.layer, prop: ctx.spawnProp,
+        spawn: async (unit, x, y, stats) => {
+            if (over) return null;
+            const p = await ctx.spawnFoe(unit, x, y, stats);
+            if (p && p.def.type === "u") p.summoned = true;     // eggs still pay gold and XP
+            return p;
+        },
+    });
+        // Stars 2 and 3 on the troll islands bring extra copies of every enemy unit.
+        if (def.scaling === "copies" && difficulty > 1) {
+            const originals = placed.filter(p => p.foe && p.def.type === "u");
+            for (const p of originals) for (let n = 1; n < difficulty; n++) await ctx.spawnFoe(Number(p.item[0]), p.x, p.y, {});
+        }
+        started = Date.now();
         const total = num(def.gold[difficulty - 1]);
         const count = placed.filter(givesGold).length || 1;
         goldPerKill = Math.floor(total / 2 / count);
@@ -242,7 +241,9 @@ export function createQuest(quest, ctx) {
         else if (p.foe && def.goal === "egg") strengthen(p);
         report();
         if (puzzle) setUpPuzzle().then(report);
-        if (dragons) dragons.start().then(report);
+        if (dragons) await dragons.start();
+        report();
+        waiting = false;
     }
     // Stars 2 and 3: stronger enemies (the islands' difficulty setters).
     function strengthen(p) {
@@ -316,5 +317,5 @@ export function createQuest(quest, ctx) {
         }));
     }
 
-    return { update: dt => { if (!over) { fights?.update(dt); dragons?.update(dt); } }, dragons: () => dragons.state(), start, onDeath, tap, report, markerAt, puzzle: () => ({ groups, keys, markers, bosses, found }) };
+    return { update: dt => { if (!over) { fights?.update(dt); dragons?.update(dt); } }, paused: () => waiting, dragons: () => dragons.state(), start, onDeath, tap, report, markerAt, puzzle: () => ({ groups, keys, markers, bosses, found }) };
 }

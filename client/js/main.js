@@ -371,7 +371,7 @@ async function main() {
         },
     });
     combat.attach();
-    app.ticker.add(t => { combat.update(t.deltaMS); quest?.update(t.deltaMS); });
+    app.ticker.add(t => { if (!quest?.paused()) combat.update(t.deltaMS); quest?.update(t.deltaMS); });   // the battle waits for Start Battle
 
     // ---- Enemy camps (camps.js) -------------------------------------------------
     const campTimer = document.getElementById("camp-timer");
@@ -2348,6 +2348,7 @@ async function main() {
         for (let r = 0; r < 12; r++) for (let dx = -r; dx <= r; dx++) for (let dy = -r; dy <= r; dy++) {
             const x = tx + dx, y = ty + dy;
             if (Math.max(Math.abs(dx), Math.abs(dy)) === r && x >= 0 && y >= 0 && x < MAP_SIZE && y < MAP_SIZE
+                && island?.def.shape[Math.floor(x / 20) + 5 * Math.floor(y / 20)] !== 5      // never into a quest island's water
                 && !placed.some(p => x >= footX(p) && x <= p.x && y >= footY(p) && y <= p.y)) return [x, y];
         }
         return [tx, ty];

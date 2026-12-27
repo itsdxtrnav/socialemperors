@@ -464,6 +464,21 @@ body.on-quest :is(#bottom-dock-base, #friends-panel, #btn-build, #btn-darts, #bt
 .qr-window .qr-ok:hover { background-image: url("assets/ui/quest/ok_over.png"); }
 .qr-window .qr-ok:disabled { filter: grayscale(1); cursor: wait; }
 
+#quest-intro { position: fixed; z-index: 120; inset: 0; overflow: hidden; background: rgba(18, 13, 8, .55); }
+.qi-window { position: absolute; left: 50%; top: 50%; width: 620px; height: 545px; transform: translate(-50%, -50%) scale(var(--fit, 1));
+  background: url("assets/ui/quest/start_bg.png"); color: #000; font-family: "SE Eras", Arial, sans-serif; text-align: center; }
+.qi-window > * { position: absolute; margin: 0; }
+.qi-title { left: 144px; top: 6px; width: 334px; font-size: 27px; line-height: 40px; }
+.qi-desc { left: 52px; top: 70px; width: 510px; height: 88px; display: flex; align-items: center; justify-content: center; font-size: 30px; line-height: 1.15; }
+.qi-picture { left: 310px; top: 290px; transform: translate(-50%, -50%); max-width: 560px; }
+.qi-ready { left: 39px; top: 420px; width: 538px; font-size: 24px; color: #fff; text-shadow: 0 0 3px #000, 0 2px 3px #000, 0 0 5px #000; }
+.qi-label { left: 27px; top: 495px; width: 199px; font-size: 21px; }
+.qi-window .qi-star { top: 479px; width: 56px; height: 54px; padding: 0; border: 0; cursor: pointer; background: url("assets/ui/quest/star_off.png") center/contain no-repeat; }
+.qi-window .qi-star.on { background-image: url("assets/ui/quest/star_on.png"); }
+.qi-window .qi-star:disabled { opacity: .55; cursor: default; }
+.qi-window .qi-start { left: 372px; top: 488px; width: 182px; height: 42px; border: 0; cursor: pointer; background: url("assets/ui/quest/start_btn.png") center no-repeat; }
+.qi-window .qi-start:hover { background-image: url("assets/ui/quest/start_btn_over.png"); }
+
 /* Group selection: three compact rows of ten portraits; original 10-column order retained. */
 #bottom-panel-content button.gp-card { width: 44px; height: 42px; padding: 1px; box-sizing: border-box; border: 1px solid #8a5a24;
   border-radius: 4px; background: #fbe9b4; cursor: pointer; pointer-events: auto; }
