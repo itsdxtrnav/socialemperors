@@ -429,14 +429,40 @@ body.on-quest :is(#bottom-dock-base, #friends-panel, #btn-build, #btn-darts, #bt
 #quest-bar { position: fixed; z-index: 40; left: 50%; top: 100px; transform: translateX(-50%); display: flex; gap: 8px;
   align-items: center; flex-wrap: wrap; justify-content: center; width: max-content; max-width: calc(100vw - 16px); }
 #quest-bar[hidden], #quest-result[hidden] { display: none; }
-#quest-bar span, #quest-bar button, #quest-result button { font: bold 14px Arial, sans-serif; color: #fff; text-shadow: 0 1px 3px #000; }
+#quest-bar span, #quest-bar button { font: bold 14px Arial, sans-serif; color: #fff; text-shadow: 0 1px 3px #000; }
 #quest-bar span { background: rgba(30, 20, 8, .8); padding: 9px 12px; border-radius: 8px; white-space: pre; }
-#quest-bar button, #quest-result button { border: 0; min-height: 40px; padding: 0 16px; cursor: pointer;
+#quest-bar button { border: 0; min-height: 40px; padding: 0 16px; cursor: pointer;
   background: url("assets/ui/btn_blue.png") center/100% 100% no-repeat; }
-#quest-result { position: fixed; z-index: 120; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(18, 13, 8, .7); }
-#quest-result div { background: #f2d99a; border: 4px solid #8a5a24; border-radius: 12px; padding: 18px 28px; text-align: center; color: #3c240c; font-family: Arial, sans-serif; }
-#quest-result h2 { margin: 0 0 8px; }
-#quest-result p { white-space: pre-line; font-weight: bold; line-height: 1.6; }
+#quest-result { position: fixed; z-index: 120; inset: 0; overflow: hidden; background: rgba(18, 13, 8, .7); }
+.qr-window { position: absolute; left: 50%; top: 50%; width: 665px; height: 489px; transform: translate(-50%, -50%) scale(var(--fit, 1));
+  background: url("assets/ui/quest/result_bg.png"); color: #252525; font-family: "SE Eras", Arial, sans-serif; }
+.qr-window > *, .qr-scene p { position: absolute; margin: 0; white-space: nowrap; text-align: center; }
+.qr-title { left: 154px; top: 10px; width: 357px; font-size: 34px; line-height: 50px; color: #000; }
+.qr-header { left: 39px; top: 70px; width: 277px; font-size: 20px; text-align: right !important; }
+.qr-gold, .qr-xp { top: 71px; font-size: 20px; }
+.qr-gold { left: 376px; }
+.qr-xp { left: 498px; }
+.qr-window .qr-tab { top: 110px; height: 29px; border: 2px solid #4a2a12; background: #f0d96a; color: #000; font: 15px "SE Eras", Arial, sans-serif; cursor: pointer; }
+.qr-window .qr-tab[aria-pressed="true"] { background: #633; color: #fff; }
+.qr-tab-results { left: 192px; width: 124px; }
+.qr-tab-lost { left: 324px; width: 178px; }
+.qr-scene { left: 43px; top: 154px; width: 560px; height: 220px; }
+.qr-scene img { display: block; width: 560px; height: 220px; }
+.qr-scene p { left: 0; width: 560px; color: #fff; font-size: 25px; text-shadow: 0 0 3px #000, 0 2px 3px #000, 0 0 6px #000; }
+.qr-headline { top: 4px; }
+.qr-line { bottom: 4px; }
+.qr-lost { display: none; inset: 0; pointer-events: none; }
+.show-lost .qr-lost { display: block; }
+.show-lost .qr-scene { display: none; }
+.qr-unit { position: absolute; width: calc(50px * var(--u)); text-align: center; }
+.qr-unit img { width: calc(48px * var(--u)); height: calc(48px * var(--u)); object-fit: contain; border: 1px solid #8a5a24; border-radius: 4px; background: #fbe9b4; }
+.qr-unit span { display: block; font-size: calc(12px * var(--u)); }
+.qr-none { position: absolute; left: 165px; top: 236px; width: 334px; font-size: 26px; }
+.qr-message { left: 45px; top: 397px; width: 579px; font-size: 26px; }
+.qr-status { left: 45px; top: 374px; width: 579px; font: bold 14px Arial, sans-serif; }
+.qr-window .qr-ok { left: 249px; top: 433px; width: 180px; height: 45px; border: 0; cursor: pointer; background: url("assets/ui/quest/ok.png") center no-repeat; }
+.qr-window .qr-ok:hover { background-image: url("assets/ui/quest/ok_over.png"); }
+.qr-window .qr-ok:disabled { filter: grayscale(1); cursor: wait; }
 
 /* Group selection: three compact rows of ten portraits; original 10-column order retained. */
 #bottom-panel-content button.gp-card { width: 44px; height: 42px; padding: 1px; box-sizing: border-box; border: 1px solid #8a5a24;

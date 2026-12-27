@@ -4,6 +4,7 @@
 import { TILE_H, tileTop, MAP_SIZE } from "./iso.js";
 import { BIG_TILE } from "./terrain.js";
 import { bossLife, createBosses } from "./bosses.js";
+import { showQuestResult } from "./quest-result.js";
 
 // Constants.SUBCATFUNC_*
 const DECO = 411, TREASURE = 811, ACTIVATOR = 812, ATREZZO = 1011, TOWNHALL = 135, GATE = 813, BOSS = 84;
@@ -287,31 +288,14 @@ export function createQuest(quest, ctx) {
         over = true;
         if (won) gold += pot;
         const units = [...losses].map(([id, killed]) => [id, killed, Math.round(killed * RECOVERED)]);
-        const lost = units.reduce((n, u) => n + u[1] - u[2], 0);
-        const box = document.getElementById("quest-result");
-        box.querySelector("h2").textContent = won ? "Victory!" : retreat ? "Retreat" : "Defeat";
-        box.querySelector("p").textContent =
-            `Gold gained: ${gold.toLocaleString("en-US")}\nXP gained: ${xp.toLocaleString("en-US")}\nUnits lost: ${lost}`;
-        const button = box.querySelector("button");
-        button.textContent = "Saving…";
-        button.disabled = true;
-        box.hidden = false;
-        const send = async () => {
-            try {
-                await api.sendQuestResult({
-                    client: "html5", map: ctx.townId, quest_id: quest.id, difficulty, win: won ? 1 : 0,
-                    voluntary_end: retreat ? 1 : 0, duration: Math.round((Date.now() - started) / 1000),
-                    resources: { g: gold, x: xp }, units,
-                });
-                button.textContent = "Back to my empire";
-                button.onclick = () => { location.href = "/client/"; };
-            } catch (error) {
-                button.textContent = "Could not save. Try again";
-                button.onclick = send;
-            }
-            button.disabled = false;
-        };
-        await send();
+        await showQuestResult({
+            won, retreat, questClass: def.class, gold, xp,
+            lost: units.map(([id, killed, back]) => [id, killed - back]).filter(u => u[1] > 0),
+        }, itemDefs, () => api.sendQuestResult({
+            client: "html5", map: ctx.townId, quest_id: quest.id, difficulty, win: won ? 1 : 0,
+            voluntary_end: retreat ? 1 : 0, duration: Math.round((Date.now() - started) / 1000),
+            resources: { g: gold, x: xp }, units,
+        }));
     }
 
     return { update: dt => { if (fights && !over) fights.update(dt); }, start, onDeath, tap, report, markerAt, puzzle: () => ({ groups, keys, markers, bosses, found }) };
