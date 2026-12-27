@@ -4,6 +4,7 @@ import { initSettings } from "./settings.js";
 import { buildQuestTerrain, createQuest, loadQuest, questIdFromUrl } from "./quest.js";
 import { attackIdFromUrl, createAttack, loadAttack } from "./attack.js";
 import { createCamps } from "./camps.js";
+import { createDarts } from "./darts.js";
 import { createMissions, setMissionUser, recordMission, recordMissionMax, recordCollect, recordKill } from "./missions.js";
 import { TILE_W, TILE_H, MAP_SIZE, tileTop, tileCenter, worldToTile, footprintAnchor, footprintPolygon, footX, footY } from "./iso.js";
 import { createCombat } from "./combat.js";
@@ -392,6 +393,13 @@ async function main() {
         updateHud: () => updateHud(),
         population: () => population().used,
     }).catch(error => console.warn("Missions unavailable", error));
+    // Daily darts and the storage its prizes go to (home village only).
+    const darts = island ? null : createDarts({
+        config, itemDefs, info, townId, sfx,
+        setStatus: (text, isError) => setStatus(text, isError),
+        updateHud: () => updateHud(),
+        place: def => placeFromStorage(def),
+    });
     const camps = createCamps({
         captured: ids => ids.forEach(id => recordMission("captured", "s" + Number(itemDefs.get(Number(id))?.subcat_functional))),
         trollsDefeated: () => recordMission("trollsDefeated"),
@@ -926,6 +934,15 @@ async function main() {
                 return;
             }
             const built = { id: Number(buildChoice.id), x, y };
+            if (buildChoice.stored) {
+                const left = darts.placed(built.id, x, y);
+                const name = buildChoice.name;
+                if (!left) buildChoice = null;
+                await refreshVillage();
+                setModeButtons();
+                setStatus(left ? `${name} placed. ${left} more in storage.` : `${name} placed.`);
+                return;
+            }
             await runCommand("Buying " + buildChoice.name + "…", [["buy", built.id, x, y, 0, townId, 0, 1, buildChoice.type]]);
             const entry = placed.find(p => p.def.type === "b" && Number(p.item[0]) === built.id && p.x === x && p.y === y);
             if (entry) construction.start(entry);
@@ -2125,6 +2142,21 @@ async function main() {
         }
         setModeButtons();
     };
+    function placeFromStorage(def) {
+        store.hidden = true; movingItem = null; selectedWorker = null; interactionMode = "inspect";
+        setSelection([]); closeBottomPanel();
+        buildChoice = { ...def, stored: true };
+        setModeButtons();
+        setStatus("Tap an empty tile to place " + def.name + ".");
+    }
+    if (darts) {
+        const dartsBtn = document.getElementById("btn-darts"), giftBtn = document.getElementById("btn-gift");
+        for (const [btn, label] of [[dartsBtn, "Darts"], [giftBtn, "Storage"]]) { btn.disabled = false; btn.title = label; btn.setAttribute("aria-label", label); }
+        dartsBtn.onclick = () => { sfx("menu"); darts.open(); };
+        giftBtn.onclick = () => { sfx("menu"); darts.openStorage(); };
+        // PopupDarts.checkForDartsPopup: a new week or day is announced once.
+        if (darts.refresh()) confirmBox(config.localization_strings.find(l => l.name === "DARTS_FREE_DART_POPUP")?.text || "Play your free dart?", () => darts.open(true));
+    }
     moveBtn.onclick = () => {
         buildChoice = null;
         store.hidden = true;

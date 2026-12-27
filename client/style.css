@@ -617,3 +617,45 @@ body.on-quest #status { top: calc(var(--safe-top, 0px) + 190px); }
 .ms-reward-label { position:absolute; left:128px; top:303px; font-size:24px; color:#009; }
 .ms-reward { position:absolute; left:296px; top:303px; width:60px; text-align:right; font-size:24px; }
 body.on-quest :is(#mission-hud, .ms-toast) { display:none !important; }
+
+/* Daily darts and storage (darts.js), laid out on the original PopupDartsMC art. */
+.dt-box { background-size:100% 100%; user-select:none; touch-action:none; }
+.dt-box > * { position:absolute; margin:0; }
+.dt-box .dt-title { left:110px; width:502px; top:8px; text-align:center; font-size:28px; line-height:40px; color:#4e290d; }
+.dt-x { left:672px; top:20px; width:42px; height:42px; }
+.dt-help { left:680px; top:76px; width:30px; height:36px; }
+.dt-countdown { left:436px; top:60px; width:232px; text-align:center; font-weight:700; font-size:18px; color:#4e290d; }
+.dt-info { left:442px; top:122px; width:220px; text-align:center; white-space:pre-line; font:700 17px/1.3 "SE Rounded",var(--font); color:#000; pointer-events:none; }
+.dt-note { left:442px; top:308px; width:220px; text-align:center; font:700 13px/1.25 "SE Rounded",var(--font); color:#000; pointer-events:none; }
+.dt-preview { left:442px; top:200px; width:220px; height:104px; display:flex; justify-content:center; }
+.dt-preview img { max-width:104px; max-height:104px; }
+.dt-play { left:439px; top:336px; width:214px; height:62px; }
+.dt-play img { display:block; }
+.dt-play span { position:absolute; left:42px; width:142px; top:18px; text-align:center; font:700 16px/1.2 "SE Rounded",var(--font); color:#fff; }
+.dt-play:not(.paid) { clip-path:inset(0 26px 0 0); }
+.dt-play[hidden], .dt-aim[hidden] { display:none; }
+.dt-balloon { width:90px; height:90px; pointer-events:none; }
+.dt-balloon img { display:block; pointer-events:none; }
+.dt-balloon::after { content:""; position:absolute; left:16px; top:14px; width:58px; height:62px; pointer-events:auto; cursor:pointer; }
+.dt-balloon:disabled::after { display:none; }
+.dt-card { top:437px; width:84px; height:106px; text-align:center; }
+.dt-card > img:first-child { position:absolute; left:0; top:0; }
+.dt-card .dt-thumb { position:absolute; left:12px; top:16px; width:56px; height:56px; object-fit:contain; }
+.dt-card small { position:absolute; left:0; width:80px; top:2px; font-size:11px; font-weight:700; color:#7a4a12; }
+.dt-card span { position:absolute; left:2px; width:76px; top:80px; font-size:11px; font-weight:700; line-height:1.05; color:#000; }
+.dt-extra { left:614px; top:419px; width:100px; height:121px; }
+.dt-extra .dt-thumb { left:18px; top:20px; width:64px; height:64px; }
+.dt-extra span { width:92px; top:96px; }
+.dt-collect { left:34px; top:413px; font-weight:700; font-size:18px; color:#4e290d; }
+.dt-free { left:599px; top:398px; width:106px; text-align:center; font-weight:700; font-size:19px; color:#e7501d; }
+.dt-aim { width:78px; height:253px; pointer-events:none; z-index:3; }
+.dt-helpsheet { left:90px; top:80px; width:586px; height:330px; z-index:4; display:flex; align-items:center; justify-content:center; background:#fff8d8f5; border:3px solid #75431a; border-radius:12px; cursor:pointer; }
+.dt-helpsheet p { margin:0; padding:20px; white-space:pre-line; font:700 17px/1.4 "SE Rounded",var(--font); color:#4e290d; }
+.st-box h2 { left:158px; width:268px; top:21px; font-size:28px; line-height:34px; position:absolute; margin:0; text-align:center; }
+.st-box .ms-x { position:absolute; left:519px; top:11px; width:40px; height:40px; }
+.st-grid { position:absolute; left:50px; top:68px; width:486px; height:262px; overflow:auto; display:flex; flex-wrap:wrap; gap:6px; align-content:flex-start; }
+.ms-box .st-card { position:relative; width:90px; height:112px; border:2px solid #d0a94f; border-radius:8px; background:#fff8d8; }
+.st-card img { display:block; width:64px; height:64px; object-fit:contain; margin:6px auto 2px; }
+.st-card span { display:block; font:700 11px/1.1 "SE Rounded",var(--font); color:#000; }
+.st-card b { position:absolute; right:4px; top:2px; font-size:13px; color:#7a4a12; }
+.st-empty { width:100%; text-align:center; font-weight:700; color:#4e290d; }

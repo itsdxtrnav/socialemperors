@@ -54,6 +54,9 @@ def remove_lost_units(town, units):
                 town["items"].remove(item)
                 lost -= 1
 
+def map_ids(ids):
+    return [int(i) for i in ids if int(i) > 0]
+
 def command(USERID, data):
     timestamp = data["ts"]
     first_number = data["first_number"]
@@ -343,6 +346,36 @@ def do_command(USERID, cmd, args):
             for i in range(item_id - length + 1):
                 save["privateState"]["gifts"].append(0)
         save["privateState"]["gifts"][item_id] += 1
+
+    elif cmd == Constant.CMD_STORE_ADD_ITEMS:
+        item_ids = json.loads(args[0]) if isinstance(args[0], str) else args[0]
+        gifts = save["privateState"]["gifts"]
+        for item_id in map_ids(item_ids):
+            print("Store gift", str(get_name_from_item_id(item_id)))
+            gifts += [0] * (item_id + 1 - len(gifts))
+            gifts[item_id] += 1
+
+    elif cmd == Constant.CMD_DARTS_RESET:
+        state = save["privateState"]
+        now = timestamp_now()
+        state.update(timeStampDartsReset=now, timeStampDartsNewFree=now, dartsBalloonsShot=[],
+                     dartsRandomSeed=int(args[0]), dartsHasFree=True, dartsGotExtra=False)
+
+    elif cmd == Constant.CMD_DARTS_NEW_FREE:
+        save["privateState"].update(timeStampDartsNewFree=timestamp_now(), dartsHasFree=True)
+
+    elif cmd == Constant.CMD_DARTS_SHOOT_BALLOON:
+        index, paid = int(args[0]), bool(args[1])
+        got_extra = len(args) > 2 and bool(args[2])
+        state = save["privateState"]
+        if 0 <= index < 25 and index not in state["dartsBalloonsShot"]:
+            state["dartsBalloonsShot"].append(index)
+            if paid:
+                cost = int(game_config()["globals"]["DART_COST_CASH"])
+                save["playerInfo"]["cash"] = max(save["playerInfo"]["cash"] - cost, 0)
+        state["dartsHasFree"] = False
+        if got_extra:
+            state["dartsGotExtra"] = True
 
     elif cmd == Constant.CMD_PLACE_GIFT:
         item_id = args[0]
