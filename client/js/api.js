@@ -45,6 +45,7 @@ export const settled = () => commandQueue;
 let readOnly = false;
 export const setReadOnly = value => { readOnly = value; };
 export const sendQuestResult = result => send([["end_quest", JSON.stringify(result)]]);
+export const sendAttackResult = result => send([["end_attack", JSON.stringify(result)]]);
 export function sendCommands(commands) {
     return readOnly ? Promise.resolve({ result: "ok" }) : send(commands);
 }

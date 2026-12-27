@@ -109,7 +109,7 @@ for (const [label, top, height, minLevel] of entries) {
   // A locked entry does nothing but show why (touch screens have no hover).
   button.addEventListener("click", event => {
     if (lockText(label, minLevel)) { event.stopImmediatePropagation(); show(); return; }
-    if (label !== "Quests") {   // not in this client yet
+    if (label !== "Quests" && label !== "PvP") {   // not in this client yet
       tip.textContent = "Not available yet";
       tip.style.top = Math.max(0, top - 6) + "px";
       tip.hidden = false;
@@ -244,3 +244,54 @@ window.addEventListener("keydown", event => {
     worldBtn.setAttribute("aria-expanded", "false");
   }
 });
+
+// PvP. The original matched you with other players; here the empires are the ones shipped with the game
+// (and any other saves on this server). Your honor points and rank sit on top.
+const RIVALS = ["1111", "100000030", "100000031", "100000032"];
+const pvp = document.createElement("div");
+pvp.id = "pvp";
+pvp.hidden = true;
+pvp.setAttribute("role", "dialog");
+pvp.setAttribute("aria-label", "Attack an empire");
+document.body.append(pvp);
+
+async function openPvp() {
+  menu.hidden = true;
+  worldBtn.setAttribute("aria-expanded", "false");
+  pvp.innerHTML = '<div class="pvp-window">Loading…</div>';
+  pvp.hidden = false;
+  const win = pvp.firstChild;
+  try {
+    await api.loadSession();
+    const [config, info] = await Promise.all([api.getGameConfig(), api.getPlayerInfo()]);
+    const others = (info.neighbors || []).map(n => String(n.pid)).filter(pid => !RIVALS.includes(pid));
+    const rivals = (await Promise.all([...RIVALS, ...others].map(id => api.getNeighborInfo(id)
+      .then(d => ({ id, name: d.playerInfo.name, level: d.map.level })).catch(() => null)))).filter(Boolean);
+    const honor = Number(info.privateState.honorPoints) || 0;
+    const ranks = config.honor_levels || [];
+    const rank = ranks.reduce((best, r, i) => honor >= Number(r.points) ? i : best, 0);
+    win.innerHTML = '<div class="pvp-head"><img alt=""><div><b></b><br><span></span></div><button type="button" aria-label="Close">×</button></div>';
+    win.querySelector("img").src = `assets/ui/ranks/b_${rank + 1}.png`;
+    win.querySelector("b").textContent = ranks[rank]?.rank || "";
+    win.querySelector("span").textContent = `Honor Points: ${honor}`;
+    win.querySelector("button").onclick = () => { pvp.hidden = true; };
+    for (const rival of rivals) {
+      const row = document.createElement("div");
+      row.className = "pvp-row";
+      const who = document.createElement("span");
+      who.textContent = `${rival.name} · level ${rival.level}`;
+      const attack = document.createElement("button");
+      attack.type = "button";
+      attack.textContent = "Attack";
+      attack.onclick = () => { location.href = "?attack=" + encodeURIComponent(rival.id); };
+      row.append(who, attack);
+      win.append(row);
+    }
+  } catch (error) {
+    console.error(error);
+    win.textContent = "Could not load the empires. Tap outside to close.";
+  }
+}
+pvp.addEventListener("click", event => { if (event.target === pvp) pvp.hidden = true; });
+// Runs after the level lock check above, which stops the event for players below level 6.
+buttons.PvP.addEventListener("click", openPvp);

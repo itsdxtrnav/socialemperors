@@ -2,6 +2,7 @@ import * as api from "./api.js";
 import { sfx, initMusic } from "./audio.js";
 import { initSettings } from "./settings.js";
 import { buildQuestTerrain, createQuest, loadQuest, questIdFromUrl } from "./quest.js";
+import { attackIdFromUrl, createAttack, loadAttack } from "./attack.js";
 import { createCamps } from "./camps.js";
 import { TILE_W, TILE_H, MAP_SIZE, tileTop, tileCenter, worldToTile, footprintAnchor, footprintPolygon, footX, footY } from "./iso.js";
 import { createCombat } from "./combat.js";
@@ -112,7 +113,11 @@ async function main() {
     updateBootScreen(25, "Preparing the world…");
     const itemDefs = new Map(config.items.map(i => [Number(i.id), i]));
     const questId = questIdFromUrl();
-    const island = questId ? await loadQuest(questId, { api, info, itemDefs }) : null;
+    const attackId = attackIdFromUrl();
+    // A quest island or an attacked empire: the same battle screen, with a different map behind it.
+    const island = questId ? await loadQuest(questId, { api, info, itemDefs })
+        : attackId ? await loadAttack(attackId, { api, info, itemDefs }) : null;
+    const questIsland = island && !island.attack;
     if (island) api.setReadOnly(true);
     let quest = null;
     const map = island ? island.map : info.map;
@@ -129,7 +134,7 @@ async function main() {
     const app = new PIXI.Application();
     await app.init({
         resizeTo: window,
-        background: island ? 0x2e94e6 : SKIN_COLORS[Number(map.skin) || 0] ?? SKIN_COLORS[0],
+        background: questIsland ? 0x2e94e6 : SKIN_COLORS[Number(map.skin) || 0] ?? SKIN_COLORS[0],
         antialias: false,
         resolution: Math.min(window.devicePixelRatio || 1, 2),
         autoDensity: true,
@@ -157,11 +162,11 @@ async function main() {
     combatLayer.sortableChildren = true;
     world.addChild(ground, ambient, footprints, selectRings, objects, combatLayer, selectionOverlay);
 
-    updateBootScreen(30, island ? "Preparing the quest island…" : "Building the island…");
-    if (!island) drawGround(ground);
+    updateBootScreen(30, questIsland ? "Preparing the quest island…" : "Building the island…");
+    if (!questIsland) drawGround(ground);
     else world.addChildAt(await buildQuestTerrain(island.def), 0);
     // The original land blocks plus soft ground variation. Falls back to the flat diamond.
-    const terrain = island ? null : await buildTerrain(Number(map.skin) || 0, map.expansions);
+    const terrain = questIsland ? null : await buildTerrain(Number(map.skin) || 0, map.expansions);
     updateBootScreen(40, "Loading buildings and unit sprites…");
     if (terrain) {
         world.addChildAt(terrain.land, 0);
@@ -2348,14 +2353,15 @@ async function main() {
         for (let r = 0; r < 12; r++) for (let dx = -r; dx <= r; dx++) for (let dy = -r; dy <= r; dy++) {
             const x = tx + dx, y = ty + dy;
             if (Math.max(Math.abs(dx), Math.abs(dy)) === r && x >= 0 && y >= 0 && x < MAP_SIZE && y < MAP_SIZE
-                && island?.def.shape[Math.floor(x / 20) + 5 * Math.floor(y / 20)] !== 5      // never into a quest island's water
+                && island?.def.shape?.[Math.floor(x / 20) + 5 * Math.floor(y / 20)] !== 5      // never into a quest island's water
                 && !placed.some(p => x >= footX(p) && x <= p.x && y >= footY(p) && y <= p.y)) return [x, y];
         }
         return [tx, ty];
     }
     function startIsland() {
         document.body.classList.add("on-quest");
-        quest = createQuest(island, {
+        quest = (island.attack ? createAttack : createQuest)(island, {
+            config,
             itemDefs, placed, api, townId,
             confirm: (message, yes) => confirmBox(message, yes),
             focus: p => { const c = tileCenter(p.x, p.y); centerOn(c.x, c.y); },

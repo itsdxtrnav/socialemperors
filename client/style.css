@@ -479,6 +479,39 @@ body.on-quest :is(#bottom-dock-base, #friends-panel, #btn-build, #btn-darts, #bt
 .qi-window .qi-start { left: 372px; top: 488px; width: 182px; height: 42px; border: 0; cursor: pointer; background: url("assets/ui/quest/start_btn.png") center no-repeat; }
 .qi-window .qi-start:hover { background-image: url("assets/ui/quest/start_btn_over.png"); }
 
+.at-window { position: absolute; left: 50%; top: 50%; width: 683px; height: 550px; transform: translate(-50%, -50%) scale(var(--fit, 1));
+  background: url("assets/ui/attack/result_bg.png"); color: #252525; font-family: "SE Eras", Arial, sans-serif; text-align: center; }
+.at-window > *, .at-body p, .at-body > img { position: absolute; margin: 0; white-space: nowrap; }
+.at-title { left: 177px; top: 9px; width: 322px; font-size: 31px; line-height: 42px; color: #000; }
+.at-role { top: 22px; width: 140px; font-size: 24px; line-height: 30px; color: #000; }
+.at-level { top: 68px; width: 41px; font-size: 16px; color: #000; }
+.at-name { top: 71px; width: 146px; font-size: 12px; overflow: hidden; }
+.at-count { width: 30px; font-size: 15px; text-align: right; }
+.at-stat { font-size: 15px; }
+.at-window .at-tab { top: 141px; height: 27px; padding: 0; border: 2px solid #4a2a12; background: #f0d96a; color: #000; font: 15px "SE Eras", Arial, sans-serif; cursor: pointer; }
+.at-window .at-tab[aria-pressed="true"] { background: #633; color: #fff; }
+.at-body { inset: 0; pointer-events: none; }
+.at-picture { left: 61px; top: 185px; width: 560px; height: 220px; }
+.at-verdict { left: 61px; top: 371px; width: 560px; font-size: 25px; color: #fff; text-shadow: 0 0 3px #000, 0 2px 3px #000, 0 0 6px #000; }
+.at-won { left: 90px; top: 424px; font-size: 20px; }
+.at-icons { left: 190px; top: 417px; }
+.at-value { top: 424px; font-size: 20px; }
+.at-none { left: 166px; top: 240px; width: 334px; font-size: 26px; }
+.at-message { left: 49px; top: 455px; width: 579px; font-size: 24px; }
+.at-status { left: 49px; top: 532px; width: 579px; font: bold 13px Arial, sans-serif; }
+.at-window .at-ok { left: 253px; top: 488px; width: 180px; height: 44px; border: 0; cursor: pointer; background: url("assets/ui/quest/ok.png") center no-repeat; }
+.at-window .at-ok:hover { background-image: url("assets/ui/quest/ok_over.png"); }
+.at-window .at-ok:disabled { filter: grayscale(1); cursor: wait; }
+#pvp { position: fixed; z-index: 110; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(18, 13, 8, .6); }
+#pvp[hidden] { display: none; }
+.pvp-window { width: min(440px, calc(100vw - 20px)); max-height: calc(100vh - 20px); overflow: auto; box-sizing: border-box; padding: 14px;
+  background: #f8f3cf; border: 6px solid #6b3f1c; border-radius: 12px; color: #252525; font: 15px "SE Eras", Arial, sans-serif; }
+.pvp-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.pvp-head img { width: 56px; height: 56px; object-fit: contain; }
+.pvp-head div { flex: 1; }
+.pvp-window button { min-height: 38px; padding: 0 14px; border: 2px solid #4a2a12; border-radius: 8px; background: #f0d96a; font: inherit; cursor: pointer; }
+.pvp-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-top: 1px solid #c9a96a; }
+
 /* Group selection: three compact rows of ten portraits; original 10-column order retained. */
 #bottom-panel-content button.gp-card { width: 44px; height: 42px; padding: 1px; box-sizing: border-box; border: 1px solid #8a5a24;
   border-radius: 4px; background: #fbe9b4; cursor: pointer; pointer-events: auto; }

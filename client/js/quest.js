@@ -25,6 +25,17 @@ const PUZZLES = {
     QuestBossWorm: { noun: "Braziers", group: (x, y) => (x < 50 ? 0 : 1) + (y < 50 ? 0 : 2), boss: 566, life: [0.8, 2, 2], at: [49, 49], buildings: true },
 };
 
+// IsoEngine.getCurrentArmy: the unit ids that march out from the home village.
+export function armyOf(home, itemDefs) {
+    const camp = new Set((home.h5Camp || []).map(String));
+    return home.items.filter(item => {
+        if (camp.has(String(item.slice(0, 3)))) return false;            // the village's enemy camp
+        const d = itemDefs.get(Number(item[0]));
+        if (d?.race && d.race !== home.race) return false;               // enemy camp soldiers standing in the village
+        return d?.type === "u" && num(d.attack) > 0 && !STAY_HOME.has(Number(d.subcat_functional));
+    }).map(item => Number(item[0]));
+}
+
 export const questIdFromUrl = () => new URLSearchParams(location.search).get("quest");
 
 export async function loadQuest(id, { api, info, itemDefs }) {
@@ -79,13 +90,7 @@ export async function loadQuest(id, { api, info, itemDefs }) {
     };
 
     // The army: everything that fights in the home village, plus the island's free units still owed.
-    const camp = new Set((home.h5Camp || []).map(String));
-    for (const item of home.items) {
-        if (camp.has(String(item.slice(0, 3)))) continue;                  // the village's enemy camp
-        const d = itemDefs.get(Number(item[0]));
-        if (d?.race && d.race !== home.race) continue;   // enemy camp soldiers standing in the village
-        if (d?.type === "u" && num(d.attack) > 0 && !STAY_HOME.has(Number(d.subcat_functional))) add(Number(item[0]), def.start, mine);
-    }
+    for (const unit of armyOf(home, itemDefs)) add(unit, def.start, mine);
     for (const [unit, count] of free) for (let n = 0; n < count; n++) gifts.add(add(unit, def.start, mine));
     // Scripted enemies (QuestBossDragon2).
     for (const [unit, x, y] of def.spawn || []) add(unit, [x, y], foes);

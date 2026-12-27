@@ -30,6 +30,19 @@ def end_quest(save, town_id, quest_id, win, difficulty, gold, xp, units):
         ranks = state["questsRank"] if isinstance(state.get("questsRank"), dict) else {}
         ranks[quest_id] = max(int(difficulty), ranks.get(quest_id, 0))
         state["questsRank"] = ranks
+    remove_lost_units(town, units)
+
+def end_attack(save, town_id, gold, xp, honor, units):
+    """HTML5 client: loot, XP, honor points and lost units. The attacked empire is left as it was."""
+    town = save["maps"][town_id]
+    town["coins"] += max(0, min(int(gold), game_config()["globals"]["MAX_GOLD_ASSAULT"]))
+    town["xp"] += max(0, int(xp))
+    town["level"] = max(int(town["level"]), get_level_from_xp(town["xp"]))
+    state = save["privateState"]
+    state["honorPoints"] = int(state.get("honorPoints", 0)) + max(0, min(int(honor), 10))
+    remove_lost_units(town, units)
+
+def remove_lost_units(town, units):
     for unit_id, killed, recovered in units:
         lost = int(killed) - int(recovered)
         for item in list(town["items"]):
@@ -591,6 +604,14 @@ def do_command(USERID, cmd, args):
                   units if data.get("client") == "html5" else [])
 
         print(f"Ended quest {quest_id}.")
+
+    elif cmd == Constant.CMD_END_ATTACK:
+        data = json.loads(args[0])
+        if data.get("client") != "html5":
+            print("Ignored end of attack (Flash client).")
+            return
+        end_attack(save, data["map"], data["resources"]["g"], data["resources"]["x"], data["honor"], data["units"])
+        print(f"Ended attack on {data['victim']}.")
 
     elif cmd == Constant.CMD_ADD_COLLECTABLE:
         collection_id = args[0]
