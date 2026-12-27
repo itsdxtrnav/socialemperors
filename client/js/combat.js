@@ -102,9 +102,10 @@ export function createCombat(ctx) {
             return;
         }
         if (tex) n.texture = tex;
-        n.scale.x = s.mirror ? -1 : 1;
-        n.x = s.mirror ? c.x + ax : c.x - ax;
-        n.y = c.y - ay;
+        const size = s.size || 1;
+        n.scale.set(s.mirror ? -size : size, size);
+        n.x = s.mirror ? c.x + ax * size : c.x - ax * size;
+        n.y = c.y - ay * size;
     }
     function glide(p, from) {
         const s = p.c, to = tileCenter(s.fx, s.fy), n = p.node;
@@ -159,6 +160,7 @@ export function createCombat(ctx) {
             p.c = { building: true, fx: p.x - (p.w - 1) / 2, fy: p.y - (p.h - 1) / 2, facing: 5, mirror: false,
                 target: null, attacking: null, nextAttack: 0, dead: false, deadAt: 0 };
             p.health = num(p.def.life);
+            if (!obstacles.includes(p)) obstacles.push(p);
             return;
         }
         const off = { x: p.offsetX || 0, y: p.offsetY || 0 };
@@ -187,6 +189,7 @@ export function createCombat(ctx) {
         })).concat(deadKeys.map(key => ({ key, dead: true })));
     }
     const deadKeys = [];
+    const beams = [];
 
     // ---- orders and AI -----------------------------------------------------------------
     function orderAttack(units, target) {
@@ -199,7 +202,7 @@ export function createCombat(ctx) {
     }
     function acquire(p) {
         const s = p.c, me = pos(p);
-        let best = null, bestD = AGGRO_RANGE;
+        let best = null, bestD = s.aggro || AGGRO_RANGE;
         if (num(p.def.attack) <= 0) return;
         for (const q of placed) {
             if (!targetable(q) || !isCombatant(q) || isEnemy(q) === isEnemy(p)) continue;
@@ -231,21 +234,38 @@ export function createCombat(ctx) {
             if (d <= range(p) + REACH_SLACK + 0.7) hurt(t, p);
             return;
         }
+        // Dragons breathe: a red beam (the Deadly Dragon) lands at once, a fireball flies like an arrow.
+        if (p.def.shot === "beam") {
+            const a = tileCenter(s.fx, s.fy), b = tileCenter(t.c.fx, t.c.fy);
+            beams.push({ x0: a.x, y0: a.y - 110, x1: b.x, y1: b.y - 25, until: clock + 300 });
+            hurt(t, p);
+            return;
+        }
         // Ranged: an arrow that flies to where the target stands now.
         const from = tileCenter(s.fx, s.fy), to = tileCenter(t.c.fx, t.c.fy);
         const len = Math.hypot(to.x - from.x, to.y - from.y);
         arrows.push({
             x0: from.x, y0: from.y - 40, x1: to.x, y1: to.y - 30, t0: clock,
-            dur: Math.max(120, len / ARROW_PX_PER_S * 1000), shooter: p, target: t, ax: to.x, ay: to.y,
+            dur: Math.max(120, len / ARROW_PX_PER_S * 1000), fire: p.def.shot === "fire", shooter: p, target: t, ax: to.x, ay: to.y,
         });
     }
     function hurt(t, attacker, power = num(attacker.def.attack)) {
         if (!targetable(t)) return;
+        t.c.onHit?.(attacker);
+        if (t.c.invulnerable) return;
         const { damage, crit } = calculateDamage(power, num(t.def.defense));
         t.health = Math.max(0, t.health - damage);
         float(t, String(damage), isEnemy(t) ? 0xffe14d : 0xff5a4d, crit ? 1.4 : 1);
         // IA.BeingAttacked: an idle aggressive unit answers whoever hit it.
-        if (!t.c.target && !t.moving && !t.c.forced) t.c.target = attacker;
+        if (!t.c.target && !t.moving && !t.c.forced && !t.c.passive) t.c.target = attacker;
+        ctx.onHealth(t);
+        if (t.health <= 0) kill(t);
+    }
+    // Scripted damage: ignores defense and invulnerability.
+    function wound(t, amount) {
+        if (!isAlive(t)) return;
+        t.health = Math.max(0, t.health - Math.round(amount));
+        float(t, String(Math.round(Math.min(amount, 99999))), 0xffe14d, 1.4);
         ctx.onHealth(t);
         if (t.health <= 0) kill(t);
     }
@@ -290,6 +310,10 @@ export function createCombat(ctx) {
             return;
         }
         if (s.redraw && !s.attacking) showRest(p);
+        if (s.passive) {                      // flying a scripted route or laying eggs: no fighting
+            if (s.route?.length) walk(p, dt); else showRest(p);
+            return;
+        }
 
         if (s.attacking) {
             const a = s.attacking, el = clock - a.t0;
@@ -377,6 +401,12 @@ export function createCombat(ctx) {
         s.burrowed = under; s.route = null; s.target = null; s.attacking = null; s.settled = false;
         if (under) for (const q of placed) if (q.c?.target === p) { q.c.target = null; q.c.forced = false; }
     }
+    // A boss taken over by its script: flies straight to `to`, over anything. No `to` = stay put.
+    function fly(p, to) {
+        const s = p.c;
+        Object.assign(s, { passive: true, rooted: false, target: null, forced: false, attacking: null, settled: false, route: to ? [to] : [] });
+    }
+    function release(p) { Object.assign(p.c, { passive: false, route: null, slotFor: null }); }
     // Buildings cannot be walked into: head for the closest reachable tile around the footprint.
     function routeToBuilding(p, b) {
         const s = p.c, ring = [];
@@ -453,12 +483,18 @@ export function createCombat(ctx) {
                 const top = s.building ? p.node.height * 0.7 : null;
                 const w = 42, h = 6, x = c.x - w / 2;
                 const ay = manifest[p.def.img_name]?.walk?.[s.facing]?.ay ?? 80;
-                const y = c.y - (top ?? ay) - 12;
+                const y = c.y - (top ?? ay * (s.size || 1)) - 12;
                 const lost = Math.round((w - 2) * (1 - p.health / max));
                 gfx.rect(x - 1, y - 1, w + 2, h + 2).fill(0x000000);
                 gfx.rect(x, y, w, h).fill(0x009933);
                 if (lost > 0) gfx.rect(x + w - 1 - lost, y, lost, h).fill(0xcc0000);
             }
+        }
+        for (let i = beams.length - 1; i >= 0; i--) {
+            const b = beams[i];
+            if (clock >= b.until) { beams.splice(i, 1); continue; }
+            gfx.moveTo(b.x0, b.y0).lineTo(b.x1, b.y1).stroke({ width: 10, color: 0xd1160c, alpha: 0.6 });
+            gfx.moveTo(b.x0, b.y0).lineTo(b.x1, b.y1).stroke({ width: 4, color: 0xffd0a0 });
         }
         for (const a of arrows) {
             const k = Math.min(1, (clock - a.t0) / a.dur);
@@ -466,6 +502,7 @@ export function createCombat(ctx) {
             const x = a.x0 + (a.x1 - a.x0) * k, y = a.y0 + (a.y1 - a.y0) * k - arc;
             const k2 = Math.max(0, k - 0.05);
             const x2 = a.x0 + (a.x1 - a.x0) * k2, y2 = a.y0 + (a.y1 - a.y0) * k2 - Math.sin(Math.PI * k2) * 40;
+            if (a.fire) { gfx.circle(x, y, 9).fill(0xff7a14); gfx.circle(x, y, 4).fill(0xffe58a); continue; }
             gfx.moveTo(x2, y2).lineTo(x, y).stroke({ width: 3, color: 0x4a2d12 });
             gfx.circle(x, y, 2.5).fill(0xdddddd);
         }
@@ -495,5 +532,5 @@ export function createCombat(ctx) {
 
     function refreshObstacles() { obstacles = placed.filter(p => p.def.type !== "u"); }
 
-    return { add: p => init(p), damage: hurt, setBurrowed, refreshObstacles, attach, snapshot, update, orderAttack, isEnemy, isCombatant, isAlive, calculateDamage };
+    return { add: p => init(p), damage: hurt, wound, slay: p => wound(p, p.health), fly, release, setBurrowed, refreshObstacles, attach, snapshot, update, orderAttack, isEnemy, isCombatant, isAlive, calculateDamage };
 }

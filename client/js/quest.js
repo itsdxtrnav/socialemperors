@@ -5,6 +5,7 @@ import { TILE_H, tileTop, MAP_SIZE } from "./iso.js";
 import { BIG_TILE } from "./terrain.js";
 import { bossLife, createBosses } from "./bosses.js";
 import { showQuestResult } from "./quest-result.js";
+import { createDragons } from "./dragons.js";
 
 // Constants.SUBCATFUNC_*
 const DECO = 411, TREASURE = 811, ACTIVATOR = 812, ATREZZO = 1011, TOWNHALL = 135, GATE = 813, BOSS = 84;
@@ -45,6 +46,8 @@ export async function loadQuest(id, { api, info, itemDefs }) {
         const d = itemDefs.get(Number(item[0]));
         if (!d) continue;
         if (Number(item[0]) === def.boss?.egg) { foes.add(item); continue; }   // the egg to break
+        // QuestBossDragon2: every building that was already there is scenery.
+        if (d.type !== "u" && def.class === "QuestBossDragon2") { neutral.add(item); continue; }
         if (d.type !== "u" && NEUTRAL.has(Number(d.subcat_functional))) { neutral.add(item); continue; }
         const gift = free.get(Number(item[0]));
         if (d.type === "u" && gift > 0) { free.set(Number(item[0]), gift - 1); mine.add(item); gifts.add(item); }
@@ -137,7 +140,8 @@ export function createQuest(quest, ctx) {
     const enemyUnits = () => placed.filter(p => p.foe && p.def.type === "u" && alive(p));
     const townhalls = () => placed.filter(p => p.foe && Number(p.def.subcat_functional) === TOWNHALL && alive(p));
     const ownUnits = () => placed.filter(p => p.mine && alive(p));
-    const givesGold = p => p.foe && num(p.def.attack) > 0 && !num(p.def.collect);
+    const givesGold = def.class === "QuestBossDragon2" ? p => [434, 739].includes(Number(p.item[0]))   // eggs and golden dragons
+        : p => p.foe && num(p.def.attack) > 0 && !num(p.def.collect);
 
     const puzzle = PUZZLES[def.class];
     const groups = [[], [], [], []], keys = [], markers = new Map();   // key item -> its collect icon
@@ -149,6 +153,15 @@ export function createQuest(quest, ctx) {
             if (over) return null;
             const p = await ctx.spawnFoe(unit, x, y, stats);
             if (p) p.summoned = true;           // no gold or XP for a boss's helpers
+            return p;
+        },
+    });
+    const dragons = !def.class.startsWith("QuestBossDragon") ? null : createDragons({
+        def, difficulty, placed, combat: ctx.combat, remove: ctx.remove, focus: ctx.focus, layer: ctx.layer, prop: ctx.spawnProp,
+        spawn: async (unit, x, y, stats) => {
+            if (over) return null;
+            const p = await ctx.spawnFoe(unit, x, y, stats);
+            if (p && p.def.type === "u") p.summoned = true;     // eggs still pay gold and XP
             return p;
         },
     });
@@ -224,9 +237,12 @@ export function createQuest(quest, ctx) {
         const count = placed.filter(givesGold).length || 1;
         goldPerKill = Math.floor(total / 2 / count);
         pot = Math.floor(total / 2);
-        for (const p of placed) if (p.foe) strengthen(p);
+        if (def.class === "QuestBossDragon2") goldPerKill = Math.floor(total / 2 / 10);   // 8 eggs + 2 dragons
+        for (const p of placed) if (p.foe && !dragons) strengthen(p);
+        else if (p.foe && def.goal === "egg") strengthen(p);
         report();
         if (puzzle) setUpPuzzle().then(report);
+        if (dragons) dragons.start().then(report);
     }
     // Stars 2 and 3: stronger enemies (the islands' difficulty setters).
     function strengthen(p) {
@@ -238,8 +254,8 @@ export function createQuest(quest, ctx) {
 
     function report() {
         const stars = "★".repeat(difficulty) + "☆".repeat(3 - difficulty);
-        const left = def.goal === "townhalls" ? `Town halls left: ${townhalls().length}` :
-            def.goal === "egg" && !bossOut ? "Destroy the giant egg" :
+        const left = dragons ? dragons.status() :
+            def.goal === "townhalls" ? `Town halls left: ${townhalls().length}` :
             chestOpen ? "Tap the treasure chest!" :
             puzzle && found < needed ? `${puzzle.noun}: ${found}/${needed}` : puzzle ? "Defeat the boss!" : `Enemies alive: ${enemyUnits().length}`;
         text.textContent = `${stars}  ${left}`;
@@ -260,14 +276,16 @@ export function createQuest(quest, ctx) {
             const stats = def.boss.stats[difficulty - 1];
             const boss = await ctx.spawnFoe(def.boss.unit, def.boss.at[0], def.boss.at[1], stats);
             if (boss) goldPerKill = 0;
+            await dragons.hatch(boss);
             pot *= 2;   // QuestBossDragon.summonBoss doubles the completion reward
         }
         if (puzzle) checkGroups();
+        if (dragons) dragons.onDeath(p);
         report();
         if (!ownUnits().length) return finish(false);
         if (chestOpen) return;
-        const won = puzzle ? bossesDead() : def.goal === "townhalls" ? !townhalls().length :
-            def.goal === "egg" ? bossOut && !enemyUnits().length : !enemyUnits().length;
+        const won = puzzle ? bossesDead() : dragons ? dragons.won() :
+            def.goal === "townhalls" ? !townhalls().length : !enemyUnits().length;
         if (!won) return;
         const chest = def.goal === "chest" && placed.find(q => Number(q.def.subcat_functional) === TREASURE);
         if (!chest) return finish(true);
@@ -298,5 +316,5 @@ export function createQuest(quest, ctx) {
         }));
     }
 
-    return { update: dt => { if (fights && !over) fights.update(dt); }, start, onDeath, tap, report, markerAt, puzzle: () => ({ groups, keys, markers, bosses, found }) };
+    return { update: dt => { if (!over) { fights?.update(dt); dragons?.update(dt); } }, dragons: () => dragons.state(), start, onDeath, tap, report, markerAt, puzzle: () => ({ groups, keys, markers, bosses, found }) };
 }

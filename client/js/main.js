@@ -2371,6 +2371,15 @@ async function main() {
                 combat.add(p);
                 return p;
             },
+            // Scenery put down by a quest script, on the exact tile (rocks that close a path).
+            spawnProp: async (unit, x, y) => {
+                const item = [unit, x, y, 0, 0, 0];
+                island.neutral.add(item);
+                map.items.push(item);
+                await addItem(item);
+                combat.refreshObstacles();
+                return placed.find(q => q.item === item) || null;
+            },
             spawnOwn: async (unit, x, y) => {
                 const item = [unit, ...freeTile(x, y), 0, 0, 0];
                 island.mine.add(item);
