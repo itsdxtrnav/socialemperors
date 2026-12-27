@@ -1,5 +1,5 @@
 // Daily darts, after the original popups/PopupDarts.as (art from PopupDartsMC), and the storage
-// ("gift box") the prizes go to. 25 balloons hide 6 units; one free dart a day, more for cash.
+// ("gift box") the prizes go to; the box is shown by the store window. 25 balloons hide 6 units; one free dart a day, more for cash.
 import * as api from "./api.js";
 
 const UI = "assets/ui/darts/";
@@ -230,26 +230,13 @@ export function createDarts(ctx) {
         if (ready && state.dartsHasFree && shot.length < BALLOONS) aimDart();
     }
 
-    // The original keeps won and stored things in the gift box until they are placed on the map.
-    function openStorage() {
-        const box = open(584, 362, "ms-list st-box");
-        box.style.backgroundImage = 'url("assets/ui/missions/list.png")';
-        el("h2", "", box, "Storage");
-        const x = button("ms-x", box, "Close"); x.onclick = close;
-        const grid = el("div", "st-grid", box);
-        gifts().forEach((count, id) => {
-            const def = itemDefs.get(id);
-            if (!count || !def) return;
-            const card = button("st-card", grid, "Place " + def.name);
-            thumb(id, "", card); el("span", "", card, def.name); el("b", "", card, "x" + count);
-            card.onclick = () => { close(); ctx.place(def); };
-        });
-        if (!grid.children.length) el("p", "st-empty", grid, "Your storage is empty.");
-    }
-
     return {
-        open: openDarts, openStorage, refresh,
+        open: openDarts, refresh,
+        // The gift box, shown by the Storage tab of the store window (main.js).
+        stored: () => gifts().map((count, id) => ({ id, count, def: itemDefs.get(id) })).filter(g => g.count > 0 && g.def)
+            .sort((a, b) => a.def.name.localeCompare(b.def.name)),
         // A stored item was put on the map: returns how many are left.
         placed(id, x, y) { save(["place_gift", id, x, y, townId, 0]); return take(id); },
+        sold(id) { save(["sell_gift", id, townId]); return take(id); },
     };
 }

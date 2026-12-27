@@ -1944,9 +1944,10 @@ async function main() {
     // Coordinates are the original's own (px, relative to StoreMC); card art, tabs, pills and the frame are
     // exported from the SWF by tools/export_store.py. Item window at (73,170), 4 x 2 cards of 144 x 180.
     const STORE_ART = "assets/ui/store/";
+    const STORAGE_TAB = 6;   // GuiManager.setMenu(6): GiftWindow
     const STORE_TABS = [   // [icon frame, x, category id, name]  (x: GuiManager.createStore; order: GuiManager.setMenu)
         [8, 130, 12, "News"], [1, 200, 1, "Buildings"], [2, 265, 4, "Decorations"], [3, 330, 2, "Defense"],
-        [4, 395, 3, "Attack"], [5, 460, 0, "Expand"], [6, 525, 0, "Storage"], [7, 590, 5, "Wonders"],
+        [4, 395, 3, "Attack"], [5, 460, 0, "Expand"], [6, 525, STORAGE_TAB, "Storage"], [7, 590, 5, "Wonders"],
     ];
     const STORE_COST = { c: ["ico_cash", 28], g: ["ico_gold", 19], f: ["ico_food", 17], w: ["ico_wood", 25], s: ["ico_stone", 20] };
     const STORE_PER_PAGE = 8, STORE_COLS = 4, STORE_DX = 144, STORE_DY = 180, STORE_X = 73, STORE_Y = 170;
@@ -2037,13 +2038,15 @@ async function main() {
             el.textContent = fmt(key === "cash" ? info.playerInfo.cash : map[key]);
         }
         for (const tab of storeTabs.children) tab.classList.toggle("on", Number(tab.dataset.cat) === storeCat);
-        renderSubs();
-        const list = storeItemsFor(storeCat, storeSub);
+        const storage = storeCat === STORAGE_TAB;
+        if (storage) storeSubs.replaceChildren(); else renderSubs();
+        const list = storage ? darts?.stored() || [] : storeItemsFor(storeCat, storeSub);
         const pages = Math.max(1, Math.ceil(list.length / STORE_PER_PAGE));
         storePage = Math.min(storePage, pages - 1);
         storeItems.replaceChildren();
         const level = Number(map.level || 1);
         list.slice(storePage * STORE_PER_PAGE, (storePage + 1) * STORE_PER_PAGE).forEach((def, i) => {
+            if (storage) { storeItems.appendChild(giftCard(def, i)); return; }
             const card = document.createElement("button");
             card.type = "button";
             card.className = "st-card";
@@ -2095,7 +2098,13 @@ async function main() {
             };
             storeItems.appendChild(card);
         });
-        if (!list.length) {
+        if (!list.length && storage) {   // NoGifts
+            const empty = document.createElement("button");
+            empty.type = "button"; empty.className = "st-nogifts";
+            empty.innerHTML = `<img src="${STORE_ART}no_gifts.png" alt="You have 0 gifts">`;
+            empty.onclick = () => setStatus("Sending gifts needs friends, which this remake does not have yet.");
+            storeItems.appendChild(empty);
+        } else if (!list.length) {
             const empty = document.createElement("p");
             empty.className = "st-empty";
             empty.textContent = "Nothing to build here yet.";
@@ -2107,6 +2116,46 @@ async function main() {
             btn.style.cssText = `left:${a.left}px;top:${a.top}px;width:${a.size?.[0] || 19}px;height:${a.size?.[1] || 31}px;background-image:url(${STORE_ART}${key}.png)`;
             btn.disabled = off;
         }
+    }
+    // GiftButtonLarge: tap the picture or USE to place it; SELL pays a twentieth of its price.
+    function giftCard({ id, count, def }, i) {
+        const el = (tag, cls, parent, text) => {
+            const node = document.createElement(tag); node.className = cls;
+            if (text !== undefined) node.textContent = text;
+            parent?.appendChild(node); return node;
+        };
+        const card = el("div", "st-gift");
+        card.style.left = (STORE_X + 30 + STORE_DX * (i % STORE_COLS)) + "px";
+        card.style.top = (STORE_Y - 20 + STORE_DY * Math.floor(i / STORE_COLS)) + "px";
+        el("span", "st-name" + (def.name.length > 11 ? " small" : ""), card, def.name);
+        const thumb = el("img", "st-thumb", card);
+        thumb.alt = ""; thumb.src = THUMBS + encodeURIComponent(def.img_name) + ".jpg";
+        if (count > 1) el("span", "st-count", card, String(count));
+        const button = (cls, label, text, left, action) => {
+            const b = el("button", cls, card, text); b.type = "button"; b.setAttribute("aria-label", label);
+            if (left !== undefined) b.style.left = left + "px";
+            b.onclick = action;
+        };
+        const use = () => {
+            if (![map.race || "h", "n", "a"].includes(def.race || "a")) { setStatus("You can't use gifts of the opposite faction", true); return; }
+            placeFromStorage(def);
+        };
+        button("st-pick", "Use " + def.name, undefined, undefined, use);
+        const townHall = Number(def.subcat_functional) === 135;   // cannot be sold
+        const sell = () => {
+            const cash = def.cost_type === "c", price = Math.floor(Number(def.cost || 0) / 20);
+            const really = () => {
+                if (!cash) {   // cash items sell for nothing (Config.SELL_FOR_ZERO_CASH)
+                    const key = def.cost_type === "w" ? "wood" : def.cost_type === "s" ? "stone" : def.cost_type === "f" ? "food" : "coins";
+                    map[key] = Number(map[key]) + price;
+                }
+                darts.sold(id); sfx("collect"); updateHud(); renderStore();
+            };
+            if (cash) confirmBox("Do you really want to sell this for 0 cash?", really); else really();
+        };
+        button("st-act", "Use " + def.name, "Use", 3, use);
+        if (!townHall) button("st-act", "Sell " + def.name, "Sell", 63, sell);
+        return card;
     }
     prevBtn.onclick = () => { if (storePage > 0) { storePage--; renderStore(); } };
     nextBtn.onclick = () => { storePage++; renderStore(); };
@@ -2137,6 +2186,7 @@ async function main() {
         interactionMode = "inspect";
         store.hidden = !store.hidden;
         if (!store.hidden) {
+            if (storeCat === STORAGE_TAB) { storeCat = 1; storePage = 0; }
             fitStore();
             renderStore();
         }
@@ -2153,7 +2203,12 @@ async function main() {
         const dartsBtn = document.getElementById("btn-darts"), giftBtn = document.getElementById("btn-gift");
         for (const [btn, label] of [[dartsBtn, "Darts"], [giftBtn, "Storage"]]) { btn.disabled = false; btn.title = label; btn.setAttribute("aria-label", label); }
         dartsBtn.onclick = () => { sfx("menu"); darts.open(); };
-        giftBtn.onclick = () => { sfx("menu"); darts.openStorage(); };
+        giftBtn.onclick = () => {
+            sfx("menu");
+            buildChoice = null; movingItem = null; interactionMode = "inspect";
+            storeCat = STORAGE_TAB; storeSub = 0; storePage = 0;
+            store.hidden = false; fitStore(); renderStore(); setModeButtons();
+        };
         // PopupDarts.checkForDartsPopup: a new week or day is announced once.
         if (darts.refresh()) confirmBox(config.localization_strings.find(l => l.name === "DARTS_FREE_DART_POPUP")?.text || "Play your free dart?", () => darts.open(true));
     }

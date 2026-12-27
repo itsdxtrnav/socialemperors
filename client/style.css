@@ -651,11 +651,15 @@ body.on-quest :is(#mission-hud, .ms-toast) { display:none !important; }
 .dt-aim { width:78px; height:253px; pointer-events:none; z-index:3; }
 .dt-helpsheet { left:90px; top:80px; width:586px; height:330px; z-index:4; display:flex; align-items:center; justify-content:center; background:#fff8d8f5; border:3px solid #75431a; border-radius:12px; cursor:pointer; }
 .dt-helpsheet p { margin:0; padding:20px; white-space:pre-line; font:700 17px/1.4 "SE Rounded",var(--font); color:#4e290d; }
-.st-box h2 { left:158px; width:268px; top:21px; font-size:28px; line-height:34px; position:absolute; margin:0; text-align:center; }
-.st-box .ms-x { position:absolute; left:519px; top:11px; width:40px; height:40px; }
-.st-grid { position:absolute; left:50px; top:68px; width:486px; height:262px; overflow:auto; display:flex; flex-wrap:wrap; gap:6px; align-content:flex-start; }
-.ms-box .st-card { position:relative; width:90px; height:112px; border:2px solid #d0a94f; border-radius:8px; background:#fff8d8; }
-.st-card img { display:block; width:64px; height:64px; object-fit:contain; margin:6px auto 2px; }
-.st-card span { display:block; font:700 11px/1.1 "SE Rounded",var(--font); color:#000; }
-.st-card b { position:absolute; right:4px; top:2px; font-size:13px; color:#7a4a12; }
-.st-empty { width:100%; text-align:center; font-weight:700; color:#4e290d; }
+/* Storage tab: the original GiftButtonMC cards (name, picture, count, USE and SELL). */
+#store-panel .st-gift { position: absolute; width: 129px; height: 172px; background: url("assets/ui/store/gift_card.png") 0 0 / 129px 172px no-repeat; font-family: var(--font); color: #252525; }
+#store-panel .st-gift .st-thumb { left: 19px; top: 34px; }
+#store-panel .st-gift button { position: absolute; padding: 0; border: 0; background: transparent; cursor: pointer; }
+#store-panel .st-gift .st-pick { left: 4px; top: 3px; width: 116px; height: 136px; }
+#store-panel .st-gift .st-act { top: 143px; width: 58px; height: 27px; background: url("assets/ui/store/gift_btn.png") 0 0 / 100% 100% no-repeat; color: #fff; font: 700 13px/22px var(--font); text-align: center; }
+#store-panel .st-gift button:hover:not(.st-pick) { filter: brightness(1.15); }
+#store-panel .st-count { position: absolute; left: 105px; top: -1px; width: 19px; height: 19px; background: url("assets/ui/store/gift_count.png") center / contain no-repeat; color: #fff; font: 700 11px/19px var(--font); text-align: center; pointer-events: none; }
+#store-panel .st-nogifts { position: absolute; left: 113px; top: 178px; width: 532px; padding: 0; border: 0; background: none; cursor: pointer; }
+#store-panel .st-nogifts img { display: block; width: 100%; }
+/* GuiManager.addGuiCover: the game is dimmed behind the store, so its own resource line can be read. */
+#store-panel::before { content: ""; position: absolute; inset: -200vmax; background: rgba(0,0,0,.65); z-index: -1; }
