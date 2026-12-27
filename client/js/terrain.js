@@ -123,7 +123,14 @@ export async function buildTerrain(skin, expansions) {
             }
         }
     }
-    return { land, patches, blocks };
+    // A block bought while playing gets the owned texture.
+    const setOwned = id => {
+        const i = blocks.findIndex(b => b.id === id);
+        if (i < 0) return;
+        blocks[i].owned = true;
+        land.children[i].texture = owned;
+    };
+    return { land, patches, blocks, setOwned };
 }
 
 // Plan which decoration sprites to scatter: [{ img, x, y }] in tile coordinates.

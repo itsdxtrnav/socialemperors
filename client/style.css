@@ -663,3 +663,24 @@ body.on-quest :is(#mission-hud, .ms-toast) { display:none !important; }
 #store-panel .st-nogifts img { display: block; width: 100%; }
 /* GuiManager.addGuiCover: the game is dimmed behind the store, so its own resource line can be read. */
 #store-panel::before { content: ""; position: absolute; inset: -200vmax; background: rgba(0,0,0,.65); z-index: -1; }
+
+/* Buying land (expand.js): ExPayTab, PopupExpand and the store's Expand tab. */
+.ex-cover { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.45); }
+.ex-box { position: relative; flex: none; font-family: "SE Rounded", sans-serif; text-align: center; }
+.ex-box > * { position: absolute; }
+.ex-box img { pointer-events: none; }
+.ex-head { width: 665px; font-size: 30px; color: #543e25; }
+.ex-cost { width: 310px; font-size: 24px; color: #543e25; }
+.ex-need { width: 290px; font-size: 14px; line-height: 20px; color: #f00; white-space: pre-line; }
+.ex-btn { border: 0; padding: 0; background: center / 100% 100% no-repeat transparent; cursor: pointer; width: 184px; height: 60px; }
+.ex-btn:hover { filter: brightness(1.12); }
+.ex-btn[aria-label="Close"] { width: 36px; height: 36px; border-radius: 50%; background: #b8321f; border: 3px solid #fff; color: #fff; font-size: 18px; }
+.ex-btn[aria-label="Skip"] { width: 180px; height: 40px; font: 20px "SE Rounded", sans-serif; color: #777; }
+.ex-title { width: 484px; font-size: 32px; color: #0e443a; }
+.ex-line { width: 484px; color: #12443c; font-size: 22px; }
+.ex-line.two { font-size: 36px; color: #72a086; }
+#store-panel .ex-card { position: absolute; width: 180px; height: 232px; padding: 0; border: 0; background: transparent; cursor: pointer; transition: transform .2s; }
+#store-panel .ex-card:hover { transform: scale(1.066); }
+#store-panel .ex-card img { width: 180px; display: block; pointer-events: none; }
+#store-panel .ex-card span { position: absolute; left: 6px; right: 12px; bottom: 6px; height: 62px; font: 12px/15px "SE Rounded", sans-serif; color: #000; }
+

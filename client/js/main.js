@@ -15,6 +15,7 @@ import { createGathering, isResource as isGatherable, isVillager } from "./gathe
 import { isProducer, isFarm, workersOf, productionState, replantCost, durationText, earnings,
     COLLECT_SECONDS, COLLECT_MULTIPLIER, RESOURCE_NAME } from "./produce.js";
 import { SKIN_COLORS, buildTerrain, planDecor } from "./terrain.js";
+import { createExpand } from "./expand.js";
 
 const SPRITES = "assets/sprites/";
 const UNIT_IDLE_FRAME = 5;
@@ -393,6 +394,13 @@ async function main() {
         updateHud: () => updateHud(),
         population: () => population().used,
     }).catch(error => console.warn("Missions unavailable", error));
+    // Buying land: FOR SALE signs on the blocks around the village (home only).
+    const expand = island || !terrain ? null : createExpand({
+        map, info, config, townId, terrain, sfx, layer: world.addChild(new PIXI.Container()),
+        runCommand: (message, commands) => runCommand(message, commands),
+        updateHud: () => updateHud(),
+        setStatus: (text, isError) => setStatus(text, isError),
+    });
     // Daily darts and the storage its prizes go to (home village only).
     const darts = island ? null : createDarts({
         config, itemDefs, info, townId, sfx,
@@ -929,6 +937,10 @@ async function main() {
                 setStatus("That building would be outside the village.", true);
                 return;
             }
+            if (expand && ![[x, y], [x - w + 1, y], [x, y - h + 1], [x - w + 1, y - h + 1]].every(([tx, ty]) => expand.owns(tx, ty))) {
+                setStatus("You do not own that land yet.", true);
+                return;
+            }
             if (placed.some(p => x - w + 1 < footX(p) + p.w && x + 1 > footX(p) && y - h + 1 < footY(p) + p.h && y + 1 > footY(p))) {
                 setStatus("That space is occupied. Choose an empty area.", true);
                 return;
@@ -982,6 +994,10 @@ async function main() {
                 const mx = x - movingItem.w + 1, my = y - movingItem.h + 1;
                 if (mx < 0 || my < 0 || x >= MAP_SIZE || y >= MAP_SIZE) {
                     setStatus("That destination is outside the village.", true);
+                    return;
+                }
+                if (expand && movingItem.def.type !== "u" && ![[x, y], [mx, y], [x, my], [mx, my]].every(([tx, ty]) => expand.owns(tx, ty))) {
+                    setStatus("You do not own that land yet.", true);
                     return;
                 }
                 if (placed.some(p => p !== movingItem && mx < footX(p) + p.w && x + 1 > footX(p) && my < footY(p) + p.h && y + 1 > footY(p))) {
@@ -1109,6 +1125,7 @@ async function main() {
         }
 
         if (squareMode) return;
+        if (expand?.tap(wx, wy)) return;
         // Villagers selected + tap a tree, stone or gold = queue it for harvesting.
         if (hit && isGatherable(hit.def) && selection.some(isVillager)) {
             if (!gathering.order(selection, hit)) setStatus("Your villagers' work queue is full.", true);
@@ -1944,10 +1961,11 @@ async function main() {
     // Coordinates are the original's own (px, relative to StoreMC); card art, tabs, pills and the frame are
     // exported from the SWF by tools/export_store.py. Item window at (73,170), 4 x 2 cards of 144 x 180.
     const STORE_ART = "assets/ui/store/";
+    const EXPAND_TAB = -1;   // ExpandTab: three cards instead of items
     const STORAGE_TAB = 6;   // GuiManager.setMenu(6): GiftWindow
     const STORE_TABS = [   // [icon frame, x, category id, name]  (x: GuiManager.createStore; order: GuiManager.setMenu)
         [8, 130, 12, "News"], [1, 200, 1, "Buildings"], [2, 265, 4, "Decorations"], [3, 330, 2, "Defense"],
-        [4, 395, 3, "Attack"], [5, 460, 0, "Expand"], [6, 525, STORAGE_TAB, "Storage"], [7, 590, 5, "Wonders"],
+        [4, 395, 3, "Attack"], [5, 460, EXPAND_TAB, "Expand"], [6, 525, STORAGE_TAB, "Storage"], [7, 590, 5, "Wonders"],
     ];
     const STORE_COST = { c: ["ico_cash", 28], g: ["ico_gold", 19], f: ["ico_food", 17], w: ["ico_wood", 25], s: ["ico_stone", 20] };
     const STORE_PER_PAGE = 8, STORE_COLS = 4, STORE_DX = 144, STORE_DY = 180, STORE_X = 73, STORE_Y = 170;
@@ -2039,11 +2057,17 @@ async function main() {
         }
         for (const tab of storeTabs.children) tab.classList.toggle("on", Number(tab.dataset.cat) === storeCat);
         const storage = storeCat === STORAGE_TAB;
-        if (storage) storeSubs.replaceChildren(); else renderSubs();
-        const list = storage ? darts?.stored() || [] : storeItemsFor(storeCat, storeSub);
+        const expanding = storeCat === EXPAND_TAB;
+        if (storage || expanding) storeSubs.replaceChildren(); else renderSubs();
+        const list = expanding ? [] : storage ? darts?.stored() || [] : storeItemsFor(storeCat, storeSub);
         const pages = Math.max(1, Math.ceil(list.length / STORE_PER_PAGE));
         storePage = Math.min(storePage, pages - 1);
         storeItems.replaceChildren();
+        if (expanding && expand) storeItems.append(...expand.cards(block => {
+            store.hidden = true; setModeButtons();
+            if (typeof block === "number") { const c = expand.center(block); centerOn(c.x, c.y); }
+            else document.getElementById("btn-world")?.click();
+        }));
         const level = Number(map.level || 1);
         list.slice(storePage * STORE_PER_PAGE, (storePage + 1) * STORE_PER_PAGE).forEach((def, i) => {
             if (storage) { storeItems.appendChild(giftCard(def, i)); return; }
@@ -2104,7 +2128,7 @@ async function main() {
             empty.innerHTML = `<img src="${STORE_ART}no_gifts.png" alt="You have 0 gifts">`;
             empty.onclick = () => setStatus("Sending gifts needs friends, which this remake does not have yet.");
             storeItems.appendChild(empty);
-        } else if (!list.length) {
+        } else if (!list.length && !expanding) {
             const empty = document.createElement("p");
             empty.className = "st-empty";
             empty.textContent = "Nothing to build here yet.";
