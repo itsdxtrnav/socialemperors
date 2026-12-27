@@ -4,9 +4,8 @@ const body = document.getElementById("goals-window-body");
 const title = document.getElementById("goals-window-title");
 const close = document.getElementById("goals-window-close");
 
-// The old list was invented tutorial copy, not verified original-game data.
-// Keep the panel honest until the original goals and their completion rules
-// can be recovered from the Flash client/config.
+// Missions live in missions.js; this text only shows if that has not loaded (quest islands).
+// Achievements and collections stay empty until their original data is connected.
 const views = {
   missions: {
     title: "King Arthur's Missions",
@@ -38,6 +37,11 @@ const views = {
 
 function show(view) {
   if (!views[view]) return;
+  // missions.js shows the original objectives window and cancels this event.
+  if (view === "missions" && !document.dispatchEvent(new CustomEvent("se:missions", { cancelable: true }))) {
+    panel.hidden = true;
+    return;
+  }
   title.textContent = views[view].title;
   panel.hidden = false;
   rail.querySelectorAll("[data-goal-view]").forEach(button => {

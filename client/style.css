@@ -577,3 +577,43 @@ body.on-quest #status { top: calc(var(--safe-top, 0px) + 190px); }
   #quest-bar button { padding: 0 9px; }
   #quest-bar span { padding: 9px 8px; }
 }
+
+/* King Arthur's Missions (missions.js), laid out on the original popup art. */
+.ms-hud { position:relative; display:flex; flex-direction:column; align-items:flex-start; gap:2px; }
+@media (max-height:600px) { .ms-hud { position:absolute; left:calc(100% + 6px); top:0; } }
+.ms-goal { position:relative; width:81px; height:79px; padding:0; border:0; background:none; cursor:pointer; }
+.ms-goal img { display:block; width:81px; height:79px; }
+.ms-goal span { position:absolute; left:-4px; right:4px; bottom:2px; font:700 13px/1 "SE Rounded",var(--font); color:#000; text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff; }
+.ms-goal.done img { filter:drop-shadow(0 0 5px #ffe14a); }
+.ms-goal:hover img { filter:brightness(1.15); }
+.ms-arrow { position:absolute; left:80px; top:18px; width:290px; padding:0; border:0; background:none; cursor:pointer; animation:ms-nudge .8s ease-in-out infinite alternate; }
+.ms-arrow img { display:block; width:100%; }
+.ms-arrow[hidden], .ms-goal[hidden], .ms-toast[hidden] { display:none; }
+@keyframes ms-nudge { to { transform:translateX(10px); } }
+.ms-toast { position:fixed; z-index:31; left:50%; bottom:22%; transform:translateX(-50%); width:max-content; max-width:92vw; text-align:center; pointer-events:none;
+    font:700 22px/1.25 "SE Rounded",var(--font); color:#ffe63a; text-shadow:-2px 0 #6b2400,2px 0 #6b2400,0 -2px #6b2400,0 2px #6b2400,0 3px 4px #0008; }
+.ms-cover { position:fixed; inset:0; z-index:30; display:flex; align-items:center; justify-content:center; background:#0006; }
+.ms-box { position:relative; flex:none; background-size:100% 100%; color:#333; font-family:"SE Rounded",var(--font); }
+.ms-box button { padding:0; border:0; background:none; cursor:pointer; }
+.ms-box h2, .ms-box h3, .ms-box p { position:absolute; margin:0; text-align:center; color:#000; }
+.ms-list h2 { left:158px; width:268px; top:21px; font-size:28px; line-height:34px; }
+.ms-list .ms-x { position:absolute; left:519px; top:11px; width:40px; height:40px; }
+.ms-row { position:absolute; left:58px; width:470px; height:47px; }
+.ms-row strong { position:absolute; left:0; top:4px; width:248px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:15px; color:#000; }
+.ms-row small { position:absolute; left:20px; top:26px; font-size:12px; color:#000; }
+.ms-button { position:absolute; line-height:0; }
+.ms-box .ms-button:hover { filter:brightness(1.12); }
+.ms-button b { position:absolute; left:26px; top:19px; font:700 18px/1 "SE Rounded",var(--font); color:#fff; text-shadow:0 1px 2px #0008; }
+.ms-scroll { position:absolute; left:28px; width:31px; height:31px; }
+.ms-scroll img { display:block; margin:0 auto; }
+.ms-scroll.up img { transform:rotate(90deg); }
+.ms-scroll.down img { transform:rotate(-90deg); }
+.ms-info h2 { left:120px; width:324px; top:10px; font-size:28px; line-height:34px; }
+.ms-info .ms-x { position:absolute; left:517px; top:9px; width:40px; height:40px; }
+.ms-info h3 { left:90px; width:390px; top:58px; font-size:19px; line-height:26px; }
+.ms-info p { left:108px; width:370px; top:94px; height:134px; overflow:auto; text-align:left; font:600 14px/1.35 "SE Rounded",var(--font); color:#333; }
+.ms-photo { position:absolute; left:250px; top:222px; max-width:130px; max-height:74px; }
+.ms-host { position:absolute; left:14px; top:196px; max-width:110px; max-height:170px; pointer-events:none; }
+.ms-reward-label { position:absolute; left:128px; top:303px; font-size:24px; color:#009; }
+.ms-reward { position:absolute; left:296px; top:303px; width:60px; text-align:right; font-size:24px; }
+body.on-quest :is(#mission-hud, .ms-toast) { display:none !important; }

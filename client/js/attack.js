@@ -1,6 +1,7 @@
 // Attacking another empire (original battle/Assault.as, managers/HonorManager.as and
 // popups/PopupAttackFinished.as). /client/?attack=<user id>. Destroy the Town Hall to win.
 // The attacked empire is never changed; only your loot, XP, honor and lost units are saved.
+import { recordMission } from "./missions.js";
 import { armyOf } from "./quest.js";
 import { MAP_SIZE } from "./iso.js";
 
@@ -131,6 +132,12 @@ export function createAttack(battle, ctx) {
         over = true;
         if (won && !gold) gold = 25;
         const units = recovered();
+        recordMission("attacks");
+        if (won) {
+            const mine = Number(battle.me?.level) || 0, theirs = Number(battle.opponent?.level) || 0;
+            if (theirs === mine) recordMission("attacksSameLevel");
+            if (theirs > mine) recordMission("attacksMoreLevel");
+        }
         const honor = honorFor([...losses], [...killed], defence, itemDefs);
         showAttackResult({ won, gold, xp, honor, units, defence, killed: [...killed], army: tally(battle.army), me: battle.me, opponent: battle.opponent },
             itemDefs, () => api.sendAttackResult({

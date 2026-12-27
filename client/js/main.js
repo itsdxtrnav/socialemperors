@@ -4,6 +4,7 @@ import { initSettings } from "./settings.js";
 import { buildQuestTerrain, createQuest, loadQuest, questIdFromUrl } from "./quest.js";
 import { attackIdFromUrl, createAttack, loadAttack } from "./attack.js";
 import { createCamps } from "./camps.js";
+import { createMissions, setMissionUser, recordMission, recordMissionMax, recordCollect, recordKill } from "./missions.js";
 import { TILE_W, TILE_H, MAP_SIZE, tileTop, tileCenter, worldToTile, footprintAnchor, footprintPolygon, footX, footY } from "./iso.js";
 import { createCombat } from "./combat.js";
 import { findPath, screenSpan, squareTiles } from "./path.js";
@@ -362,6 +363,7 @@ async function main() {
         onStrike: ranged => sfx(ranged ? "archer" : "sword"),
         onDeath: p => {
             quest?.onDeath(p);
+            if (p.foe || p.camp) recordKill(p.def, p.def.type !== "u");
             // Camp soldiers stay dead: the save drops them, like the original's "kill" command.
             if (p.camp) {
                 const i = map.items.indexOf(p.item);
@@ -383,7 +385,16 @@ async function main() {
     let campFocus = null;
     campTimer.onclick = () => { if (campFocus) focusOn(campFocus); };
     const focusOn = p => { const c = tileCenter(p.x, p.y); centerOn(c.x, c.y); };
+    setMissionUser(session.name);
+    if (!island) createMissions({
+        config, itemDefs, info, map, townId, placed, sfx,
+        setStatus: (text, isError) => setStatus(text, isError),
+        updateHud: () => updateHud(),
+        population: () => population().used,
+    }).catch(error => console.warn("Missions unavailable", error));
     const camps = createCamps({
+        captured: ids => ids.forEach(id => recordMission("captured", "s" + Number(itemDefs.get(Number(id))?.subcat_functional))),
+        trollsDefeated: () => recordMission("trollsDefeated"),
         map, itemDefs, placed, townId, sfx,
         setStatus: (text, isError) => setStatus(text, isError),
         run: (message, commands) => runCommand(message, commands),
@@ -577,6 +588,7 @@ async function main() {
     }
 
     function zoomAt(sx, sy, factor) {
+        recordMission("zoom");
         const next = Math.min(MAX_SCALE, Math.max(MIN_SCALE, view.scale * factor));
         const k = next / view.scale;
         view.x = sx - (sx - view.x) * k;
@@ -673,6 +685,7 @@ async function main() {
         if (p?.select && selectDrag && e.type === "pointerup") {
             const w = Math.abs(e.clientX - p.startX), h = Math.abs(e.clientY - p.startY);
             // The original ignores rectangles 3 px or smaller.
+            if (w > 3 && h > 3) recordMission("selectionTool");
             if (w > 3 && h > 3) selectInRect(p.startX, p.startY, e.clientX, e.clientY);
             squareMode = false;
             syncSquare();
@@ -873,6 +886,7 @@ async function main() {
             .filter(j => routeFor(j.u, j.x, j.y));
         if (!jobs.length) { setStatus(NO_PATH, true); return; }
         gathering.cancel(jobs.map(j => j.u));
+        if (jobs.length > 1) recordMission("movedUnits");
         await runCommand(jobs.length > 1 ? "Moving " + jobs.length + " units…" : "Moving " + jobs[0].u.def.name + "…",
             jobs.map(j => ["move", j.u.x, j.u.y, Number(j.u.item[0]), j.x, j.y, 0, townId, "MouseUsed"]),
             () => Promise.all(jobs.map(j => animateUnitMove(j.u, j.x, j.y))));
@@ -965,6 +979,7 @@ async function main() {
                 const walkAnimation = item.def.type === "u"
                     ? () => animateUnitMove(item, x, y)
                     : null;
+                if (item.def.type !== "u") recordMission("moved", "s" + Number(item.def.subcat_functional));
                 await runCommand("Moving " + item.def.name + "…", [["move", item.x, item.y, Number(item.item[0]), x, y, 0, townId, "MouseUsed"]], walkAnimation);
                 return;
             }
@@ -1043,6 +1058,7 @@ async function main() {
                     setStatus("No free tile nearby to place the villager.", true);
                     return;
                 }
+                recordMission("popped", "s" + Number(hit.def.subcat_functional));
                 await runCommand("Removing villager from " + hit.def.name + "…", [["pop_unit", hit.x, hit.y, townId, Number(workerId), freeTile.x, freeTile.y, 0]]);
                 return;
             }
@@ -1070,6 +1086,7 @@ async function main() {
                 else setStatus(hit.def.name + " is not ready yet.", true);
                 return;
             }
+            recordCollect(hit.def);
             await runCommand("Collecting from " + hit.def.name + "…", [["collect_new", hit.x, hit.y, townId, Number(hit.item[0]), 0, 1, 0]]);
             return;
         }
@@ -1465,6 +1482,7 @@ async function main() {
         const lost = isFarm(def) && Number(map.wood) < replantCost(def);
         closeBottomPanel();
         sfx("collect");
+        recordCollect(def);
         return runCommand("Collecting from " + def.name + "…", [["h5_collect", hit.x, hit.y, townId, Number(hit.item[0])]]).then(() => {
             if (lost) setStatus("Not enough wood to replant: the " + def.name + " is gone.", true);
             else setStatus("+" + state.amount + " " + RESOURCE_NAME[def.collect_type]);
@@ -1482,6 +1500,7 @@ async function main() {
         if (busy) return;
         const free = findFreeTile(hit.x, hit.y, hit.w, hit.h, placed);
         if (!free) { setStatus("No free tile near this building.", true); return; }
+        recordMission("popped", "s" + Number(hit.def.subcat_functional));
         await runCommand("Removing villager…", [["pop_unit", hit.x, hit.y, townId, workerId, free.x, free.y, 0]]);
         await reopenAt(hit);
     }
@@ -1545,6 +1564,8 @@ async function main() {
             pick.onclick = async () => {
                 if (busy) return;
                 closeWorkTimes();
+                recordMissionMax("time", "s" + Number(def.subcat_functional), COLLECT_SECONDS[i] / 60);
+                recordMissionMax("time", "i" + Number(def.id), COLLECT_SECONDS[i] / 60);
                 await runCommand("Starting work…", [["h5_activate", hit.x, hit.y, townId, Number(hit.item[0]), i + 1]]);
                 await reopenAt(hit);
             };
@@ -1664,6 +1685,7 @@ async function main() {
     async function speedUp(hit) {
         if (busy) return;
         if (Number(info.playerInfo.cash) < SPEED_UP_COST) { setStatus("Not enough cash.", true); return; }
+        recordMission("spent", "c");
         const id = Number(hit.item[0]), { x, y } = hit;
         closeBottomPanel();
         await runCommand("Speeding up " + hit.def.name + "…", [["h5_speed_build", townId]]);
@@ -1778,10 +1800,11 @@ async function main() {
                 actions.appendChild(panelAction("Remove", async () => {
                     const free = findFreeTile(hit.x, hit.y, hit.w, hit.h, placed);
                     if (!free) { setStatus("No free tile nearby.", true); return; }
+                    recordMission("popped", "s" + Number(hit.def.subcat_functional));
                     await runCommand("Removing villager…", [["pop_unit", hit.x, hit.y, townId, Number(workerId), free.x, free.y, 0]]);
                 }));
             }
-            const collect = panelAction("Collect", async () => runCommand("Collecting from " + def.name + "…", [["collect_new", hit.x, hit.y, townId, Number(hit.item[0]), 0, 1, 0]]), "icon_collect");
+            const collect = panelAction("Collect", async () => { recordCollect(def); await runCommand("Collecting from " + def.name + "…", [["collect_new", hit.x, hit.y, townId, Number(hit.item[0]), 0, 1, 0]]); }, "icon_collect");
             actions.appendChild(collect);
         }
     }

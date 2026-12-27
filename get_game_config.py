@@ -121,7 +121,10 @@ def get_item_from_subcat_functional(subcat_functional: int) -> dict:
 # MISSIONS #
 ############
 
-missions_dict_id_to_missions_index = {int(item["id"]): i for i, item in enumerate(__game_config["missions"])}
+# The first entry of an id wins: config/patch/missions_0_1.json appends placeholders for ids 0 and 1.
+missions_dict_id_to_missions_index = {}
+for i, item in enumerate(__game_config["missions"]):
+    missions_dict_id_to_missions_index.setdefault(int(item["id"]), i)
 
 def get_mission_from_id(id: int) -> dict:
     items_index = missions_dict_id_to_missions_index[int(id)] if int(id) in missions_dict_id_to_missions_index else None

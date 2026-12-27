@@ -32,7 +32,7 @@ def end_quest(save, town_id, quest_id, win, difficulty, gold, xp, units):
         state["questsRank"] = ranks
     remove_lost_units(town, units)
 
-def end_attack(save, town_id, gold, xp, honor, units):
+def end_attack(save, town_id, gold, xp, honor, units, win=0):
     """HTML5 client: loot, XP, honor points and lost units. The attacked empire is left as it was."""
     town = save["maps"][town_id]
     town["coins"] += max(0, min(int(gold), game_config()["globals"]["MAX_GOLD_ASSAULT"]))
@@ -40,6 +40,8 @@ def end_attack(save, town_id, gold, xp, honor, units):
     town["level"] = max(int(town["level"]), get_level_from_xp(town["xp"]))
     state = save["privateState"]
     state["honorPoints"] = int(state.get("honorPoints", 0)) + max(0, min(int(honor), 10))
+    if win:
+        state["attacksWon"] = int(state.get("attacksWon", 0)) + 1
     remove_lost_units(town, units)
 
 def remove_lost_units(town, units):
@@ -197,17 +199,19 @@ def do_command(USERID, cmd, args):
         skipped_with_cash = bool(args[1])
         print("Complete mission", mission_id, ":", str(get_attribute_from_mission_id(mission_id, "title")))
         if skipped_with_cash:
-            cash_to_substract = 0 # TODO 
+            cash_to_substract = int(game_config()["globals"]["PRICE_COMPLETE_GOAL"])
             save["playerInfo"]["cash"] = max(save["playerInfo"]["cash"] - cash_to_substract, 0)
-        save["privateState"]["completedMissions"] += [mission_id]
+        if mission_id not in save["privateState"]["completedMissions"]:
+            save["privateState"]["completedMissions"] += [mission_id]
     
     elif cmd == Constant.CMD_REWARD_MISSION:
         town_id = args[0]
         mission_id = args[1]
         print("Reward mission", mission_id, ":", str(get_attribute_from_mission_id(mission_id, "title")))
         reward = int(get_attribute_from_mission_id(mission_id, "reward")) # gold
-        save["maps"][town_id]["coins"] += reward   
-        save["privateState"]["rewardedMissions"] += [mission_id]
+        if mission_id not in save["privateState"]["rewardedMissions"]: # pay once
+            save["maps"][town_id]["coins"] += reward
+            save["privateState"]["rewardedMissions"] += [mission_id]
     
     elif cmd == Constant.CMD_PUSH_UNIT:
         unit_x, unit_y, unit_id, b_x, b_y, town_id = args[:6]
@@ -610,7 +614,7 @@ def do_command(USERID, cmd, args):
         if data.get("client") != "html5":
             print("Ignored end of attack (Flash client).")
             return
-        end_attack(save, data["map"], data["resources"]["g"], data["resources"]["x"], data["honor"], data["units"])
+        end_attack(save, data["map"], data["resources"]["g"], data["resources"]["x"], data["honor"], data["units"], data.get("win", 0))
         print(f"Ended attack on {data['victim']}.")
 
     elif cmd == Constant.CMD_ADD_COLLECTABLE:

@@ -203,6 +203,8 @@ export function createCamps(ctx) {
             if (left) ctx.setStatus(`Defeat the ${left} remaining ${left > 1 ? "enemies" : "enemy"} first.`, true);
             else {
                 const [ids, spots] = freedUnits(prize);
+                ctx.trollsDefeated?.();
+                ctx.captured?.(ids);
                 const note = FREED_MESSAGE[Number(prize.def.id)] || "Camp cleared!";
                 ctx.sfx("collect");
                 ctx.run("Collecting " + prize.def.name + "…", [["h5_camp_claim", townId, prize.x, prize.y, Number(prize.item[0]),

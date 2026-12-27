@@ -13,6 +13,7 @@
 // Differences: villagers walk in a straight line (no original pathfinding), and the reward tokens
 // collect themselves. Villagers are kept in the save while working (the original moved them inside
 // the resource with push_unit / pop_unit).
+import { recordCollect } from "./missions.js";
 import { tileCenter, TILE_W, TILE_H, MAP_SIZE, footX, footY } from "./iso.js";
 
 const PEASANT = 71, TREE = 125, STONE = 126, GOLD = 127;
@@ -204,6 +205,7 @@ export function createGathering(ctx) {
         const amount = Math.floor(num(def.collect)) * mult;
         const xp = num(def.collect_xp);
         const near = cluster(r);
+        recordCollect(def);
         const { x, y } = r;
 
         const commands = [
