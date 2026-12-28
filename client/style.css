@@ -791,3 +791,29 @@ body.on-quest :is(#mission-hud, .ms-toast) { display:none !important; }
 .gv-buy { font: 16px "SE Rounded", sans-serif; color: #fff; background: #2f5aa0; border: 3px solid #fff; border-radius: 16px; padding: 4px 16px; cursor: pointer; box-shadow: 0 2px 3px rgba(0,0,0,.4); }
 .gv-help-panel { left: 62px; top: 134px; width: 620px; padding: 12px 16px; background: #fdf6d2; border: 3px solid #6b4a1e; border-radius: 12px; text-align: left; font-size: 16px; }
 .gv-help-panel p { margin: 6px 0; }
+
+/* Dragon / Monster Breeding Nest (PopupDragons, PopupMonstersNest, PopupInactiveNest) */
+.ns-box { background: center / 100% 100% no-repeat; color: #7b5129; }
+.ns-box > img { pointer-events: none; }
+.ns-title { left: 110px; top: 9px; width: 500px; font-size: 28px; line-height: 40px; color: #4e290d; pointer-events: none; }
+.ns-close { left: 672px; top: 20px; z-index: 2; }
+.ns-close.shown { border-radius: 10px; background: #fff; border: 2px solid #6b4a1e; color: #e2521e; font: 24px "SE Rounded", sans-serif; }
+.ns-big { left: 120px; top: 104px; width: 500px; height: 280px; }
+.ns-bar { left: 214px; top: 78px; height: 16px; border-radius: 8px; background: linear-gradient(#ffd84a, #e59a12); }
+.ns-small { font-size: 17px; }
+.ns-count { width: 82px; }
+.ns-note { width: 555px; font-size: 14px; color: #f00; }
+.ns-thumb { width: 90px; height: 90px; object-fit: contain; pointer-events: auto !important; }
+.ns-thumb.locked { filter: grayscale(1); }
+.ns-lock { width: 38px; height: 59px; }
+.ns-frame { width: 91px; height: 91px; }
+.ns-training { width: 160px; font-size: 16px; }
+.ns-btn { font: 18px "SE Rounded", sans-serif; color: #fff; background: #2f5aa0; border: 3px solid #fff; border-radius: 16px; padding: 6px 14px; cursor: pointer; box-shadow: 0 3px 4px rgba(0,0,0,.4); }
+.ns-btn:disabled { filter: grayscale(1); cursor: default; }
+.ns-act { width: 170px; height: 44px; }
+.ns-pay { width: 196px; height: 70px; white-space: pre-line; font-size: 16px; }
+.ns-timer { left: 504px; top: 133px; width: 161px; padding-top: 8px; height: 76px; background: #52391c; border-radius: 10px; color: #fff; font-size: 15px; }
+.ns-clock { font-size: 24px; margin-bottom: 14px; }
+.ns-skip { font-size: 13px; padding: 5px 8px; width: 150px; }
+.ns-inactive { left: 120px; top: 105px; width: 502px; height: 282px; }
+.ns-info { left: 67px; top: 66px; width: 600px; font-size: 18px; }

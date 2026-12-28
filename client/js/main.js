@@ -21,6 +21,7 @@ import { openMarket } from "./market.js";
 import { openRename } from "./rename.js";
 import { createDailyBonus } from "./daily.js";
 import { buryUnit, openGraveyard } from "./graveyard.js";
+import { openNest } from "./nest.js";
 import { createCollections, lootKill, lootCollect } from "./collections.js";
 
 const SPRITES = "assets/sprites/";
@@ -1463,22 +1464,36 @@ async function main() {
         if (entry) construction.start(entry);
     }
 
+    // Base.Iso.encontrarTileProximaLibre: the closest free tile around a building.
+    function freeTileNear(building) {
+        for (let r = 1; r < 8; r++)
+            for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+                const x = building.x + dx, y = building.y + dy;
+                if (Math.max(Math.abs(dx), Math.abs(dy)) === r && x >= 0 && y >= 0 && x < MAP_SIZE && y < MAP_SIZE
+                    && !placed.some(p => x <= p.x && x > p.x - (p.w || 1) && y <= p.y && y > p.y - (p.h || 1))) return { x, y };
+            }
+        return null;
+    }
+    function showNest(building, kind) {
+        openNest(kind, {
+            config, itemDefs, info, map, sfx, updateHud, setStatus,
+            thumb: def => THUMBS + encodeURIComponent(def.img_name) + ".jpg",
+            send: commands => api.sendCommands(commands),
+            place: def => {
+                const tile = freeTileNear(building);
+                if (!tile) { setStatus("There is no free room next to the nest.", true); return false; }
+                runCommand(def.name + " has hatched!", [["buy", Number(def.id), tile.x, tile.y, 0, townId, 1, 1, "u"]]);
+                return true;
+            },
+        });
+    }
+
     function showGraveyard(grave, heroes) {
-        const near = def => {
-            // Base.Iso.encontrarTileProximaLibre: the closest free tile around the graveyard.
-            for (let r = 1; r < 8; r++)
-                for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
-                    const x = grave.x + dx, y = grave.y + dy;
-                    if (Math.max(Math.abs(dx), Math.abs(dy)) === r && x >= 0 && y >= 0 && x < MAP_SIZE && y < MAP_SIZE
-                        && !placed.some(p => x <= p.x && x > p.x - (p.w || 1) && y <= p.y && y > p.y - (p.h || 1))) return { x, y };
-                }
-            return null;
-        };
         openGraveyard({
             config, itemDefs, info, map, heroes, townId, sfx, updateHud, setStatus,
             thumb: def => THUMBS + def.img_name + ".jpg",
             canRevive: def => hasHousingFor(def),
-            findTile: near,
+            findTile: () => freeTileNear(grave),
             place: (def, tile, command) => runCommand("Reviving " + def.name + "…", [command]),
             send: commands => api.sendCommands(commands),
         });
@@ -1951,6 +1966,10 @@ async function main() {
         if ((Number(def.id) === 486 || Number(def.id) === 239) && !island) {   // Graveyard, Heroes Grave
             const actions = pEl("div", "bp-actions", 108, 92);
             actions.appendChild(panelAction("Open", () => showGraveyard(hit, Number(def.id) === 239)));
+        }
+        if ((Number(def.id) === 1233 || Number(def.id) === 1255) && !island) {   // Dragon / Monster Breeding Nest
+            const actions = pEl("div", "bp-actions", 108, 92);
+            actions.appendChild(panelAction("Open", () => showNest(hit, Number(def.id) === 1233 ? "dragon" : "monster")));
         }
         if (Number(def.subcat_functional) === 132 && !island) {   // Market I-III
             const actions = pEl("div", "bp-actions", 108, 92);
