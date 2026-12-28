@@ -3,6 +3,7 @@
 // Data: assets/quests.json (tools/build_quests.py). Nothing but the final result is saved.
 import { TILE_H, tileTop, MAP_SIZE } from "./iso.js";
 import { BIG_TILE } from "./terrain.js";
+import { loot } from "./collections.js";
 import { bossLife, createBosses } from "./bosses.js";
 import { showQuestResult } from "./quest-result.js";
 import { createDragons } from "./dragons.js";
@@ -303,6 +304,7 @@ export function createQuest(quest, ctx) {
     function tap(p) {
         if (!over && markers.has(p)) { collect(p); return true; }
         if (over || !chestOpen || Number(p.def.subcat_functional) !== TREASURE) return false;
+        loot("chest", p);
         finish(true);
         return true;
     }

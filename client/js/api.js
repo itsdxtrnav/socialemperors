@@ -44,6 +44,8 @@ export const settled = () => commandQueue;
 // On a quest island nothing but the final result may touch the save.
 let readOnly = false;
 export const setReadOnly = value => { readOnly = value; };
+// Collectibles found on a quest island are kept too; they touch nothing else.
+export const sendAlways = commands => send(commands);
 export const sendQuestResult = result => send([["end_quest", JSON.stringify(result)]]);
 export const sendAttackResult = result => send([["end_attack", JSON.stringify(result)]]);
 export function sendCommands(commands) {

@@ -1,3 +1,4 @@
+import os
 import json
 
 from sessions import session, save_session, state_lock
@@ -651,15 +652,56 @@ def do_command(USERID, cmd, args):
         print(f"Ended attack on {data['victim']}.")
 
     elif cmd == Constant.CMD_ADD_COLLECTABLE:
-        collection_id = args[0]
-        collectible_id = args[1]
-        # TODO 
+        collection_id = int(args[0])
+        collectible_id = int(args[1])
+        if get_collection(collection_id) and 1 <= collectible_id <= 5:
+            collection_row(save, collection_id)[collectible_id] += 1
+
+    elif cmd == Constant.CMD_FINISH_COLLECTION:
+        finish_collection(save, int(args[0]), len(args) > 2 and int(args[1]) == 1, int(args[2]) if len(args) > 2 else 0)
 
     else:
         print(f"Unhandled command '{cmd}' -> args", args)
         return
     
 
+
+# ---- Collections -------------------------------------------------------------
+# privateState.collections[id] = [claimed, x1..x5] (original CollectableManager).
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "client", "assets", "collections.json"), encoding="utf-8") as f:
+    COLLECTIONS = {c["id"]: c for c in json.load(f)}
+
+def get_collection(collection_id):
+    return COLLECTIONS.get(collection_id)
+
+def collection_row(save, collection_id):
+    rows = save["privateState"].setdefault("collections", [])
+    while len(rows) <= collection_id:
+        rows.append([])
+    row = rows[collection_id]
+    row += [0] * (6 - len(row))
+    return row
+
+def finish_collection(save, collection_id, with_cash, price):
+    collection = get_collection(collection_id)
+    if not collection:
+        return
+    row = collection_row(save, collection_id)
+    if with_cash:
+        save["playerInfo"]["cash"] = max(save["playerInfo"]["cash"] - price, 0)
+    elif not all(n > 0 for n in row[1:]):
+        print("Collection not complete.")
+        return
+    row[0] = 1
+    row[1:] = [max(n - 1, 0) for n in row[1:]]
+    gifts = save["privateState"]["gifts"]
+    gifts += [0] * (collection["reward"] + 1 - len(gifts))
+    gifts[collection["reward"]] += 1
+    done = save["privateState"].get("collectionsCompleted")
+    if not isinstance(done, list):
+        done = save["privateState"]["collectionsCompleted"] = []
+    if collection_id not in done:
+        done.append(collection_id)
 
 # ---- Farms, mills and mines (HTML5 client) ---------------------------------
 # Rules from the original client (Config.as, IsoElement.collect, PopupCollect):

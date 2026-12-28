@@ -16,6 +16,7 @@ import { isProducer, isFarm, workersOf, productionState, replantCost, durationTe
     COLLECT_SECONDS, COLLECT_MULTIPLIER, RESOURCE_NAME } from "./produce.js";
 import { SKIN_COLORS, buildTerrain, planDecor } from "./terrain.js";
 import { createExpand } from "./expand.js";
+import { createCollections, lootKill, lootCollect } from "./collections.js";
 
 const SPRITES = "assets/sprites/";
 const UNIT_IDLE_FRAME = 5;
@@ -365,7 +366,10 @@ async function main() {
         onStrike: ranged => sfx(ranged ? "archer" : "sword"),
         onDeath: p => {
             quest?.onDeath(p);
-            if (p.foe || p.camp) recordKill(p.def, p.def.type !== "u");
+            if (p.foe || p.camp) {
+                recordKill(p.def, p.def.type !== "u");
+                lootKill(p.def, p, { assault: !!island?.attack, race: map.race || "h" });
+            }
             // Camp soldiers stay dead: the save drops them, like the original's "kill" command.
             if (p.camp) {
                 const i = map.items.indexOf(p.item);
@@ -394,6 +398,15 @@ async function main() {
         updateHud: () => updateHud(),
         population: () => population().used,
     }).catch(error => console.warn("Missions unavailable", error));
+    createCollections({
+        info, map, itemDefs, sfx, quest: !!questIsland,
+        send: commands => island ? api.sendAlways(commands) : api.sendCommands(commands),
+        screenPoint: p => { const c = tileCenter(p.x, p.y); return { x: view.x + c.x * view.scale, y: view.y + c.y * view.scale }; },
+        thumb: def => def ? THUMBS + encodeURIComponent(def.img_name) + ".jpg" : "",
+        hasStored: id => !!darts?.stored().some(d => Number(d.id) === id),
+        afterReward: async () => { if (!island) { await refreshVillage(); updateHud(); } },
+        setStatus: (text, isError) => setStatus(text, isError),
+    }).catch(error => console.warn("Collections unavailable", error));
     // Buying land: FOR SALE signs on the blocks around the village (home only).
     const expand = island || !terrain ? null : createExpand({
         map, info, config, townId, terrain, sfx, layer: world.addChild(new PIXI.Container()),
@@ -1120,6 +1133,7 @@ async function main() {
                 return;
             }
             recordCollect(hit.def);
+            if (isGatherable(hit.def) || [82, 218].includes(Number(hit.def.id))) lootCollect(hit.def, hit);
             await runCommand("Collecting from " + hit.def.name + "…", [["collect_new", hit.x, hit.y, townId, Number(hit.item[0]), 0, 1, 0]]);
             return;
         }

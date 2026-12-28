@@ -14,6 +14,7 @@
 // collect themselves. Villagers are kept in the save while working (the original moved them inside
 // the resource with push_unit / pop_unit).
 import { recordCollect } from "./missions.js";
+import { lootCollect } from "./collections.js";
 import { tileCenter, TILE_W, TILE_H, MAP_SIZE, footX, footY } from "./iso.js";
 
 const PEASANT = 71, TREE = 125, STONE = 126, GOLD = 127;
@@ -206,6 +207,7 @@ export function createGathering(ctx) {
         const xp = num(def.collect_xp);
         const near = cluster(r);
         recordCollect(def);
+        lootCollect(def, r);
         const { x, y } = r;
 
         const commands = [

@@ -38,7 +38,7 @@ const views = {
 function show(view) {
   if (!views[view]) return;
   // missions.js shows the original objectives window and cancels this event.
-  if (view === "missions" && !document.dispatchEvent(new CustomEvent("se:missions", { cancelable: true }))) {
+  if ((view === "missions" || view === "collections") && !document.dispatchEvent(new CustomEvent("se:" + view, { cancelable: true }))) {
     panel.hidden = true;
     return;
   }
