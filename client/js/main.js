@@ -22,6 +22,7 @@ import { openRename } from "./rename.js";
 import { createDailyBonus } from "./daily.js";
 import { buryUnit, openGraveyard } from "./graveyard.js";
 import { openNest } from "./nest.js";
+import { buildLimit } from "./limits.js";
 import { createCollections, lootKill, lootCollect } from "./collections.js";
 
 const SPRITES = "assets/sprites/";
@@ -1005,6 +1006,8 @@ async function main() {
                 return;
             }
             const built = { id: Number(buildChoice.id), x, y };
+            const limit = buildLimit(buildChoice, placed);
+            if (limit) { setStatus(limit, true); buildChoice = null; return; }
             if (buildChoice.stored) {
                 recordMission("storedPlaced");
                 const left = darts.placed(built.id, x, y);
@@ -1492,7 +1495,7 @@ async function main() {
         openGraveyard({
             config, itemDefs, info, map, heroes, townId, sfx, updateHud, setStatus,
             thumb: def => THUMBS + def.img_name + ".jpg",
-            canRevive: def => hasHousingFor(def),
+            canRevive: def => { const limit = buildLimit(def, placed); if (limit) setStatus(limit, true); return !limit && hasHousingFor(def); },
             findTile: () => freeTileNear(grave),
             place: (def, tile, command) => runCommand("Reviving " + def.name + "…", [command]),
             send: commands => api.sendCommands(commands),
@@ -1562,6 +1565,8 @@ async function main() {
         const stock = type => num(type === "w" ? map.wood : type === "s" ? map.stone : type === "g" ? map.coins : type === "c" ? info.playerInfo.cash : map.food);
         const train = async () => {
             if (busy || !hasHousingFor(unitDef)) return;
+            const limit = buildLimit(unitDef, placed);
+            if (limit) { setStatus(limit, true); return; }
             const short = stock(costType) < cost + (costType === "f" ? food : 0) || stock("f") < food;
             if (short) { setStatus("Not enough resources to train " + unitDef.name + ".", true); return; }
             const free = findFreeTile(hit.x, hit.y, hit.w, hit.h, placed);
@@ -2269,6 +2274,8 @@ async function main() {
                     setStatus(`Not enough ${({ w: "wood", s: "stone", g: "coins", f: "food", c: "cash" })[def.cost_type] || "resources"} for ${def.name}.`, true);
                     return;
                 }
+                const limit = buildLimit(def, placed);
+                if (limit) { setStatus(limit, true); return; }
                 buildChoice = def;
                 interactionMode = "inspect";
                 movingItem = null;
