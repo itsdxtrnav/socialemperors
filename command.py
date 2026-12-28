@@ -281,7 +281,8 @@ def do_command(USERID, cmd, args):
             return
         worker_def = get_attribute_from_item_id(unit_id, "groups")
         capacity = int(get_attribute_from_item_id(workplace[0], "unit_capacity") or 0)
-        if "worker" not in str(worker_def or "").split() or capacity <= 0:
+        refuge = str(get_attribute_from_item_id(workplace[0], "subcat_functional")) == "1311"   # takes any unit
+        if (not refuge and "worker" not in str(worker_def or "").split()) or capacity <= 0:
             print("Push rejected: item is not a worker or valid workplace.")
             return
         while len(workplace) < 7:

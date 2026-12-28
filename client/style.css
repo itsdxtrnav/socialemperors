@@ -817,3 +817,7 @@ body.on-quest :is(#mission-hud, .ms-toast) { display:none !important; }
 .ns-skip { font-size: 13px; padding: 5px 8px; width: 150px; }
 .ns-inactive { left: 120px; top: 105px; width: 502px; height: 282px; }
 .ns-info { left: 67px; top: 66px; width: 600px; font-size: 18px; }
+/* Units sheltering in a refuge */
+.bp-refuge { align-items: center; }
+.bp-refuge button { width: 34px; height: 34px; padding: 0; border: 2px solid #6b4a1e; border-radius: 4px; background: #fff; cursor: pointer; overflow: hidden; }
+.bp-refuge img { width: 100%; height: 100%; object-fit: cover; }

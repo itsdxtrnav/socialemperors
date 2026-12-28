@@ -582,15 +582,17 @@ async function main() {
         window.__se = { ...window.__se, combat, app, world, view, placed, centerOn, missing, animateUnitMove, openFriendsPanel, closeBottomPanel };
     }
 
+    const isRefuge = def => Number(def?.subcat_functional) === 1311;   // SUBCATFUNC_BUILDING_REFUGE
+
     // ---- HUD ------------------------------------------------------------
-    // Units take up housing, including villagers inside farms, mills and mines.
+    // Units take up housing, including those inside farms, mills, mines and refuges.
     function population() {
         let used = 0, room = 0;
         for (const p of placed) {
             if (p.camp) continue;
             const n = Number(p.def.population) || 0;
             if (p.def.type === "u") used += n; else room += n;
-            if (isProducer(p.def)) for (const id of workersOf(p)) used += Number(itemDefs.get(id)?.population) || 0;
+            if (isProducer(p.def) || isRefuge(p.def)) for (const id of workersOf(p)) used += Number(itemDefs.get(id)?.population) || 0;
         }
         return { used, room };
     }
@@ -1226,6 +1228,8 @@ async function main() {
             await moveSelection(target.x, target.y);
             return;
         }
+        // Units selected + tap a refuge = they take shelter inside it.
+        if (hit && isRefuge(hit.def) && !hit.camp && !island && selection.length) { await sendWorkers([...selection], hit); return; }
         // Villagers selected + tap a farm, mill or mine = they go in to work.
         if (hit && isProducer(hit.def) && selection.some(isVillager)) { await sendWorkers(selection.filter(isVillager), hit); return; }
         if (!hit) return;   // as in the original, only the mouse-cursor tool menu unselects
@@ -1975,6 +1979,21 @@ async function main() {
         if ((Number(def.id) === 1233 || Number(def.id) === 1255) && !island) {   // Dragon / Monster Breeding Nest
             const actions = pEl("div", "bp-actions", 108, 92);
             actions.appendChild(panelAction("Open", () => showNest(hit, Number(def.id) === 1233 ? "dragon" : "monster")));
+        }
+        if (isRefuge(def) && !island) {   // who is sheltering inside: tap a portrait to take them out
+            const actions = pEl("div", "bp-actions bp-refuge", 108, 92), inside = workersOf(hit);
+            for (const id of inside) {
+                const unit = itemDefs.get(id);
+                const face = document.createElement("button");
+                face.type = "button"; face.title = "Take " + (unit?.name || "unit") + " out";
+                face.setAttribute("aria-label", face.title);
+                face.appendChild(Object.assign(document.createElement("img"), { src: unit ? THUMBS + encodeURIComponent(unit.img_name) + ".jpg" : "", alt: "" }));
+                face.onclick = () => removeWorker(hit, id);
+                actions.appendChild(face);
+            }
+            const count = document.createElement("span");
+            count.textContent = `${inside.length}/${Number(def.unit_capacity)}`;
+            actions.appendChild(count);
         }
         if (Number(def.subcat_functional) === 132 && !island) {   // Market I-III
             const actions = pEl("div", "bp-actions", 108, 92);
