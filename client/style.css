@@ -762,3 +762,32 @@ body.on-quest :is(#mission-hud, .ms-toast) { display:none !important; }
 .db-mark { width: 82px; height: 28px; line-height: 28px; background: #6a4022; border: 1px solid #d9c36f; color: #fff; font-size: 13px; }
 .db-get { width: 180px; height: 42px; border: 0; padding: 0 0 4px; cursor: pointer; background: url(assets/ui/bonus/button.png) center / 100% 100% no-repeat; font: bold 20px "SE Rounded", sans-serif; color: #fff; text-shadow: 1px 1px 2px #556b00; }
 .db-get:hover { filter: brightness(1.08); }
+
+/* Graveyard and Heroes' Graveyard (PopupGraveyard / PopupResurrectHeroes) */
+.gv-box { background: center / 100% 100% no-repeat; color: #222; }
+.gv-title { width: 730px; font-size: 28px; line-height: 40px; color: #000; }
+.gv-desc { width: 650px; font-size: 17px; }
+.gv-card { width: 160px; height: 270px; }
+.gv-card > * { position: absolute; left: 0; width: 160px; }
+.gv-name { top: 0; font-size: 15px; }
+.gv-card .gv-photo { top: 28px; left: 33px; width: 94px; height: 94px; object-fit: contain; }
+.gv-count { top: 92px; font-size: 34px; color: #fff; text-shadow: 2px 2px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000; }
+.gv-for { top: 128px; font-size: 14px; }
+.gv-buttons { top: 148px; display: flex; justify-content: center; align-items: stretch; gap: 6px; height: 48px; }
+.gv-box:has(.gv-title) .gv-card .gv-buttons img { width: 16px; height: 16px; object-fit: contain; }
+.gv-btn { min-width: 64px; display: flex; flex-wrap: wrap; justify-content: center; align-content: center; align-items: center; gap: 1px 3px; max-width: 86px; padding: 2px 4px; font: 14px "SE Rounded", sans-serif; color: #006; background: #fff; border: 2px solid #6b4a1e; border-radius: 9px; box-shadow: 2px 2px 0 rgba(0,0,0,.2); cursor: pointer; }
+.gv-btn:disabled, .gv-buy:disabled { opacity: .5; cursor: default; }
+.gv-hit { width: 40px; height: 40px; border: 0; background: transparent; cursor: pointer; }
+.gv-hit:disabled { background: rgba(245,230,155,.7); cursor: default; }
+.gv-close { left: 693px; top: 3px; }
+.gv-close-h { left: 667px; top: 32px; }
+.gv-help { left: 695px; top: 51px; }
+.gv-arrow.uprev { left: 31px; top: 296px; }
+.gv-arrow.unext { left: 675px; top: 296px; }
+.gv-arrow.hprev { left: 17px; top: 211px; }
+.gv-arrow.hnext { left: 661px; top: 211px; }
+.gv-none { width: 530px; font-size: 24px; }
+.gv-small { font-size: 16px; }
+.gv-buy { font: 16px "SE Rounded", sans-serif; color: #fff; background: #2f5aa0; border: 3px solid #fff; border-radius: 16px; padding: 4px 16px; cursor: pointer; box-shadow: 0 2px 3px rgba(0,0,0,.4); }
+.gv-help-panel { left: 62px; top: 134px; width: 620px; padding: 12px 16px; background: #fdf6d2; border: 3px solid #6b4a1e; border-radius: 12px; text-align: left; font-size: 16px; }
+.gv-help-panel p { margin: 6px 0; }

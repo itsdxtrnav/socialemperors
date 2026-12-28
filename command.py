@@ -31,7 +31,7 @@ def end_quest(save, town_id, quest_id, win, difficulty, gold, xp, units):
         ranks = state["questsRank"] if isinstance(state.get("questsRank"), dict) else {}
         ranks[quest_id] = max(int(difficulty), ranks.get(quest_id, 0))
         state["questsRank"] = ranks
-    remove_lost_units(town, units)
+    remove_lost_units(state, town, units)
 
 def end_attack(save, town_id, gold, xp, honor, units, win=0):
     """HTML5 client: loot, XP, honor points and lost units. The attacked empire is left as it was."""
@@ -43,9 +43,48 @@ def end_attack(save, town_id, gold, xp, honor, units, win=0):
     state["honorPoints"] = int(state.get("honorPoints", 0)) + max(0, min(int(honor), 10))
     if win:
         state["attacksWon"] = int(state.get("attacksWon", 0)) + 1
-    remove_lost_units(town, units)
+    remove_lost_units(state, town, units)
 
-def remove_lost_units(town, units):
+def bury(state, unit_id):
+    """Dead units wait in privateState.deadHeroes until revived at a graveyard. Villagers are gone."""
+    if int(unit_id) in (500, 501):
+        return
+    heroes = game_config()["globals"].get("RESURRECTABLE_UNITS", {})
+    key = str(heroes.get(str(int(unit_id)), int(unit_id)))
+    dead = state["deadHeroes"] if isinstance(state.get("deadHeroes"), dict) else {}
+    dead[key] = int(dead.get(key, 0)) + 1
+    state["deadHeroes"] = dead
+
+def resurrect(save, town, unit_id, with_potion):
+    """Pay for a revival the way the original popups do, and take the unit off the dead list."""
+    state = save["privateState"]
+    dead = state["deadHeroes"] if isinstance(state.get("deadHeroes"), dict) else {}
+    key = str(int(unit_id))
+    if int(dead.get(key, 0)) <= 0:
+        return False
+    heroes = game_config()["globals"].get("RESURRECTABLE_UNITS", {})
+    hero = key in [str(v) for v in heroes.values()]
+    if with_potion:
+        state["potion"] = max(int(state.get("potion", 0)) - int(get_attribute_from_item_id(unit_id, "potion") or 1), 0)
+    else:
+        if hero:
+            prices = [("coins", int(get_attribute_from_item_id(unit_id, "cost_unit_cash")) * 500)]
+        else:
+            cost = int(get_attribute_from_item_id(unit_id, "cost"))
+            half = int(cost / 2 + 0.5)
+            if get_attribute_from_item_id(unit_id, "cost_type") == "c":
+                prices = [("cash", half)]
+            else:
+                prices = [("food", cost), ("coins", half)]
+        for resource, amount in prices:
+            wallet = save["playerInfo"] if resource == "cash" else town
+            wallet[resource] = max(int(wallet[resource]) - amount, 0)
+    dead[key] = int(dead[key]) - 1
+    if not dead[key]:
+        del dead[key]
+    return True
+
+def remove_lost_units(state, town, units):
     for unit_id, killed, recovered in units:
         lost = int(killed) - int(recovered)
         for item in list(town["items"]):
@@ -53,6 +92,7 @@ def remove_lost_units(town, units):
                 break
             if int(item[0]) == int(unit_id):
                 town["items"].remove(item)
+                bury(state, unit_id)
                 lost -= 1
 
 def map_ids(ids):
@@ -192,9 +232,13 @@ def do_command(USERID, cmd, args):
         type = args[4]
         print("Kill", str(get_name_from_item_id(id)), "from", f"({x},{y}).")
         map = save["maps"][town_id]
+        own = len(args) > 5 and args[5] == "own"   # HTML5 client: the player's own unit died
         for item in map["items"]:
             if item[0] == id and item[1] == x and item[2] == y:
-                apply_collect_xp(map, id)
+                if own:
+                    bury(save["privateState"], id)
+                else:
+                    apply_collect_xp(map, id)
                 map["items"].remove(item)
                 break
     
@@ -621,23 +665,14 @@ def do_command(USERID, cmd, args):
         save["privateState"]["potion"] += amount
 
     elif cmd == Constant.CMD_RESURRECT_HERO:
-        unit_id = args[0]
+        unit_id = int(args[0])
         x = args[1]
         y = args[2]
         town_id = args[3]
-        bool_used_potion = len(args) > 4 and args[4] == '1'
-        print("Resurrect", str(get_name_from_item_id(unit_id)), "from graveyard")
-        # pay
-        if bool_used_potion:
-            quantity = 1
-            save["privateState"]["potion"] = max(int(save["privateState"]["potion"] - quantity), 0)
-        else:
-            pass # TODO 
-        # Place unit
-        collected_at_timestamp = timestamp_now()
-        level = 0 # TODO 
-        orientation = 0
-        map["items"] += [[id, x, y, orientation, collected_at_timestamp, level]]
+        map = save["maps"][town_id]
+        if resurrect(save, map, unit_id, len(args) > 4 and str(args[4]) == '1'):
+            print("Resurrect", str(get_name_from_item_id(unit_id)), "from graveyard")
+            map["items"] += [[unit_id, x, y, 0, timestamp_now(), 0, [], {}]]
 
     elif cmd == Constant.CMD_BUY_SUPER_OFFER_PACK:
         town_id = args[0]

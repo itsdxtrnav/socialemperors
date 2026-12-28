@@ -20,6 +20,7 @@ import { celebrate } from "./levelup.js";
 import { openMarket } from "./market.js";
 import { openRename } from "./rename.js";
 import { createDailyBonus } from "./daily.js";
+import { buryUnit, openGraveyard } from "./graveyard.js";
 import { createCollections, lootKill, lootCollect } from "./collections.js";
 
 const SPRITES = "assets/sprites/";
@@ -379,6 +380,13 @@ async function main() {
                 const i = map.items.indexOf(p.item);
                 if (i >= 0) map.items.splice(i, 1);
                 api.sendCommands([["kill", p.x, p.y, Number(p.item[0]), townId, "u"]])
+                    .catch(error => setStatus("Could not save: " + error.message, true));
+            } else if (!island && !p.foe && p.def.type === "u" && !combat.isEnemy(p)) {
+                // Your own units die for good: heroes and soldiers go to their graveyards.
+                const i = map.items.indexOf(p.item), id = Number(p.item[0]);
+                if (i >= 0) map.items.splice(i, 1);
+                buryUnit(config, info, id);
+                api.sendCommands([["kill", p.x, p.y, id, townId, "u", "own"]])
                     .catch(error => setStatus("Could not save: " + error.message, true));
             }
             sfx(/mujer|woman|female/i.test(p.def.img_name) ? "die_woman" : "die_man");
@@ -1455,6 +1463,27 @@ async function main() {
         if (entry) construction.start(entry);
     }
 
+    function showGraveyard(grave, heroes) {
+        const near = def => {
+            // Base.Iso.encontrarTileProximaLibre: the closest free tile around the graveyard.
+            for (let r = 1; r < 8; r++)
+                for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+                    const x = grave.x + dx, y = grave.y + dy;
+                    if (Math.max(Math.abs(dx), Math.abs(dy)) === r && x >= 0 && y >= 0 && x < MAP_SIZE && y < MAP_SIZE
+                        && !placed.some(p => x <= p.x && x > p.x - (p.w || 1) && y <= p.y && y > p.y - (p.h || 1))) return { x, y };
+                }
+            return null;
+        };
+        openGraveyard({
+            config, itemDefs, info, map, heroes, townId, sfx, updateHud, setStatus,
+            thumb: def => THUMBS + def.img_name + ".jpg",
+            canRevive: def => hasHousingFor(def),
+            findTile: near,
+            place: (def, tile, command) => runCommand("Reviving " + def.name + "…", [command]),
+            send: commands => api.sendCommands(commands),
+        });
+    }
+
     // What the original's building panels share: portrait, name, HP, tools menu and upgrade arrow.
     function panelKit(hit) {
         const def = hit.def, num = v => Number(v) || 0;
@@ -1918,6 +1947,10 @@ async function main() {
             icon.src = "assets/ui/" + (RESOURCE_ICON[def.collect_type] || "ico_gold") + ".png";
             icon.alt = "";
             earns.append(icon, Object.assign(document.createElement("b"), { textContent: String(num(def.collect)) }));
+        }
+        if ((Number(def.id) === 486 || Number(def.id) === 239) && !island) {   // Graveyard, Heroes Grave
+            const actions = pEl("div", "bp-actions", 108, 92);
+            actions.appendChild(panelAction("Open", () => showGraveyard(hit, Number(def.id) === 239)));
         }
         if (Number(def.subcat_functional) === 132 && !island) {   // Market I-III
             const actions = pEl("div", "bp-actions", 108, 92);
