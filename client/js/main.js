@@ -276,7 +276,7 @@ async function main() {
             // animation * 5 + facing (facing 1 = back ... 5 = front), so frame 5 is the
             // idle animation facing the camera.
             const kept = isUnit ? unitFacing.get(unitFacingId(item[0], x, y)) : null;
-            const frame = isUnit ? Math.min(kept ? kept[0] : UNIT_IDLE_FRAME, frames) : (Number(orientation) % 2 === 1 && frames > 1 ? 2 : 1);
+            const frame = isUnit ? Math.min(kept ? kept[0] : UNIT_IDLE_FRAME, frames) : Math.min((Number(orientation) || 0) % Math.max(Number(def.max_frame) || 2, 1) + 1, frames);
             const restWalk = isUnit ? entry.walk?.[String(kept ? kept[0] : UNIT_IDLE_FRAME)] : null;
             const restTex = restWalk?.rest ? await walkTexture(def.img_name, kept ? kept[0] : UNIT_IDLE_FRAME, restWalk.rest) : null;
             const tex = restTex || await frameTexture(def.img_name, frame);
@@ -1412,6 +1412,49 @@ async function main() {
         const two = n => String(n).padStart(2, "0"), h = Math.floor(seconds / 3600);
         return (h > 0 ? h + ":" : "") + two(Math.floor(seconds % 3600 / 60)) + ":" + two(seconds % 60);
     };
+    // ---- Rotate, store and upgrade (RecuadroInfo and IsoBuilding.upgrade) ----------------
+    // Villagers working or resting inside would be lost with the building.
+    function emptyFirst(hit) {
+        if (!hit.item[6]?.length) return true;
+        setStatus("Remove the villagers from " + hit.def.name + " first.", true);
+        return false;
+    }
+    async function rotateBuilding(hit) {
+        const turned = ((Number(hit.item[3]) || 0) + 1) % Math.max(Number(hit.def.max_frame) || 2, 1);
+        closeBottomPanel();
+        await runCommand("Rotating " + hit.def.name + "…", [["orient", hit.x, hit.y, turned, townId]]);
+    }
+    async function storeBuilding(hit) {
+        if (!emptyFirst(hit)) return;
+        const id = Number(hit.item[0]), state = info.privateState || (info.privateState = {});
+        const gifts = Array.isArray(state.gifts) ? state.gifts : (state.gifts = []);
+        closeBottomPanel();
+        while (gifts.length <= id) gifts.push(0);
+        gifts[id] += 1;
+        await runCommand("Storing " + hit.def.name + "…", [["store_item", hit.x, hit.y, townId, id]]);
+        setStatus(hit.def.name + " is in your storage.");
+    }
+    // The original replaces the building: the old one is sold (5% back) and the next one bought.
+    async function upgradeBuilding(hit) {
+        const next = itemDefs.get(Number(hit.def.upgrades_to));
+        if (!next || !emptyFirst(hit)) return;
+        if ((Number(map.level) || 1) < Number(next.min_level)) {
+            setStatus(`You need level ${next.min_level} to upgrade to ${next.name}.`, true); return;
+        }
+        const wallet = { g: map.coins, w: map.wood, s: map.stone, f: map.food, c: info.playerInfo.cash };
+        if (Number(wallet[next.cost_type]) < Number(next.cost)) {
+            setStatus(`You cannot afford ${next.name}.`, true); return;
+        }
+        const { x, y } = hit, id = Number(next.id);
+        closeBottomPanel();
+        await runCommand("Upgrading to " + next.name + "…", [
+            ["sell", x, y, Number(hit.item[0]), townId, 0, "UPGR"],
+            ["buy", id, x, y, 0, townId, 0, 1, next.type],
+        ]);
+        const entry = placed.find(p => p.def.type === "b" && Number(p.item[0]) === id && p.x === x && p.y === y);
+        if (entry) construction.start(entry);
+    }
+
     // What the original's building panels share: portrait, name, HP, tools menu and upgrade arrow.
     function panelKit(hit) {
         const def = hit.def, num = v => Number(v) || 0;
@@ -1450,8 +1493,9 @@ async function main() {
         menu.hidden = true;
         art("menu", "menu-back", menu);
         button("menu-move", "Move", () => startMove(hit), menu);
-        button("menu-rotate", "Rotate", null, menu);
-        button("menu-store", "Store", null, menu);
+        const mine = !island && def.type === "b";
+        button("menu-rotate", "Rotate", mine ? () => rotateBuilding(hit) : null, menu);
+        button("menu-store", "Store", mine && num(def.subcat_functional) !== 135 ? () => storeBuilding(hit) : null, menu);
         text("lbl-move", "MOVE", menu);
         text("lbl-rotate", "ROTATE", menu);
         const tools = button("tools", "Tools", () => {
@@ -1459,7 +1503,7 @@ async function main() {
             tools.setAttribute("aria-expanded", String(!menu.hidden));
         });
         tools.setAttribute("aria-expanded", "false");
-        if (num(def.upgrades_to) > 0) text("lbl-upgrade", "Upgrade", button("upgrade", "Upgrade", null));
+        if (num(def.upgrades_to) > 0) text("lbl-upgrade", "Upgrade", button("upgrade", "Upgrade", mine ? () => upgradeBuilding(hit) : null));
         return { add, art, text, button };
     }
 
@@ -1858,10 +1902,11 @@ async function main() {
         // Units have no Move, Flip or Store buttons (they are moved by clicking, like the original).
         if (!isUnit) {
             panelButton("move", panelLayout, "Move", moveThis);
-            panelButton("flip", panelLayout, "Flip", null);
-            panelButton("store", panelLayout, "Store", null);
+            const own = !island && def.type === "b" && !isGatherable(def);
+            panelButton("flip", panelLayout, "Flip", own ? () => rotateBuilding(hit) : null);
+            panelButton("store", panelLayout, "Store", own ? () => storeBuilding(hit) : null);
         }
-        if (num(def.upgrades_to) > 0) panelButton("upgrade", panelLayout, "Upgrade", null);
+        if (num(def.upgrades_to) > 0) panelButton("upgrade", panelLayout, "Upgrade", !island && def.type === "b" ? () => upgradeBuilding(hit) : null);
 
         // Resource buildings: what they earn and who works there.
         if (num(def.collect) > 0 && !isUnit && !isGatherable(def)) {
