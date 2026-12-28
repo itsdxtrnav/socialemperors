@@ -292,6 +292,25 @@ def do_command(USERID, cmd, args):
         min_expected_xp = get_xp_from_level(max(0, new_level - 1))
         map["xp"] = max(min_expected_xp, current_xp) # try to fix problems with not counting XP... by keeping up with client-side level counting
 
+    elif cmd == "h5_level_reward":
+        # HTML5: pay each newly reached level's reward once (PopupLevel).
+        town = save["maps"][args[1]]
+        state = save["privateState"]
+        # Collecting only adds xp, so bring the level up to what the xp has earned.
+        town["level"] = max(int(town["level"]), get_level_from_xp(town["xp"]))
+        level = min(int(args[0]), int(town["level"]))
+        last = int(state.get("h5RewardedLevel", 0))
+        levels = game_config()["levels"]
+        for number in range(last + 1, level + 1) if last else []:
+            entry = levels[number - 1]
+            amount = int(entry.get("reward_amount") or 0)
+            kind = entry.get("reward_type")
+            if kind == "c":
+                save["playerInfo"]["cash"] += amount
+            elif kind in ("g", "w", "s", "f"):
+                town[{"g": "coins", "w": "wood", "s": "stone", "f": "food"}[kind]] += amount
+        state["h5RewardedLevel"] = max(last, level)
+
     elif cmd == Constant.CMD_RT_PUBLISH_SCORE:
         new_xp = args[0]
         print("xp set to", new_xp)

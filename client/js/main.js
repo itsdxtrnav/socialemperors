@@ -16,6 +16,7 @@ import { isProducer, isFarm, workersOf, productionState, replantCost, durationTe
     COLLECT_SECONDS, COLLECT_MULTIPLIER, RESOURCE_NAME } from "./produce.js";
 import { SKIN_COLORS, buildTerrain, planDecor } from "./terrain.js";
 import { createExpand } from "./expand.js";
+import { celebrate } from "./levelup.js";
 import { createCollections, lootKill, lootCollect } from "./collections.js";
 
 const SPRITES = "assets/sprites/";
@@ -566,12 +567,24 @@ async function main() {
         setStatus("Not enough housing. Build more houses to train " + unitDef.name + ".", true);
         return false;
     }
-    var shownLevel;   // undefined until the first update
     function updateHud() {
         const levels = config.levels || [];
-        const level = Number(map.level) || 1;
-        if (shownLevel && level > shownLevel) sfx("levelup");
-        shownLevel = level;
+        // Collecting only adds xp: the level follows from it, as in the original's checkForLevelUp.
+        const earned = levels.filter(l => Number(l.exp_required) <= Number(map.xp)).length;
+        const level = Math.max(Number(map.level) || 1, island ? 1 : earned);
+        map.level = level;
+        // Level-up window and reward (home village only).
+        if (!island) celebrate({
+            level, state: info.privateState || (info.privateState = {}), townId, config, sfx,
+            race: map.race || "h", thumb: def => THUMBS + encodeURIComponent(def.img_name) + ".jpg",
+            send: commands => api.sendCommands(commands),
+            pay: ({ reward_type: kind, reward_amount: amount }) => {
+                const key = { g: "coins", w: "wood", s: "stone", f: "food" }[kind];
+                if (key) map[key] = Number(map[key]) + Number(amount);
+                else if (kind === "c") info.playerInfo.cash = Number(info.playerInfo.cash) + Number(amount);
+                setTimeout(updateHud);
+            },
+        }).catch(error => console.warn("Level reward not saved", error));
         const rank = levels[level - 1]?.name;
         const town = info.playerInfo.map_names?.[info.playerInfo.default_map] ?? session.name;
         document.getElementById("hud-name").textContent = String(town);

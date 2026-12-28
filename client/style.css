@@ -717,3 +717,14 @@ body.on-quest :is(#mission-hud, .ms-toast) { display:none !important; }
 .co-done-text.small { font-size: 16px; }
 .co-done-thumb { width: 86px; height: 86px; object-fit: contain; }
 .co-skip { width: 180px; height: 40px; background: #dcdde8; border: 3px solid #fff; border-radius: 20px; box-shadow: 0 2px 4px rgba(0,0,0,.3); font: 20px "SE Rounded", sans-serif; color: #777; }
+
+/* Level up (levelup.js): PopupLevel. */
+.lv-rank { width: 404px; font-size: 24px; color: #6fa084; }
+.lv-head { width: 404px; font-size: 20px; color: #000; }
+.lv-unlocks { width: 484px; display: flex; justify-content: center; gap: 10px; }
+.lv-unlocks figure { margin: 0; width: 100px; }
+.lv-unlocks img { position: static; width: 90px; height: 90px; object-fit: contain; }
+.lv-unlocks figcaption { font-size: 13px; line-height: 15px; color: #12443c; }
+.lv-reward-label { width: 192px; text-align: right; font-size: 18px; color: #699; }
+.lv-amount { width: 56px; text-align: right; font-size: 24px; color: #000; }
+.lv-box img.lv-icon { width: 86px; height: 75px; }
