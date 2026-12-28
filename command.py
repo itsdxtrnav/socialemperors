@@ -344,6 +344,33 @@ def do_command(USERID, cmd, args):
         print(f"Map name changed to '{new_name}'.")
         save["playerInfo"]["map_names"][town_id] = new_name
 
+    elif cmd == Constant.CMD_TRADE_RESOURCE:
+        # Market (PopupMarket): args = [town_id, "w"|"s"|"f", sell, amount]
+        town = save["maps"][int(args[0])]
+        kind, sell, amount = args[1], int(args[2]) == 1, int(args[3])
+        state = save["privateState"]
+        traded = state.get("resourcesTraded")
+        if not isinstance(traded, dict):
+            traded = state["resourcesTraded"] = {}
+        rules = game_config()["globals"]
+        if timestamp_now() - int(town.get("timestampLastTrade", 0)) > rules["MARKET_PERIOD_HOURS"] * 3600:
+            town["numTradesDone"] = 0
+        resource = {"w": "wood", "s": "stone", "f": "food"}.get(kind)
+        if not resource or amount not in (100, 200, 300) or town.get("numTradesDone", 0) >= 20:
+            return
+        base = rules["MARKET_BASE_COSTS"][kind] * amount / 100
+        cost = int(base + base * traded.get(kind, 0) * rules["MARKET_INCREMENT"] + 0.5)
+        if sell:
+            cost = int(cost * rules["MARKET_SELL_PERCENTAGE"] + 0.5)
+        if (sell and town[resource] < amount) or (not sell and town["coins"] < cost):
+            return
+        way = 1 if sell else -1
+        town["coins"] += way * cost
+        town[resource] -= way * amount
+        town["numTradesDone"] = town.get("numTradesDone", 0) + 1
+        town["timestampLastTrade"] = timestamp_now()
+        traded[kind] = min(max(-rules["MARKET_MAX_DECREMENTS"], traded.get(kind, 0) - way), rules["MARKET_MAX_INCREMENTS"])
+
     elif cmd == Constant.CMD_EXCHANGE_CASH:
         town_id = args[0]
         print("Exchange cash -> coins.")

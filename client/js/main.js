@@ -17,6 +17,8 @@ import { isProducer, isFarm, workersOf, productionState, replantCost, durationTe
 import { SKIN_COLORS, buildTerrain, planDecor } from "./terrain.js";
 import { createExpand } from "./expand.js";
 import { celebrate } from "./levelup.js";
+import { openMarket } from "./market.js";
+import { openRename } from "./rename.js";
 import { createCollections, lootKill, lootCollect } from "./collections.js";
 
 const SPRITES = "assets/sprites/";
@@ -414,6 +416,16 @@ async function main() {
         runCommand: (message, commands) => runCommand(message, commands),
         updateHud: () => updateHud(),
         setStatus: (text, isError) => setStatus(text, isError),
+    });
+    // Tap the empire name to rename it (home village only).
+    if (!island) document.getElementById("hud-name").onclick = () => openRename({
+        current: document.getElementById("hud-name").textContent,
+        save: name => {
+            (info.playerInfo.map_names ||= [])[townId] = name;
+            document.getElementById("hud-name").textContent = name;
+            recordMission("renamed");
+            api.sendCommands([["name_map", townId, name]]).catch(error => setStatus("Name not saved: " + error.message, true));
+        },
     });
     // Daily darts and the storage its prizes go to (home village only).
     const darts = island ? null : createDarts({
@@ -973,6 +985,7 @@ async function main() {
             }
             const built = { id: Number(buildChoice.id), x, y };
             if (buildChoice.stored) {
+                recordMission("storedPlaced");
                 const left = darts.placed(built.id, x, y);
                 const name = buildChoice.name;
                 if (!left) buildChoice = null;
@@ -1848,6 +1861,13 @@ async function main() {
             icon.src = "assets/ui/" + (RESOURCE_ICON[def.collect_type] || "ico_gold") + ".png";
             icon.alt = "";
             earns.append(icon, Object.assign(document.createElement("b"), { textContent: String(num(def.collect)) }));
+        }
+        if (Number(def.subcat_functional) === 132 && !island) {   // Market I-III
+            const actions = pEl("div", "bp-actions", 108, 92);
+            actions.appendChild(panelAction("Trade", () => openMarket({
+                def, map, info, townId, sfx, updateHud, setStatus,
+                send: commands => api.sendCommands(commands),
+            }), "ico_gold"));
         }
         if (kind === "farm") {
             const assigned = storedWorkers(hit), capacity = num(def.unit_capacity);
