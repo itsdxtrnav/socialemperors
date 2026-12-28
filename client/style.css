@@ -750,3 +750,15 @@ body.on-quest :is(#mission-hud, .ms-toast) { display:none !important; }
 .nm-input { width: 397px; height: 40px; box-sizing: border-box; border: 0; background: transparent; outline: none; font: 26px "SE Rounded", sans-serif; color: #252525; text-align: center; }
 .nm-btn { width: 126px; height: 34px; border: 0; padding: 0; background: transparent; cursor: pointer; font: 20px "SE Rounded", sans-serif; color: #fff; }
 .nm-btn:disabled { opacity: .45; cursor: default; }
+
+/* Daily bonus (daily.js): PopupNewDaily. */
+#daily-reward { cursor: pointer; pointer-events: auto; }
+.db-title { width: 300px; font-size: 30px; line-height: 38px; color: #000; }
+.db-prize-text { width: 320px; font-size: 26px; line-height: 32px; color: #674021; white-space: pre-line; }
+.db-box img.db-prize { width: 110px; height: 90px; object-fit: contain; }
+.db-day, .db-what { width: 78px; font-size: 13px; color: #674021; }
+.db-box img.db-icon { width: 60px; height: 56px; object-fit: contain; }
+.db-box img.db-check { width: 46px; height: 53px; }
+.db-mark { width: 82px; height: 28px; line-height: 28px; background: #6a4022; border: 1px solid #d9c36f; color: #fff; font-size: 13px; }
+.db-get { width: 180px; height: 42px; border: 0; padding: 0 0 4px; cursor: pointer; background: url(assets/ui/bonus/button.png) center / 100% 100% no-repeat; font: bold 20px "SE Rounded", sans-serif; color: #fff; text-shadow: 1px 1px 2px #556b00; }
+.db-get:hover { filter: brightness(1.08); }

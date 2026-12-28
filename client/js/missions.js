@@ -105,6 +105,7 @@ export async function createMissions(ctx) {
             case "COMPLETE_QUEST": return of(state.questsRank?.[a], b);
             case "PLAYER_STATS_MODIFIED": return flag(list(a).length && s["spent:" + a[0]]);
             case "MARKET_TRADE": return flag(s.marketUsed);
+            case "DAILY_BONUS": return flag(s.dailyBonus);
             case "RENAME_EMPIRE": return flag(s.renamed);
             case "PLACE_STORED_ITEM": return flag(s.storedPlaced);
             default: return flag(false);

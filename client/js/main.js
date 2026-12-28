@@ -19,6 +19,7 @@ import { createExpand } from "./expand.js";
 import { celebrate } from "./levelup.js";
 import { openMarket } from "./market.js";
 import { openRename } from "./rename.js";
+import { createDailyBonus } from "./daily.js";
 import { createCollections, lootKill, lootCollect } from "./collections.js";
 
 const SPRITES = "assets/sprites/";
@@ -417,6 +418,17 @@ async function main() {
         updateHud: () => updateHud(),
         setStatus: (text, isError) => setStatus(text, isError),
     });
+    // The daily bonus opens by itself on the day's first visit; the sack opens it too.
+    if (!island) {
+        const daily = createDailyBonus({
+            config, info, map, itemDefs, townId, sfx,
+            thumb: def => THUMBS + encodeURIComponent(def.img_name) + ".jpg",
+            send: commands => api.sendCommands(commands),
+            updateHud: () => updateHud(), setStatus: (text, isError) => setStatus(text, isError),
+        });
+        document.getElementById("daily-reward").onclick = () => daily.open();
+        if (daily.ready()) setTimeout(daily.open, 1500);
+    }
     // Tap the empire name to rename it (home village only).
     if (!island) document.getElementById("hud-name").onclick = () => openRename({
         current: document.getElementById("hud-name").textContent,
