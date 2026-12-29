@@ -23,6 +23,7 @@ import { createDailyBonus } from "./daily.js";
 import { buryUnit, openGraveyard } from "./graveyard.js";
 import { openNest } from "./nest.js";
 import { buildLimit } from "./limits.js";
+import { openWarehouse, stored, capacity } from "./warehouse.js";
 import { createCollections, lootKill, lootCollect } from "./collections.js";
 
 const SPRITES = "assets/sprites/";
@@ -584,6 +585,8 @@ async function main() {
     }
 
     const isRefuge = def => Number(def?.subcat_functional) === 1311;   // SUBCATFUNC_BUILDING_REFUGE
+
+    const isWarehouse = def => Number(def?.id) === 1284;   // ID_BUILDING_UNIT_WAREHOUSE
 
     // ---- HUD ------------------------------------------------------------
     // Units take up housing, including those inside farms, mills, mines and refuges.
@@ -1231,6 +1234,8 @@ async function main() {
         }
         // Units selected + tap a refuge = they take shelter inside it.
         if (hit && isRefuge(hit.def) && !hit.camp && !island && selection.length) { await sendWorkers([...selection], hit); return; }
+        // Units selected + tap the Unit Warehouse = they are stored there.
+        if (hit && isWarehouse(hit.def) && !hit.camp && !island && selection.length) { await storeUnits([...selection], hit); return; }
         // Villagers selected + tap a farm, mill or mine = they go in to work.
         if (hit && isProducer(hit.def) && selection.some(isVillager)) { await sendWorkers(selection.filter(isVillager), hit); return; }
         if (!hit) return;   // as in the original, only the mouse-cursor tool menu unselects
@@ -1692,6 +1697,46 @@ async function main() {
         await reopenAt(hit);
     }
 
+    // Selected units walk up to the Unit Warehouse and are stored, as far as there is room.
+    async function storeUnits(units, building) {
+        const room = capacity(map, building.def) - stored(map).length;
+        if (room <= 0) { setStatus("The warehouse is full.", true); setSelection([]); showBottomPanel(building); return; }
+        const taken = new Set(), going = [];
+        for (const u of units.slice(0, room)) {
+            const spot = findFreeTile(building.x, building.y, building.w, building.h, placed.concat([...taken].map(t => ({ x: t.x, y: t.y, w: 1, h: 1 }))));
+            if (!spot || !routeFor(u, spot.x, spot.y)) break;
+            taken.add(spot);
+            going.push({ u, from: { x: u.x, y: u.y }, spot });
+        }
+        if (!going.length) { setStatus("No free tile near this building.", true); return; }
+        gathering.cancel(going.map(g => g.u));
+        setSelection([]);
+        api.sendCommands(going.map(g => ["move", g.from.x, g.from.y, Number(g.u.item[0]), g.spot.x, g.spot.y, 0, townId, "MouseUsed"]))
+            .catch(error => setStatus("Could not save: " + error.message, true));
+        await Promise.all(going.map(g => { const walk = animateUnitMove(g.u, g.spot.x, g.spot.y); g.token = g.u.walkToken; return walk; }));
+        const arrived = going.filter(g => !g.u.node.destroyed && g.u.walkToken === g.token && g.u.x === g.spot.x && g.u.y === g.spot.y);
+        if (!arrived.length) return;
+        await runCommand("Storing…", arrived.map(g => ["add_unit_warehouse", g.spot.x, g.spot.y, townId, Number(g.u.item[0])]));
+        await reopenAt(building);
+    }
+
+    function showWarehouse(building) {
+        openWarehouse({
+            config, itemDefs, info, map, townId, updateHud, setStatus, def: building.def,
+            thumb: def => THUMBS + encodeURIComponent(def.img_name) + ".jpg",
+            send: commands => api.sendCommands(commands),
+            use: def => {
+                const limit = buildLimit(def, placed);
+                if (limit) { setStatus(limit, true); return false; }
+                if (!hasHousingFor(def)) return false;
+                const tile = freeTileNear(building);
+                if (!tile) { setStatus("There is no free room next to the warehouse.", true); return false; }
+                runCommand(def.name + " is back.", [["place_warehoused_item", Number(def.id), tile.x, tile.y, 0, townId]]);
+                return true;
+            },
+        });
+    }
+
     // Selected villagers walk up to the building and go inside, as far as there is room.
     async function sendWorkers(villagers, hit) {
         const room = Number(hit.def.unit_capacity) - workersOf(hit).length - (hit.incoming || 0);
@@ -1983,6 +2028,10 @@ async function main() {
         if ((Number(def.id) === 1233 || Number(def.id) === 1255) && !island) {   // Dragon / Monster Breeding Nest
             const actions = pEl("div", "bp-actions", 108, 92);
             actions.appendChild(panelAction("Open", () => showNest(hit, Number(def.id) === 1233 ? "dragon" : "monster")));
+        }
+        if (isWarehouse(def) && !island) {
+            const actions = pEl("div", "bp-actions", 108, 92);
+            actions.appendChild(panelAction("Open", () => showWarehouse(hit)));
         }
         if (isRefuge(def) && !island) {   // who is sheltering inside: tap a portrait to take them out
             const actions = pEl("div", "bp-actions bp-refuge", 108, 92), inside = workersOf(hit);

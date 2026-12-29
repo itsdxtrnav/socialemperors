@@ -261,6 +261,37 @@ def do_command(USERID, cmd, args):
             save["maps"][town_id]["coins"] += reward
             save["privateState"]["rewardedMissions"] += [mission_id]
     
+    elif cmd == Constant.CMD_ADD_UNIT_WAREHOUSE:
+        unit_x, unit_y, town_id, unit_id = [int(a) for a in args[:4]]
+        map = save["maps"][town_id]
+        unit = next((entry for entry in map["items"]
+                     if int(entry[0]) == unit_id and int(entry[1]) == unit_x and int(entry[2]) == unit_y), None)
+        if unit is None:
+            return
+        map["items"].remove(unit)
+        stored = map.get("warehousedUnits") or {}
+        stored[str(unit_id)] = int(stored.get(str(unit_id), 0)) + 1
+        map["warehousedUnits"] = stored
+        print("Warehouse", str(get_name_from_item_id(unit_id)))
+
+    elif cmd == Constant.CMD_PLACE_WAREHOUSED_ITEM:
+        unit_id, x, y = int(args[0]), int(args[1]), int(args[2])
+        map = save["maps"][int(args[4])]
+        stored = map.get("warehousedUnits") or {}
+        if int(stored.get(str(unit_id), 0)) <= 0:
+            return
+        stored[str(unit_id)] = int(stored[str(unit_id)]) - 1
+        if not stored[str(unit_id)]:
+            del stored[str(unit_id)]
+        map["items"] += [[unit_id, x, y, 0, timestamp_now(), 0, [], {}]]
+
+    elif cmd == Constant.CMD_BUY_WAREHOUSE_CAPACITY_NEW:
+        map = save["maps"][int(args[0])]
+        price = int(game_config()["globals"]["WAREHOUSE_CAPACITY_INCREASE_PRICE_SINGLE"])
+        if int(save["playerInfo"]["cash"]) >= price:
+            save["playerInfo"]["cash"] = int(save["playerInfo"]["cash"]) - price
+            map["warehouseAditionalCapacitySingle"] = int(map.get("warehouseAditionalCapacitySingle", 0)) + 1
+
     elif cmd == Constant.CMD_PUSH_UNIT:
         unit_x, unit_y, unit_id, b_x, b_y, town_id = args[:6]
         unit_x, unit_y, unit_id = int(unit_x), int(unit_y), int(unit_id)
