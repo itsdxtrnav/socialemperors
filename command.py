@@ -313,7 +313,10 @@ def do_command(USERID, cmd, args):
         worker_def = get_attribute_from_item_id(unit_id, "groups")
         capacity = int(get_attribute_from_item_id(workplace[0], "unit_capacity") or 0)
         refuge = str(get_attribute_from_item_id(workplace[0], "subcat_functional")) == "1311"   # takes any unit
-        if (not refuge and "worker" not in str(worker_def or "").split()) or capacity <= 0:
+        mount = False   # Dragon Riding takes a rider or a dragon
+        if int(workplace[0]) == Constant.ID_BUILDING_DRAGON_TAMING:
+            mount = unit_id in (822, 823, 824) or str(unit_id) in game_config()["globals"]["DRAGONS"]
+        if (not refuge and not mount and "worker" not in str(worker_def or "").split()) or capacity <= 0:
             print("Push rejected: item is not a worker or valid workplace.")
             return
         while len(workplace) < 7:
@@ -579,7 +582,7 @@ def do_command(USERID, cmd, args):
     elif cmd == Constant.CMD_NEXT_RIDER_STEP:
         print("Rider step increased.")
         pState = save["privateState"]
-        pState["riderStepNumber"] += 1
+        pState["riderStepNumber"] = pState.get("riderStepNumber", 0) + 1
         pState["riderTimeStamp"] = timestamp_now()
     
     elif cmd == Constant.CMD_SELECT_RIDER:

@@ -22,6 +22,7 @@ import { openRename } from "./rename.js";
 import { createDailyBonus } from "./daily.js";
 import { buryUnit, openGraveyard } from "./graveyard.js";
 import { openNest } from "./nest.js";
+import { openRiderAcademy, openDragonTaming, RIDER_IDS } from "./rider.js";
 import { buildLimit } from "./limits.js";
 import { openWarehouse, stored, capacity } from "./warehouse.js";
 import { createCollections, lootKill, lootCollect } from "./collections.js";
@@ -1236,6 +1237,12 @@ async function main() {
         if (hit && isRefuge(hit.def) && !hit.camp && !island && selection.length) { await sendWorkers([...selection], hit); return; }
         // Units selected + tap the Unit Warehouse = they are stored there.
         if (hit && isWarehouse(hit.def) && !hit.camp && !island && selection.length) { await storeUnits([...selection], hit); return; }
+        // A rider or a dragon selected + tap Dragon Riding = it goes in.
+        if (hit && Number(hit.def.id) === 1346 && !hit.camp && !island && selection.length) {
+            const mounts = selection.filter(p => RIDER_IDS.includes(Number(p.def.id)) || config.globals.DRAGONS[p.def.id]);
+            if (mounts.length) { await sendWorkers(mounts, hit); return; }
+            setStatus("Only Dragon Riders and dragons can go in here.", true); return;
+        }
         // Villagers selected + tap a farm, mill or mine = they go in to work.
         if (hit && isProducer(hit.def) && selection.some(isVillager)) { await sendWorkers(selection.filter(isVillager), hit); return; }
         if (!hit) return;   // as in the original, only the mouse-cursor tool menu unselects
@@ -1496,6 +1503,40 @@ async function main() {
                 const tile = freeTileNear(building);
                 if (!tile) { setStatus("There is no free room next to the nest.", true); return false; }
                 runCommand(def.name + " has hatched!", [["buy", Number(def.id), tile.x, tile.y, 0, townId, 1, 1, "u"]]);
+                return true;
+            },
+        });
+    }
+
+    function showRiderAcademy(building) {
+        openRiderAcademy({
+            config, itemDefs, info, map, sfx, updateHud, setStatus,
+            thumb: def => THUMBS + encodeURIComponent(def.img_name) + ".jpg",
+            send: commands => api.sendCommands(commands),
+            place: (def, message) => {
+                const tile = freeTileNear(building);
+                if (!tile) { setStatus("There is no free room next to the Rider Academy.", true); return false; }
+                runCommand(message, [["buy", Number(def.id), tile.x, tile.y, 0, townId, 1, 1, "u"]]);
+                return true;
+            },
+        });
+    }
+
+    function showDragonTaming(building) {
+        openDragonTaming({
+            config, itemDefs, info, map, sfx, updateHud, setStatus,
+            thumb: def => THUMBS + encodeURIComponent(def.img_name) + ".jpg",
+            inside: () => workersOf(building),
+            takeOut: id => removeWorker(building, id),
+            // Both go in, the mounted dragon comes out next to the building.
+            tame: (rider, dragon, tamed) => {
+                const tile = freeTileNear(building);
+                if (!tile) { setStatus("There is no free room next to the building.", true); return false; }
+                runCommand(tamed.name + " is ready!", [
+                    ["pop_unit", building.x, building.y, townId, rider],
+                    ["pop_unit", building.x, building.y, townId, dragon],
+                    ["buy", Number(tamed.id), tile.x, tile.y, 0, townId, 1, 1, "u"],
+                ]);
                 return true;
             },
         });
@@ -2028,6 +2069,14 @@ async function main() {
         if ((Number(def.id) === 1233 || Number(def.id) === 1255) && !island) {   // Dragon / Monster Breeding Nest
             const actions = pEl("div", "bp-actions", 108, 92);
             actions.appendChild(panelAction("Open", () => showNest(hit, Number(def.id) === 1233 ? "dragon" : "monster")));
+        }
+        if (Number(def.id) === 1345 && !island) {   // Rider Academy
+            const actions = pEl("div", "bp-actions", 108, 92);
+            actions.appendChild(panelAction("Open", () => showRiderAcademy(hit)));
+        }
+        if (Number(def.id) === 1346 && !island) {   // Dragon Riding
+            const actions = pEl("div", "bp-actions", 108, 92);
+            actions.appendChild(panelAction("Open", () => showDragonTaming(hit)));
         }
         if (isWarehouse(def) && !island) {
             const actions = pEl("div", "bp-actions", 108, 92);

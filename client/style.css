@@ -834,3 +834,26 @@ body.on-quest :is(#mission-hud, .ms-toast) { display:none !important; }
 .wh-line { width: 180px; font-size: 17px; color: #fff; text-align: left; }
 .wh-pages { width: 165px; font-size: 16px; }
 .wh-price { width: 240px; font-size: 16px; color: #2a8a00; }
+
+/* Rider Academy and Dragon Riding */
+.rd-box { width: 748px; height: 585px; background: center / 100% 100% no-repeat; color: #7b5129; }
+.rd-box img { pointer-events: none; }
+.rd-title { font-size: 28px; line-height: 40px; color: #4e290d; pointer-events: none; }
+.rd-head { font-size: 22px; line-height: 28px; color: #7b5129; }
+.rd-name { font-size: 17px; }
+.rd-text { font-size: 16px; }
+.rd-left { text-align: left; }
+.rd-right { text-align: right; }
+.rd-info { font-size: 16px; overflow: hidden; }
+.rd-stat { font-size: 17px; text-align: left; color: #000; }
+.rd-fit { object-fit: contain; object-position: bottom; }
+.rd-rider { border: 0; background: center / contain no-repeat transparent; cursor: pointer; transition: transform .2s; }
+.rd-rider:hover { transform: scale(1.1); }
+.rd-locked { font-size: 17px; color: #e3000e; padding: 10px 0; background: rgba(255,255,255,.7); border-radius: 10px; }
+.rd-dragons { display: grid; grid-template-columns: repeat(12, 45px); gap: 6px 5px; align-content: start; overflow-y: auto; }
+.rd-dragons img { width: 45px; height: 45px; object-fit: contain; }
+.rd-track { border-radius: 8px; background: #d9c98f; overflow: hidden; }
+.rd-fill { height: 100%; background: linear-gradient(#ffd84a, #e59a12); }
+.rd-round { border-radius: 50%; padding: 0; }
+.rd-help { z-index: 3; background: #fff8dd; border: 3px solid #6b4a1e; border-radius: 12px; padding: 14px; font-size: 16px; text-align: left; white-space: pre-line; overflow-y: auto; cursor: pointer; }
+.rd-box .ns-btn { white-space: nowrap; padding: 2px 6px; }
