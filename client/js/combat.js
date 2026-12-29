@@ -513,6 +513,7 @@ export function createCombat(ctx) {
         clock += dt;
         searches = 0;
         for (const p of placed.slice()) if (p.c) updateUnit(p, dt);
+        for (const p of placed) if (isSpring(p)) healFrom(p);
         for (let i = arrows.length - 1; i >= 0; i--) {
             const a = arrows[i];
             if (clock - a.t0 < a.dur) continue;
@@ -528,6 +529,26 @@ export function createCombat(ctx) {
             f.label.alpha = k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4;
         }
         drawOverlays();
+    }
+
+    // IsoBuilding / fCheckToHeal: a Healing Spring mends the nearest hurt unit of its own side
+    // within range, every attack_interval. Siege machines are not healed.
+    const isSpring = p => p.def.type === "b" && num(p.def.subcat_functional) === 137 && !p.foe && !p.camp;
+    function healFrom(spring) {
+        if (clock < (spring.nextHeal || 0)) return;
+        let best = null, near = range(spring);
+        for (const u of placed) {
+            if (u.def.type !== "u" || !isAlive(u) || isEnemy(u) || num(u.def.subcat_functional) === 81
+                || !(u.health < num(u.def.life))) continue;
+            const d = Math.hypot(u.c.fx - spring.x, u.c.fy - spring.y);
+            if (d <= near) { near = d; best = u; }
+        }
+        if (!best) return;
+        spring.nextHeal = clock + Math.max(num(spring.def.attack_interval), 1) * 1000 / FPS;
+        best.health = Math.min(num(best.def.life), best.health + num(spring.def.attack));
+        float(best, "+" + num(spring.def.attack), 0x7dff5a, 1);
+        ctx.onHealth(best);
+        ctx.onHeal?.(best);
     }
 
     function refreshObstacles() { obstacles = placed.filter(p => p.def.type !== "u"); }

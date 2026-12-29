@@ -82,6 +82,7 @@ export async function createMissions(ctx) {
             case "POPULATION": return of(ctx.population(), a);
             case "EXPAND": case "OWN_BIG_TILES": return of(map.expansions?.length, a);
             case "ZOOM": return flag(s.zoom);
+            case "HEAL_UNITS_WITH_HEALING_SPRING": return of(s.healed, a);
             case "USE_SELECTION_TOOL": return flag(s.selectionTool);
             case "MOVE_UNITS": return flag(s.movedUnits);
             case "DEFEAT_ALL_TROLLS": return flag(s.trollsDefeated);

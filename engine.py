@@ -1,9 +1,10 @@
+import math
 import time
 
 from get_game_config import get_attribute_from_item_id
 
 def apply_cost(playerInfo: dict, map: dict, id: int, price_multiplier: int) -> None:
-    cost = int(price_multiplier * int(get_attribute_from_item_id(id, "cost")))
+    cost = math.ceil(float(price_multiplier) * int(get_attribute_from_item_id(id, "cost")) - 1e-6)
     cost_type = get_attribute_from_item_id(id, "cost_type")
     if cost_type == "w":
         map["wood"] = max(map["wood"] - cost, 0)

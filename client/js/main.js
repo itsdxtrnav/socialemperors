@@ -366,6 +366,7 @@ async function main() {
         getFacing: p => unitFacing.get(unitFacingId(p.item[0], p.x, p.y)) || null,
         isSelected: p => selection.includes(p),
         onMoved: () => {},   // selection markers follow by themselves (syncSelectionOutline)
+        onHeal: () => recordMission("healed"),
         onHealth: p => {
             if (selectedPanelItem === p) showBottomPanel(p);
             else if (groupShown()) for (const card of bottomPanelContent.children) if (card.unit === p) updateCardHealth(card);
@@ -1563,7 +1564,10 @@ async function main() {
         const { add, art, text, button } = panelKit(hit);
 
         // Cost: the unit's own price, plus twice that in food for soldiers. Villagers only cost their food.
-        const cost = num(unitDef.cost), costType = unitDef.cost_type || "f";
+        // Blacksmith (soldiers) and University (siege machines) make training 10% cheaper.
+        const kind = num(unitDef.subcat_functional), owns = id => placed.some(p => !p.camp && Number(p.item[0]) === id);
+        const discount = ([78, 79, 80].includes(kind) && owns(22)) || (kind === 81 && owns(25)) ? 0.9 : 1;
+        const cost = Math.ceil(num(unitDef.cost) * discount - 1e-6), costType = unitDef.cost_type || "f";
         const peasant = String(unitDef.groups || "").includes("worker");
         const food = peasant ? 0 : Math.ceil(cost * FOOD_PER_GOLD_INTRAINING);
         const stock = type => num(type === "w" ? map.wood : type === "s" ? map.stone : type === "g" ? map.coins : type === "c" ? info.playerInfo.cash : map.food);
@@ -1575,7 +1579,7 @@ async function main() {
             if (short) { setStatus("Not enough resources to train " + unitDef.name + ".", true); return; }
             const free = findFreeTile(hit.x, hit.y, hit.w, hit.h, placed);
             if (!free) { setStatus("No free tile near this building.", true); return; }
-            await runCommand("Training " + unitDef.name + "…", [["buy", Number(unitDef.id), free.x, free.y, 0, townId, 0, 1, unitDef.type, food]]);
+            await runCommand("Training " + unitDef.name + "…", [["buy", Number(unitDef.id), free.x, free.y, 0, townId, 0, discount, unitDef.type, food]]);
         };
 
         text("unit-name", unitDef.name);
