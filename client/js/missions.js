@@ -71,6 +71,7 @@ export async function createMissions(ctx) {
             case "BUILT_ID": case "TRAINED_ID": return of(elements().filter(d => list(a).includes(Number(d.id))).length, b);
             case "CONTAINED_SUBCATFUNC": return of(contained(d => sub(d) === a, u => sub(u) === b), c);
             case "CONTAINED_ID": return of(contained(d => list(a).includes(Number(d.id)), u => sub(u) === b), c);
+            case "UNITS_IN_REFUGE": return of(contained(d => sub(d) === 1311, () => true), a);
             case "COLLECTED_SUBCATFUNC": return of(sum(s, "collected", "s", [a]), b);
             case "COLLECTED_ID": return of(sum(s, "collected", "i", list(a)), b);
             case "CAPTURED_SUBCATFUNC": return of(sum(s, "captured", "s", [a]), b);
