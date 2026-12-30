@@ -168,6 +168,9 @@ def do_command(USERID, cmd, args):
                 item[2] = newy
                 break
     
+    elif cmd in (Constant.CMD_BUY_MANA, Constant.CMD_BUY_MAGIC, Constant.CMD_USE_MAGIC):
+        apply_magic(save, cmd, args)
+
     elif cmd == Constant.CMD_COLLECT:
         x = args[0]
         y = args[1]
@@ -366,6 +369,12 @@ def do_command(USERID, cmd, args):
         new_level = args[0]
         print("Level Up!:", new_level)
         map = save["maps"][0] # TODO : xp must be general, since theres no given town_id
+        # MagicManager.onLevelUp: mana for each level gained from START_LEVEL_MANA_REWARD on.
+        rules = game_config()["globals"]
+        gained = int(new_level) - max(int(map["level"]), int(rules["START_LEVEL_MANA_REWARD"]) - 1)
+        if gained > 0:
+            state = save["privateState"]
+            state["mana"] = int(state.get("mana") or 0) + gained * int(rules["MANA_REWARD_PER_LEVEL"])
         map["level"] = args[0]
         current_xp = map["xp"]
         min_expected_xp = get_xp_from_level(max(0, new_level - 1))
@@ -891,3 +900,35 @@ def collect_production(player, town, building):
     building[4] = timestamp_now()
     if is_variable(item_id):
         attrs["cp"] = 0
+
+
+# Wizardry (PopupWizardry, PopupBuyMana, MagicManager). privateState.magics maps a learnt spell id
+# to how many times it has been cast; the spell grows a level at 25 and at 50 casts.
+def apply_magic(save, cmd, args):
+    config = game_config()
+    rules = config["globals"]
+    player, state = save["playerInfo"], save["privateState"]
+    magics = state.get("magics") or {}
+    state["magics"] = magics
+    mana = int(state.get("mana") or 0)
+    spells = {int(m["id"]): m for m in config["magics"]}
+
+    def pay(town, cash, price_cash, price_gold):
+        wallet, key, price = (player, "cash", price_cash) if cash else (save["maps"][town], "coins", price_gold)
+        if int(wallet[key]) < price:
+            return False
+        wallet[key] = int(wallet[key]) - price
+        return True
+
+    if cmd == Constant.CMD_BUY_MANA:          # [town, with cash]
+        if pay(int(args[0]), int(args[1]), int(rules["COST_MANA_CASH"]), int(rules["COST_MANA_GOLD"])):
+            state["mana"] = mana + int(rules["MANA_PER_PURCHASE"])
+    elif cmd == Constant.CMD_BUY_MAGIC:       # [spell, town, with cash]
+        spell = spells.get(int(args[0]))
+        if spell and str(spell["id"]) not in magics and pay(int(args[1]), int(args[2]), int(spell["cash"]), int(spell["gold"])):
+            magics[str(spell["id"])] = 0
+    else:                                     # use_magic [spell]
+        spell = spells.get(int(args[0]))
+        if spell and str(spell["id"]) in magics and mana >= int(spell["mana"]):
+            state["mana"] = mana - int(spell["mana"])
+            magics[str(spell["id"])] += 1

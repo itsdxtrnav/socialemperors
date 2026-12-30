@@ -56,7 +56,7 @@ export function createCombat(ctx) {
     const radius = p => p.c?.building ? (Math.max(p.w, p.h) - 1) / 2 : 0;
     const isAlive = p => p && p.c && !p.c.dead;
     const targetable = p => isAlive(p) && !p.c.burrowed;
-    const range = p => Math.max(1, num(p.def.attack_range));
+    const range = p => Math.max(1, num(p.def.attack_range) * (p.c?.spell?.range?.value || 1));
     const pos = p => ({ x: p.c.fx, y: p.c.fy });
     const screenDelta = (a, b) => {
         const ca = tileCenter(a.x, a.y), cb = tileCenter(b.x, b.y);
@@ -249,17 +249,58 @@ export function createCombat(ctx) {
             dur: Math.max(120, len / ARROW_PX_PER_S * 1000), fire: p.def.shot === "fire", shooter: p, target: t, ax: to.x, ay: to.y,
         });
     }
-    function hurt(t, attacker, power = num(attacker.def.attack)) {
+    function hurt(t, attacker, power = num(attacker.def.attack) * (attacker.c?.spell?.power?.value || 1)) {
         if (!targetable(t)) return;
         t.c.onHit?.(attacker);
         if (t.c.invulnerable) return;
-        const { damage, crit } = calculateDamage(power, num(t.def.defense));
+        const { damage: full, crit } = calculateDamage(power, num(t.def.defense));
+        const damage = Math.max(1, Math.round(full * (t.c.spell?.shield?.value ?? 1)));
         t.health = Math.max(0, t.health - damage);
         float(t, String(damage), isEnemy(t) ? 0xffe14d : 0xff5a4d, crit ? 1.4 : 1);
         // IA.BeingAttacked: an idle aggressive unit answers whoever hit it.
         if (!t.c.target && !t.moving && !t.c.forced && !t.c.passive) t.c.target = attacker;
         ctx.onHealth(t);
         if (t.health <= 0) kill(t);
+    }
+    // Magic damage: nobody to answer, and the Ether Shield still counts.
+    function spell(t, power) {
+        if (!targetable(t) || t.c.invulnerable) return;
+        const damage = Math.max(1, Math.round(Math.max(1, power - num(t.def.defense)) * (t.c.spell?.shield?.value ?? 1)));
+        t.health = Math.max(0, t.health - damage);
+        float(t, String(damage), isEnemy(t) ? 0xffe14d : 0xff5a4d, 1);
+        ctx.onHealth(t);
+        if (t.health <= 0) kill(t);
+    }
+    // A timed spell on one fighter: freeze, shield, speed, range, power, size, poison, mending.
+    // `every` ms apart, `value` is dealt (poison) or restored (mending) `ticks` times.
+    function affect(p, name, { value = 1, ms = 0, every = 0, ticks = 0 } = {}) {
+        if (!isAlive(p)) return;
+        const effects = p.c.spell || (p.c.spell = {});
+        effects[name] = every ? { value, every, ticks, next: clock + every } : { value, until: clock + ms };
+        if (name === "size") { p.c.size = value; showRest(p); }
+        if (name === "range") p.c.slotFor = null;
+    }
+    function spellTicks(p) {
+        for (const [name, e] of Object.entries(p.c.spell)) {
+            if (e.every) {
+                if (clock < e.next) continue;
+                e.next += e.every;
+                if (name === "poison") spell(p, e.value + num(p.def.defense));
+                else mend(p, e.value);
+                if (--e.ticks <= 0) delete p.c.spell[name];
+            } else if (clock >= e.until) {
+                delete p.c.spell[name];
+                if (name === "size") { p.c.size = 1; showRest(p); }
+                if (name === "range") p.c.slotFor = null;
+            }
+            if (p.c.dead) return;
+        }
+    }
+    function mend(p, amount) {
+        if (!isAlive(p) || !(p.health < num(p.def.life))) return;
+        p.health = Math.min(num(p.def.life), p.health + amount);
+        float(p, "+" + amount, 0x7dff5a, 1);
+        ctx.onHealth(p);
     }
     // Scripted damage: ignores defense and invulnerability.
     function wound(t, amount) {
@@ -291,7 +332,9 @@ export function createCombat(ctx) {
     function updateUnit(p, dt) {
         const s = p.c;
         if (s.dead) return updateDead(p);
+        if (s.spell) { spellTicks(p); if (s.dead) return updateDead(p); }
         if (s.building) return updateTower(p);
+        if (s.spell?.freeze) { s.attacking = null; showRest(p); return; }
         if (p.moving || p.gathering) {        // the player's walk or harvest order wins
             s.target = null; s.forced = false; s.attacking = null; s.resync = true;
             return;
@@ -370,7 +413,7 @@ export function createCombat(ctx) {
     // Follow s.route for one frame; true if the unit moved.
     function walk(p, dt) {
         const s = p.c;
-        let budget = (s.rooted ? 0 : num(p.def.velocity) || 3) * ctx.pxPerVelocity * dt / 1000;
+        let budget = (s.rooted ? 0 : (num(p.def.velocity) || 3) * (s.spell?.speed?.value || 1)) * ctx.pxPerVelocity * dt / 1000;
         let moved = false;
         const from = tileCenter(s.fx, s.fy);
         while (budget > 0 && s.route.length) {
@@ -553,5 +596,5 @@ export function createCombat(ctx) {
 
     function refreshObstacles() { obstacles = placed.filter(p => p.def.type !== "u"); }
 
-    return { add: p => init(p), damage: hurt, wound, slay: p => wound(p, p.health), fly, release, setBurrowed, refreshObstacles, attach, snapshot, update, orderAttack, isEnemy, isCombatant, isAlive, calculateDamage };
+    return { spell, affect, mend, add: p => init(p), damage: hurt, wound, slay: p => wound(p, p.health), fly, release, setBurrowed, refreshObstacles, attach, snapshot, update, orderAttack, isEnemy, isCombatant, isAlive, calculateDamage };
 }

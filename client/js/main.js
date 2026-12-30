@@ -22,6 +22,7 @@ import { openRename } from "./rename.js";
 import { createDailyBonus } from "./daily.js";
 import { buryUnit, openGraveyard } from "./graveyard.js";
 import { openNest } from "./nest.js";
+import { createMagic } from "./magic.js";
 import { openRiderAcademy, openDragonTaming, RIDER_IDS } from "./rider.js";
 import { buildLimit } from "./limits.js";
 import { openWarehouse, stored, capacity } from "./warehouse.js";
@@ -401,6 +402,29 @@ async function main() {
         },
     });
     combat.attach();
+    const magic = createMagic({
+        PIXI, app, world, layer: combatLayer, config, info, map, townId, placed, combat, updateHud, setStatus, sfx,
+        send: commands => island ? api.sendAlways(commands) : api.sendCommands(commands),
+        // Summoned helpers fight for you until their time is up; they are never saved.
+        summon: async (unit, x, y, life, seconds) => {
+            const def = itemDefs.get(unit);
+            if (!def) return;
+            const item = [unit, ...freeTile(x, y), 0, 0, 0];
+            island?.mine.add(item);
+            map.items.push(item);
+            await addItem(item);
+            const p = placed.find(q => q.item === item);
+            if (!p) return;
+            p.def = { ...def, life };
+            combat.add(p);
+            const gone = () => {
+                const i = map.items.indexOf(item);
+                if (i >= 0) map.items.splice(i, 1);
+                if (placed.includes(p)) { if (selection.includes(p)) setSelection(selection.filter(u => u !== p)); removeEntry(p); }
+            };
+            if (seconds) setTimeout(gone, seconds * 1000);
+        },
+    });
     app.ticker.add(t => { if (!quest?.paused()) combat.update(t.deltaMS); quest?.update(t.deltaMS); });   // the battle waits for Start Battle
 
     // ---- Enemy camps (camps.js) -------------------------------------------------
@@ -2070,6 +2094,10 @@ async function main() {
             const actions = pEl("div", "bp-actions", 108, 92);
             actions.appendChild(panelAction("Open", () => showNest(hit, Number(def.id) === 1233 ? "dragon" : "monster")));
         }
+        if (Number(def.id) === 416 && !island) {   // Wizardry
+            const actions = pEl("div", "bp-actions", 108, 92);
+            actions.appendChild(panelAction("Open", () => window.__se.magic.openWizardry()));
+        }
         if (Number(def.id) === 1345 && !island) {   // Rider Academy
             const actions = pEl("div", "bp-actions", 108, 92);
             actions.appendChild(panelAction("Open", () => showRiderAcademy(hit)));
@@ -2829,7 +2857,7 @@ async function main() {
         const c = tileCenter(island.def.start[0], island.def.start[1]);
         centerOn(c.x, c.y);
     }
-    window.__se = { quest, island, combat, gathering, map, refreshVillage, playUnitAnimation, app, world, view, placed, centerOn, missing, animateUnitMove, openFriendsPanel, closeBottomPanel }; // handy for debugging in the console
+    window.__se = { magic, quest, island, combat, gathering, map, refreshVillage, playUnitAnimation, app, world, view, placed, centerOn, missing, animateUnitMove, openFriendsPanel, closeBottomPanel }; // handy for debugging in the console
 
     if (missing) console.info(`${missing} item(s) drawn as placeholders (sprite not exported yet — see tools/export_sprites.py)`);
 }
