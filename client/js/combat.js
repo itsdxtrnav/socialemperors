@@ -376,8 +376,18 @@ export function createCombat(ctx) {
         ctx.onHealth(t);
         if (t.health <= 0) kill(t);
     }
+    // PhoenixDelegate: a fallen Phoenix leaves an egg (Phoenix Egg life) and rises again after five
+    // seconds (TIME_TO_RESURRECT) unless the egg is destroyed. Once per fight here.
+    const PHOENIX_EGG_LIFE = { 744: 200, 775: 250, 856: 200 }, HATCH_MS = 5000;
     function kill(t) {
-        const s = t.c;
+        const s = t.c, egg = PHOENIX_EGG_LIFE[Number(t.def.id)];
+        if (egg && !s.reborn) {
+            Object.assign(s, { reborn: true, hatchAt: clock + HATCH_MS, attacking: null, target: null, route: null, forced: false });
+            t.health = egg;
+            t.node.tint = 0xff8830; t.node.alpha = 0.6;
+            ctx.onHealth(t);
+            return;
+        }
         s.dead = true; s.deadAt = clock; s.attacking = null; s.target = null;
         deadKeys.push(`${Number(t.item[0])}:${t.x},${t.y}`);
         ctx.onDeath(t);
@@ -401,6 +411,15 @@ export function createCombat(ctx) {
         if (s.spell) { spellTicks(p); if (s.dead) return updateDead(p); }
         if (s.building) return updateTower(p);
         if (s.spell?.freeze) { s.attacking = null; showRest(p); return; }
+        if (s.hatchAt) {
+            if (clock < s.hatchAt) { p.moving = false; return; }
+            s.hatchAt = 0;
+            p.health = num(p.def.life);
+            p.node.tint = 0xffffff; p.node.alpha = 1;
+            const c = tileCenter(s.fx, s.fy);
+            rings.push({ x: c.x, y: c.y, r: 150, t0: clock, color: 0xff8830 });
+            ctx.onHealth(p);
+        }
         if (p.moving || p.gathering) {        // the player's walk or harvest order wins
             s.target = null; s.forced = false; s.attacking = null; s.resync = true;
             return;
