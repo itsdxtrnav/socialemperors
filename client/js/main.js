@@ -23,6 +23,7 @@ import { createDailyBonus } from "./daily.js";
 import { buryUnit, openGraveyard } from "./graveyard.js";
 import { openNest } from "./nest.js";
 import { createMagic } from "./magic.js";
+import { openTemple } from "./temple.js";
 import { openRiderAcademy, openDragonTaming, RIDER_IDS } from "./rider.js";
 import { buildLimit } from "./limits.js";
 import { openWarehouse, stored, capacity } from "./warehouse.js";
@@ -1544,6 +1545,27 @@ async function main() {
         });
     }
 
+    function showTemple(building) {
+        openTemple({
+            info, map, townId, itemDefs, sfx, updateHud, setStatus,
+            thumb: def => THUMBS + encodeURIComponent(def.img_name) + ".jpg",
+            send: commands => api.sendCommands(commands),
+            owned: id => placed.find(p => Number(p.item[0]) === id && !p.foe && !p.camp && !p.summoned && !p.c?.dead),
+            sacrifice: entry => {
+                api.sendCommands([["kill", entry.x, entry.y, Number(entry.item[0]), townId, "u"]])
+                    .catch(error => setStatus("Could not save: " + error.message, true));
+                if (selection.includes(entry)) setSelection(selection.filter(u => u !== entry));
+                removeEntry(entry);
+            },
+            place: (def, message) => {
+                const tile = freeTileNear(building);
+                if (!tile) { setStatus("There is no free room next to the temple.", true); return false; }
+                runCommand(message, [["buy", Number(def.id), tile.x, tile.y, 0, townId, 1, 1, "u"]]);
+                return true;
+            },
+        });
+    }
+
     function showRiderAcademy(building) {
         openRiderAcademy({
             config, itemDefs, info, map, sfx, updateHud, setStatus,
@@ -2105,6 +2127,10 @@ async function main() {
         if ((Number(def.id) === 1233 || Number(def.id) === 1255) && !island) {   // Dragon / Monster Breeding Nest
             const actions = pEl("div", "bp-actions", 108, 92);
             actions.appendChild(panelAction("Open", () => showNest(hit, Number(def.id) === 1233 ? "dragon" : "monster")));
+        }
+        if (Number(def.id) === 1394 && !island) {   // Supreme Dragon Temple
+            const actions = pEl("div", "bp-actions", 108, 92);
+            actions.appendChild(panelAction("Open", () => showTemple(hit)));
         }
         if (Number(def.id) === 416 && !island) {   // Wizardry
             const actions = pEl("div", "bp-actions", 108, 92);

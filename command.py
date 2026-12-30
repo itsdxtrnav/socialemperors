@@ -168,6 +168,11 @@ def do_command(USERID, cmd, args):
                 item[2] = newy
                 break
     
+    elif cmd in (Constant.CMD_BAHAMUT_SUPREME_INVOCATION_TEMPLE_NEXT_STEP,
+                 Constant.CMD_BAHAMUT_SUPREME_INVOCATION_TEMPLE_BUY_TIME,
+                 Constant.CMD_BAHAMUT_SUPREME_INVOCATION_TEMPLE_RESET):
+        apply_temple(save, cmd, args)
+
     elif cmd in (Constant.CMD_BUY_MANA, Constant.CMD_BUY_MAGIC, Constant.CMD_USE_MAGIC):
         apply_magic(save, cmd, args)
 
@@ -935,3 +940,30 @@ def apply_magic(save, cmd, args):
         if spell and str(spell["id"]) in magics and mana >= int(spell["mana"]):
             state["mana"] = mana - int(spell["mana"])
             magics[str(spell["id"])] += 1
+
+
+# Supreme Dragon Temple (PopupBahamutSupremeInvocationTemple): twelve offerings, 48 hours apart.
+TEMPLE_RESOURCES = {0: ("coins", 100000), 1: ("stone", 100000), 2: ("wood", 100000), 3: ("food", 100000)}
+
+def apply_temple(save, cmd, args):
+    state, player, town = save["privateState"], save["playerInfo"], save["maps"][0]
+    if cmd == Constant.CMD_BAHAMUT_SUPREME_INVOCATION_TEMPLE_RESET:
+        state["templeStep"], state["timeStampTemple"] = [], 0
+    elif cmd == Constant.CMD_BAHAMUT_SUPREME_INVOCATION_TEMPLE_BUY_TIME:
+        if int(player["cash"]) >= 5:
+            player["cash"] = int(player["cash"]) - 5
+            state["timeStampTemple"] = -1
+    else:   # [step]; a sacrificed dragon arrives as its own "kill"
+        step = int(args[0])
+        done = state.get("templeStep") if isinstance(state.get("templeStep"), list) else []
+        if not 0 <= step < 12 or step in done:
+            return
+        if step in TEMPLE_RESOURCES:
+            key, amount = TEMPLE_RESOURCES[step]
+            town[key] = max(int(town[key]) - amount, 0)
+        elif step == 4:
+            state["mana"] = max(int(state.get("mana") or 0) - 50, 0)
+        elif step == 5:
+            player["cash"] = max(int(player["cash"]) - 50, 0)
+        state["templeStep"] = done + [step]
+        state["timeStampTemple"] = timestamp_now()
