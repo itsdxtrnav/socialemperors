@@ -387,7 +387,7 @@ async function main() {
                 if (i >= 0) map.items.splice(i, 1);
                 api.sendCommands([["kill", p.x, p.y, Number(p.item[0]), townId, "u"]])
                     .catch(error => setStatus("Could not save: " + error.message, true));
-            } else if (!island && !p.foe && p.def.type === "u" && !combat.isEnemy(p)) {
+            } else if (!island && !p.foe && !p.summoned && p.def.type === "u" && !combat.isEnemy(p)) {
                 // Your own units die for good: heroes and soldiers go to their graveyards.
                 const i = map.items.indexOf(p.item), id = Number(p.item[0]);
                 if (i >= 0) map.items.splice(i, 1);
@@ -416,6 +416,7 @@ async function main() {
             const p = placed.find(q => q.item === item);
             if (!p) return;
             p.def = { ...def, life };
+            p.mine = p.summoned = true;      // on your side whatever its race
             combat.add(p);
             const gone = () => {
                 const i = map.items.indexOf(item);
