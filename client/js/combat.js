@@ -618,7 +618,7 @@ export function createCombat(ctx) {
         for (let i = rings.length - 1; i >= 0; i--) {
             const r = rings[i], k = (clock - r.t0) / 350;
             if (k >= 1) { rings.splice(i, 1); continue; }
-            gfx.ellipse(r.x, r.y, r.r * k, r.r * k / 2).stroke({ width: 6, color: 0xfff2b0, alpha: 1 - k });
+            gfx.ellipse(r.x, r.y, r.r * k, r.r * k / 2).stroke({ width: 6, color: r.color ?? 0xfff2b0, alpha: 1 - k });
         }
         for (const p of placed) {
             const s = p.c;
@@ -700,9 +700,36 @@ export function createCombat(ctx) {
                 fire: b.def.shot === "fire" || num(b.def.id) === 469, shooter, power, target, ax: to.x, ay: to.y,
             });
         };
-        shoot(inReach[0], num(b.def.attack));
+        const id = Number(b.def.id), first = inReach[0];
+        if (id === 369 || id === 429) return areaBlast(id, b, x, y, first);
+        shoot(first, num(b.def.attack));
+        // CastleDelegate: the castles fire two shots at a time.
+        if (id === 27 || id === 28 || id === 198) shoot(inReach[1] || first, num(b.def.attack));
         const inside = ctx.garrison?.(b) || 0;
         for (let i = 0; i < inside; i++) shoot(inReach[(i + 1) % inReach.length], 1 + num(inReach[(i + 1) % inReach.length].def.defense));
+        ctx.onStrike?.(true);
+    }
+
+    // OilTowerDelegate: a wall of fire seven tiles wide that burns (Config.OIL_TOWER_*: 5 damage, 5 times).
+    // WaterTowerDelegate: a surge five wide and seven deep that throws units about.
+    function areaBlast(id, b, x, y, target) {
+        const alongX = Math.abs(target.c.fx - x) >= Math.abs(target.c.fy - y);
+        const along = q => alongX ? q.c.fx : q.c.fy, across = q => alongX ? q.c.fy : q.c.fx;
+        const dir = Math.sign(along(target) - (alongX ? x : y)) || 1;
+        for (const q of placed) {
+            if (q.def.type !== "u" || !targetable(q) || !isEnemy(q)) continue;
+            const depth = (along(q) - (alongX ? x : y)) * dir, side = Math.abs(across(q) - across(target));
+            if (id === 369) {
+                if (side > 3.5 || Math.abs(along(q) - along(target)) > 0.8) continue;
+                affect(q, "poison", { value: 5, every: 1000, ticks: 5 });
+            } else {
+                if (depth < 0 || depth > 7 || Math.abs(across(q) - (alongX ? y : x)) > 2.5) continue;
+                if (num(q.def.subcat_functional) !== 84) affect(q, "freeze", { ms: 800 });
+                hurt(q, { def: b.def }, num(b.def.attack));
+            }
+        }
+        const at = tileCenter(target.c.fx, target.c.fy);
+        rings.push({ x: at.x, y: at.y, r: 190, t0: clock, color: id === 369 ? 0xff6a10 : 0x3fa9ff });
         ctx.onStrike?.(true);
     }
 
