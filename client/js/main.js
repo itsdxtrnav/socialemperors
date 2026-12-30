@@ -378,6 +378,8 @@ async function main() {
             if (selectedPanelItem === p) showBottomPanel(p);
             else if (groupShown()) for (const card of bottomPanelContent.children) if (card.unit === p) updateCardHealth(card);
         },
+        // Quest.elementKilled: an enemy the Monk wins over counts as beaten.
+        onConvert: (p, wasFoe) => { if (wasFoe) quest?.onDeath({ def: p.def, item: p.item, foe: true }); },
         onStrike: ranged => sfx(ranged ? "archer" : "sword"),
         onDeath: p => {
             quest?.onDeath(p);

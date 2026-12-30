@@ -53,6 +53,11 @@ export function createCombat(ctx) {
     };
     const isEnemy = p => p?.foe || p?.mine ? Boolean(p.foe) && isCombatant(p)
         : isCombatant(p) && Boolean(p.def.race) && p.def.race !== playerRace;
+    // ClericHealer/Isis/AngelicalSuperHealer heal their own side, the Engineer repairs siege machines and
+    // the Monk wins up to 4 enemies over (Config.MONK_CONVERSION_LIMIT).
+    const HEALERS = new Set([502, 590, 866, 886]), ENGINEER = 570, MONK = 569, CONVERSIONS = 4, CLERIC_RANGE = 10;
+    const mends = p => HEALERS.has(Number(p.def.id)) || Number(p.def.id) === ENGINEER;
+    const convertible = q => q.def.type === "u" && targetable(q) && ![81, 84, 85].includes(num(q.def.subcat_functional));
     const radius = p => p.c?.building ? (Math.max(p.w, p.h) - 1) / 2 : 0;
     const isAlive = p => p && p.c && !p.c.dead;
     const targetable = p => isAlive(p) && !p.c.burrowed;
@@ -229,7 +234,9 @@ export function createCombat(ctx) {
         const s = p.c, t = s.target;
         if (!targetable(t)) return;
         const d = tileDistance(pos(p), t);
+        if (mends(p)) { if (isEnemy(t) === isEnemy(p)) mend(t, num(p.def.attack)); return; }
         ctx.onStrike?.(range(p) > 1);
+        if (Number(p.def.id) === MONK && (s.converted || 0) < CONVERSIONS && convertible(t)) return convert(p, t);
         if (range(p) <= 1) {
             if (d <= range(p) + REACH_SLACK + 0.7) hurt(t, p);
             return;
@@ -358,13 +365,10 @@ export function createCombat(ctx) {
             return;
         }
 
-        if (s.attacking) {
-            const a = s.attacking, el = clock - a.t0;
-            if (!a.hit && el >= a.dur * HIT_AT) { a.hit = true; strike(p); }
-            if (el >= a.dur) { s.attacking = null; showRest(p); }
-            else if (a.list) place(p, a.list[Math.min(a.list.length - 1, Math.floor(el * FPS / 1000))], a.meta.ax, a.meta.ay);
-            return;
-        }
+        // BeingAttacked or an attack order never turns a healer on the enemy.
+        if (mends(p)) return support(p, dt);
+
+        if (s.attacking) return swing(p);
 
         if (s.target && (!targetable(s.target) || !placed.includes(s.target))) {
             const last = s.target.c ? pos(s.target) : pos(p);
@@ -409,6 +413,48 @@ export function createCombat(ctx) {
             s.target = null; s.forced = false; s.progress = null;
             showRest(p);
         }
+    }
+    // IA.checkHealerBehaviour: go to the most hurt ally in range and mend it by the unit's attack.
+    function support(p, dt) {
+        const s = p.c, me = pos(p);
+        if (s.attacking) return swing(p);
+        const siege = Number(p.def.id) === ENGINEER, reach = siege ? CLERIC_RANGE : range(p);
+        const hurtAlly = q => q !== p && q.def.type === "u" && targetable(q) && isEnemy(q) === isEnemy(p)
+            && (num(q.def.subcat_functional) === 81) === siege && q.health < num(q.def.life);
+        if (!s.target || !placed.includes(s.target) || !hurtAlly(s.target)) {
+            s.target = null; s.forced = false;
+            for (const q of placed) {
+                if (hurtAlly(q) && Math.hypot(q.c.fx - me.x, q.c.fy - me.y) <= reach && (!s.target || q.health < s.target.health)) s.target = q;
+            }
+            s.route = null; s.goal = null;
+        }
+        if (!s.target) { if (!s.drawn) showRest(p); return; }
+        const tp = pos(s.target);
+        if (tileDistance(me, s.target) <= range(p) + REACH_SLACK) {
+            s.route = null;
+            face(p, me, tp);
+            if (clock >= s.nextAttack) startAttack(p); else showRest(p);
+            return;
+        }
+        const goal = `${Math.round(tp.x)},${Math.round(tp.y)}`;
+        if (s.goal !== goal || !s.route) { s.goal = goal; s.route = ctx.findPath(p, me.x, me.y, tp.x, tp.y)?.slice(1) || []; }
+        if (!walk(p, dt)) showRest(p);
+    }
+    function swing(p) {
+        const s = p.c, a = s.attacking, el = clock - a.t0;
+        if (!a.hit && el >= a.dur * HIT_AT) { a.hit = true; strike(p); }
+        if (el >= a.dur) { s.attacking = null; showRest(p); }
+        else if (a.list) place(p, a.list[Math.min(a.list.length - 1, Math.floor(el * FPS / 1000))], a.meta.ax, a.meta.ay);
+    }
+    function convert(monk, t) {
+        const foe = isEnemy(monk), wasFoe = isEnemy(t);
+        Object.assign(t, { foe, mine: !foe, camp: false, summoned: true, converted: true });
+        monk.c.converted = (monk.c.converted || 0) + 1;
+        t.node.tint = 0xffff90;
+        Object.assign(t.c, { target: null, forced: false, attacking: null, route: null, slotFor: null });
+        for (const q of placed) if (q.c && q.c.target === t && isEnemy(q) === isEnemy(t)) { q.c.target = null; q.c.forced = false; }
+        monk.c.target = null; monk.c.forced = false;
+        ctx.onConvert?.(t, wasFoe);
     }
     // Follow s.route for one frame; true if the unit moved.
     function walk(p, dt) {

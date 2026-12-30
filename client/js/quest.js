@@ -271,7 +271,7 @@ export function createQuest(quest, ctx) {
     async function onDeath(p) {
         if (over) return;
         if (p.mine) {
-            if (quest.gifts.has(p.item)) return;              // lent for the quest, never lost from home
+            if (quest.gifts.has(p.item) || p.converted) return;              // lent for the quest, never lost from home
             const id = Number(p.item[0]);
             losses.set(id, (losses.get(id) || 0) + 1);
         } else if (p.foe && !p.summoned) {
