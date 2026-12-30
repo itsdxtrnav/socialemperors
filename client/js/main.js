@@ -370,6 +370,9 @@ async function main() {
         isSelected: p => selection.includes(p),
         onMoved: () => {},   // selection markers follow by themselves (syncSelectionOutline)
         onHeal: () => recordMission("healed"),
+        // Your finished buildings only: not quest scenery, not a site still being built.
+        canGuard: p => (!island || p.mine) && !construction.remaining(p),
+        garrison: p => Number(p.def.id) === 469 && Array.isArray(p.item[6]) ? p.item[6].length : 0,
         onHealth: p => {
             if (selectedPanelItem === p) showBottomPanel(p);
             else if (groupShown()) for (const card of bottomPanelContent.children) if (card.unit === p) updateCardHealth(card);
@@ -612,6 +615,8 @@ async function main() {
 
     const isRefuge = def => Number(def?.subcat_functional) === 1311;   // SUBCATFUNC_BUILDING_REFUGE
 
+    const isFortress = def => Number(def?.id) === 469;     // ID_BUILDING_FORTRESS_1
+    const canGarrison = def => Number(def.attack_range) > 1 && Number(def.subcat_functional) !== 81;
     const isWarehouse = def => Number(def?.id) === 1284;   // ID_BUILDING_UNIT_WAREHOUSE
 
     // ---- HUD ------------------------------------------------------------
@@ -622,7 +627,7 @@ async function main() {
             if (p.camp) continue;
             const n = Number(p.def.population) || 0;
             if (p.def.type === "u") used += n; else room += n;
-            if (isProducer(p.def) || isRefuge(p.def)) for (const id of workersOf(p)) used += Number(itemDefs.get(id)?.population) || 0;
+            if (isProducer(p.def) || isRefuge(p.def) || isFortress(p.def)) for (const id of workersOf(p)) used += Number(itemDefs.get(id)?.population) || 0;
         }
         return { used, room };
     }
@@ -1262,6 +1267,12 @@ async function main() {
         if (hit && isRefuge(hit.def) && !hit.camp && !island && selection.length) { await sendWorkers([...selection], hit); return; }
         // Units selected + tap the Unit Warehouse = they are stored there.
         if (hit && isWarehouse(hit.def) && !hit.camp && !island && selection.length) { await storeUnits([...selection], hit); return; }
+        // Archers and the like selected + tap a Fortress = they man its walls.
+        if (hit && isFortress(hit.def) && !hit.camp && !island && selection.length) {
+            const archers = selection.filter(p => canGarrison(p.def));
+            if (archers.length) { await sendWorkers(archers, hit); return; }
+            setStatus("Only ranged units can man the Fortress.", true); return;
+        }
         // A rider or a dragon selected + tap Dragon Riding = it goes in.
         if (hit && Number(hit.def.id) === 1346 && !hit.camp && !island && selection.length) {
             const mounts = selection.filter(p => RIDER_IDS.includes(Number(p.def.id)) || config.globals.DRAGONS[p.def.id]);
@@ -2111,8 +2122,8 @@ async function main() {
             const actions = pEl("div", "bp-actions", 108, 92);
             actions.appendChild(panelAction("Open", () => showWarehouse(hit)));
         }
-        if (isRefuge(def) && !island) {   // who is sheltering inside: tap a portrait to take them out
-            const actions = pEl("div", "bp-actions bp-refuge", 108, 92), inside = workersOf(hit);
+        if ((isRefuge(def) || isFortress(def)) && !island) {   // who is sheltering inside: tap a portrait to take them out
+            const actions = pEl("div", "bp-actions bp-refuge", 108, isFortress(def) ? 104 : 92), inside = workersOf(hit);
             for (const id of inside) {
                 const unit = itemDefs.get(id);
                 const face = document.createElement("button");

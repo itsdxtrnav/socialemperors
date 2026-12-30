@@ -319,6 +319,9 @@ def do_command(USERID, cmd, args):
         mount = False   # Dragon Riding takes a rider or a dragon
         if int(workplace[0]) == Constant.ID_BUILDING_DRAGON_TAMING:
             mount = unit_id in (822, 823, 824) or str(unit_id) in game_config()["globals"]["DRAGONS"]
+        if int(workplace[0]) == Constant.ID_BUILDING_FORTRESS_1:   # ranged units, no siege machines
+            mount = (int(get_attribute_from_item_id(unit_id, "attack_range") or 0) > 1
+                     and str(get_attribute_from_item_id(unit_id, "subcat_functional")) != "81")
         if (not refuge and not mount and "worker" not in str(worker_def or "").split()) or capacity <= 0:
             print("Push rejected: item is not a worker or valid workplace.")
             return

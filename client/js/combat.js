@@ -258,7 +258,7 @@ export function createCombat(ctx) {
         t.health = Math.max(0, t.health - damage);
         float(t, String(damage), isEnemy(t) ? 0xffe14d : 0xff5a4d, crit ? 1.4 : 1);
         // IA.BeingAttacked: an idle aggressive unit answers whoever hit it.
-        if (!t.c.target && !t.moving && !t.c.forced && !t.c.passive) t.c.target = attacker;
+        if (attacker.c && !t.c.target && !t.moving && !t.c.forced && !t.c.passive) t.c.target = attacker;
         ctx.onHealth(t);
         if (t.health <= 0) kill(t);
     }
@@ -556,14 +556,17 @@ export function createCombat(ctx) {
         clock += dt;
         searches = 0;
         for (const p of placed.slice()) if (p.c) updateUnit(p, dt);
-        for (const p of placed) if (isSpring(p)) healFrom(p);
+        for (const p of placed) {
+            if (isSpring(p)) healFrom(p);
+            else if (isGuard(p)) guard(p);
+        }
         for (let i = arrows.length - 1; i >= 0; i--) {
             const a = arrows[i];
             if (clock - a.t0 < a.dur) continue;
             arrows.splice(i, 1);
             if (!isAlive(a.target)) continue;
             const now = tileCenter(a.target.c.fx, a.target.c.fy);
-            if (Math.hypot(now.x - a.ax, now.y - a.ay) <= ARROW_DAMAGE_PX) hurt(a.target, a.shooter);
+            if (Math.hypot(now.x - a.ax, now.y - a.ay) <= ARROW_DAMAGE_PX) hurt(a.target, a.shooter, a.power);
         }
         for (let i = floaters.length - 1; i >= 0; i--) {
             const f = floaters[i], k = (clock - f.t0) / 900;
@@ -572,6 +575,32 @@ export function createCombat(ctx) {
             f.label.alpha = k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4;
         }
         drawOverlays();
+    }
+
+    // Your own towers shoot the enemies in range. A Fortress also looses one arrow for every unit
+    // inside it, each at a different enemy (FortressDelegate, DMG_ARROW = 1).
+    const isGuard = p => p.def.type === "b" && !p.foe && !p.camp && !p.c && (ctx.canGuard?.(p) ?? true) && num(p.def.attack) > 0
+        && num(p.def.attack_range) > 1 && num(p.def.subcat_functional) !== 137;
+    function guard(b) {
+        if (clock < (b.nextShot || 0)) return;
+        const x = b.x - (b.w - 1) / 2, y = b.y - (b.h - 1) / 2, reach = num(b.def.attack_range) + (Math.max(b.w, b.h) - 1) / 2;
+        const inReach = placed.filter(q => q.def.type === "u" && targetable(q) && isEnemy(q) && Math.hypot(q.c.fx - x, q.c.fy - y) <= reach)
+            .sort((a, c) => Math.hypot(a.c.fx - x, a.c.fy - y) - Math.hypot(c.c.fx - x, c.c.fy - y));
+        if (!inReach.length) return;
+        b.nextShot = clock + Math.max(num(b.def.attack_interval), 1) * 1000 / FPS;
+        const from = tileCenter(x, y), shooter = { def: b.def };
+        const shoot = (target, power) => {
+            const to = tileCenter(target.c.fx, target.c.fy);
+            arrows.push({
+                x0: from.x, y0: from.y - 110, x1: to.x, y1: to.y - 30, t0: clock,
+                dur: Math.max(120, Math.hypot(to.x - from.x, to.y - from.y) / ARROW_PX_PER_S * 1000),
+                fire: b.def.shot === "fire" || num(b.def.id) === 469, shooter, power, target, ax: to.x, ay: to.y,
+            });
+        };
+        shoot(inReach[0], num(b.def.attack));
+        const inside = ctx.garrison?.(b) || 0;
+        for (let i = 0; i < inside; i++) shoot(inReach[(i + 1) % inReach.length], 1 + num(inReach[(i + 1) % inReach.length].def.defense));
+        ctx.onStrike?.(true);
     }
 
     // IsoBuilding / fCheckToHeal: a Healing Spring mends the nearest hurt unit of its own side
