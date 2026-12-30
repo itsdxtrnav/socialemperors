@@ -58,6 +58,11 @@ export function createCombat(ctx) {
     const HEALERS = new Set([502, 590, 866, 886]), ENGINEER = 570, MONK = 569, CONVERSIONS = 4, CLERIC_RANGE = 10;
     const mends = p => HEALERS.has(Number(p.def.id)) || Number(p.def.id) === ENGINEER;
     const convertible = q => q.def.type === "u" && targetable(q) && ![81, 84, 85].includes(num(q.def.subcat_functional));
+    // IsoUnit.checkUnitSpecial: some units break off every few attacks for a wider blow.
+    // Whirlwind hits the foes around it, the expansive wave knocks them down for half its attack.
+    const WHIRLWIND = new Set([533, 629, 632, 645, 674, 648, 677]), WAVE = new Set([603, 643, 644, 673, 648, 677]);
+    const SPECIAL_MS = 1750;
+    const rings = [];
     const radius = p => p.c?.building ? (Math.max(p.w, p.h) - 1) / 2 : 0;
     const isAlive = p => p && p.c && !p.c.dead;
     const targetable = p => isAlive(p) && !p.c.burrowed;
@@ -237,6 +242,11 @@ export function createCombat(ctx) {
         if (mends(p)) { if (isEnemy(t) === isEnemy(p)) mend(t, num(p.def.attack)); return; }
         ctx.onStrike?.(range(p) > 1);
         if (Number(p.def.id) === MONK && (s.converted || 0) < CONVERSIONS && convertible(t)) return convert(p, t);
+        const id = Number(p.def.id);
+        if ((WHIRLWIND.has(id) || WAVE.has(id)) && clock >= (s.nextSpecial ??= clock + SPECIAL_MS)) {
+            s.nextSpecial = clock + SPECIAL_MS;
+            return special(p);
+        }
         if (range(p) <= 1) {
             if (d <= range(p) + REACH_SLACK + 0.7) hurt(t, p);
             return;
@@ -255,6 +265,20 @@ export function createCombat(ctx) {
             x0: from.x, y0: from.y - 40, x1: to.x, y1: to.y - 30, t0: clock,
             dur: Math.max(120, len / ARROW_PX_PER_S * 1000), fire: p.def.shot === "fire", shooter: p, target: t, ax: to.x, ay: to.y,
         });
+    }
+    function special(p) {
+        const s = p.c, me = pos(p), wave = WAVE.has(Number(p.def.id)), whirl = WHIRLWIND.has(Number(p.def.id));
+        const near = placed.filter(q => targetable(q) && isCombatant(q) && isEnemy(q) !== isEnemy(p))
+            .map(q => [q, Math.hypot(q.c.fx - me.x, q.c.fy - me.y) - radius(q)]).sort((a, b) => a[1] - b[1]);
+        if (whirl) for (const [q] of near.filter(n => n[1] <= 1.6).slice(0, 4)) hurt(q, p);
+        if (wave) {
+            for (const [q] of near.filter(n => n[1] <= 2.5 && n[0].def.type === "u" && num(n[0].def.subcat_functional) !== 84).slice(0, 20)) {
+                if (num(q.def.population) < 4) affect(q, "freeze", { ms: 1000 });
+                hurt(q, p, num(p.def.attack) / 2);
+            }
+        }
+        const c = tileCenter(s.fx, s.fy);
+        rings.push({ x: c.x, y: c.y, r: wave ? 220 : 130, t0: clock });
     }
     function hurt(t, attacker, power = num(attacker.def.attack) * (attacker.c?.spell?.power?.value || 1)) {
         if (!targetable(t)) return;
@@ -563,6 +587,11 @@ export function createCombat(ctx) {
 
     function drawOverlays() {
         gfx.clear();
+        for (let i = rings.length - 1; i >= 0; i--) {
+            const r = rings[i], k = (clock - r.t0) / 350;
+            if (k >= 1) { rings.splice(i, 1); continue; }
+            gfx.ellipse(r.x, r.y, r.r * k, r.r * k / 2).stroke({ width: 6, color: 0xfff2b0, alpha: 1 - k });
+        }
         for (const p of placed) {
             const s = p.c;
             if (!s || s.dead) continue;
