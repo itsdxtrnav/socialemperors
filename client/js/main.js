@@ -11,6 +11,7 @@ import { createCombat } from "./combat.js";
 import { findPath, screenSpan, squareTiles } from "./path.js";
 import { groupPortraitPosition } from "./group-selection-layout.mjs";
 import { createConstructionManager } from "./construction.js";
+import { createExchange } from "./exchange.js";
 import { createAnimals } from "./animals.js";
 import { createGathering, isResource as isGatherable, isVillager } from "./gather.js";
 import { isProducer, isFarm, workersOf, productionState, replantCost, durationText, earnings,
@@ -579,6 +580,19 @@ async function main() {
         send: commands => api.sendCommands(commands).catch(error => setStatus("Could not save: " + error.message, true)),
     });
     app.ticker.add(t => gathering.update(t.deltaMS));
+    const bank = createExchange({
+        exchange: (cash, gold) => {
+            if (Number(info.playerInfo.cash) < cash) return false;
+            info.playerInfo.cash = Number(info.playerInfo.cash) - cash;
+            map.coins = Number(map.coins) + gold;
+            updateHud();
+            sfx("collect");
+            (island ? api.sendAlways : api.sendCommands).call(api, [["exchange_cash_new", townId]])
+                .catch(error => setStatus("Could not save: " + error.message, true));
+            return true;
+        },
+    });
+    for (const id of ["hud-addcash", "res-coins"]) document.getElementById(id)?.addEventListener("click", bank.open);
     const animals = island ? null : createAnimals({
         placed, map, itemDefs, townId, pState: info.privateState || {}, addEntry,
         isEnemy: p => combat.isEnemy(p),
