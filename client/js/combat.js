@@ -61,6 +61,9 @@ export function createCombat(ctx) {
     // IsoUnit.checkUnitSpecial: some units break off every few attacks for a wider blow.
     // Whirlwind hits the foes around it, the expansive wave knocks them down for half its attack.
     const WHIRLWIND = new Set([533, 629, 632, 645, 674, 648, 677]), WAVE = new Set([603, 643, 644, 673, 648, 677]);
+    // King: shockwaves five tiles each way. Thor: lightning over the 5x5 around him. Valkyrie: heals.
+    const KING = 618, THOR = 556, VALKYRIE = 554;
+    const HERO = new Set([KING, THOR, VALKYRIE]);
     const SPECIAL_MS = 1750;
     const rings = [];
     const radius = p => p.c?.building ? (Math.max(p.w, p.h) - 1) / 2 : 0;
@@ -243,7 +246,7 @@ export function createCombat(ctx) {
         ctx.onStrike?.(range(p) > 1);
         if (Number(p.def.id) === MONK && (s.converted || 0) < CONVERSIONS && convertible(t)) return convert(p, t);
         const id = Number(p.def.id);
-        if ((WHIRLWIND.has(id) || WAVE.has(id)) && clock >= (s.nextSpecial ??= clock + SPECIAL_MS)) {
+        if ((WHIRLWIND.has(id) || WAVE.has(id) || HERO.has(id)) && clock >= (s.nextSpecial ??= clock + SPECIAL_MS)) {
             s.nextSpecial = clock + SPECIAL_MS;
             return special(p);
         }
@@ -267,6 +270,7 @@ export function createCombat(ctx) {
         });
     }
     function special(p) {
+        if (HERO.has(Number(p.def.id))) return heroSpecial(p);
         const s = p.c, me = pos(p), wave = WAVE.has(Number(p.def.id)), whirl = WHIRLWIND.has(Number(p.def.id));
         const near = placed.filter(q => targetable(q) && isCombatant(q) && isEnemy(q) !== isEnemy(p))
             .map(q => [q, Math.hypot(q.c.fx - me.x, q.c.fy - me.y) - radius(q)]).sort((a, b) => a[1] - b[1]);
@@ -279,6 +283,30 @@ export function createCombat(ctx) {
         }
         const c = tileCenter(s.fx, s.fy);
         rings.push({ x: c.x, y: c.y, r: wave ? 220 : 130, t0: clock });
+    }
+    function heroSpecial(p) {
+        const id = Number(p.def.id), me = pos(p), c = tileCenter(me.x, me.y);
+        const units = placed.filter(q => targetable(q) && isCombatant(q));
+        const foes = units.filter(q => isEnemy(q) !== isEnemy(p));
+        if (id === VALKYRIE) {
+            for (const q of units) {
+                if (q.def.type === "u" && isEnemy(q) === isEnemy(p) && num(q.def.subcat_functional) !== 81
+                    && Math.hypot(q.c.fx - me.x, q.c.fy - me.y) <= 2) mend(q, num(p.def.attack));
+            }
+        } else if (id === KING) {
+            for (const q of foes) {
+                const dx = Math.abs(q.c.fx - me.x), dy = Math.abs(q.c.fy - me.y), r = radius(q) + 0.6;
+                if ((dx <= r && dy <= 5 + r) || (dy <= r && dx <= 5 + r)) hurt(q, p);
+            }
+        } else {
+            for (const q of foes) {
+                if (Math.abs(q.c.fx - me.x) > 2.5 || Math.abs(q.c.fy - me.y) > 2.5) continue;
+                const at = tileCenter(q.c.fx, q.c.fy);
+                beams.push({ x0: at.x + 30, y0: at.y - 300, x1: at.x, y1: at.y - 20, until: clock + 220, color: 0x4aa8ff });
+                hurt(q, p);
+            }
+        }
+        rings.push({ x: c.x, y: c.y, r: id === KING ? 380 : 150, t0: clock });
     }
     function hurt(t, attacker, power = num(attacker.def.attack) * (attacker.c?.spell?.power?.value || 1)) {
         if (!targetable(t)) return;
@@ -611,7 +639,7 @@ export function createCombat(ctx) {
         for (let i = beams.length - 1; i >= 0; i--) {
             const b = beams[i];
             if (clock >= b.until) { beams.splice(i, 1); continue; }
-            gfx.moveTo(b.x0, b.y0).lineTo(b.x1, b.y1).stroke({ width: 10, color: 0xd1160c, alpha: 0.6 });
+            gfx.moveTo(b.x0, b.y0).lineTo(b.x1, b.y1).stroke({ width: 10, color: b.color ?? 0xd1160c, alpha: 0.6 });
             gfx.moveTo(b.x0, b.y0).lineTo(b.x1, b.y1).stroke({ width: 4, color: 0xffd0a0 });
         }
         for (const a of arrows) {
