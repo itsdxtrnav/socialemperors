@@ -701,6 +701,11 @@ def do_command(USERID, cmd, args):
         print("Added", toBeAdded, get_item_from_subcat_functional(subcatFunc)["name"])
 
         # TODO
+        # The daily limit (ANIMALS_PER_DAY) starts over each day.
+        today = timestamp_now() // 86400
+        if save["privateState"].get("h5AnimalDay") != today:
+            save["privateState"]["h5AnimalDay"] = today
+            save["privateState"]["arrayAnimals"] = {}
         oAnimals: dict = save["privateState"]["arrayAnimals"]
         oAnimals[subcatFunc] = toBeAdded + (oAnimals[subcatFunc] if subcatFunc in oAnimals else 0)
     

@@ -11,6 +11,7 @@ import { createCombat } from "./combat.js";
 import { findPath, screenSpan, squareTiles } from "./path.js";
 import { groupPortraitPosition } from "./group-selection-layout.mjs";
 import { createConstructionManager } from "./construction.js";
+import { createAnimals } from "./animals.js";
 import { createGathering, isResource as isGatherable, isVillager } from "./gather.js";
 import { isProducer, isFarm, workersOf, productionState, replantCost, durationText, earnings,
     COLLECT_SECONDS, COLLECT_MULTIPLIER, RESOURCE_NAME } from "./produce.js";
@@ -578,6 +579,21 @@ async function main() {
         send: commands => api.sendCommands(commands).catch(error => setStatus("Could not save: " + error.message, true)),
     });
     app.ticker.add(t => gathering.update(t.deltaMS));
+    const animals = island ? null : createAnimals({
+        placed, map, itemDefs, townId, pState: info.privateState || {}, addEntry,
+        isEnemy: p => combat.isEnemy(p),
+        send: commands => api.sendCommands(commands).catch(error => setStatus("Could not save: " + error.message, true)),
+        freeTileNear: building => freeTileNear(building),
+        capture: async (animal, spot, subcat) => {
+            const from = { x: animal.x, y: animal.y };
+            recordMission("captured", "s" + subcat);
+            sfx("collect");
+            api.sendCommands([["move", from.x, from.y, Number(animal.item[0]), spot.x, spot.y, 0, townId, "MouseUsed"]])
+                .catch(error => setStatus("Could not save: " + error.message, true));
+            await animateUnitMove(animal, spot.x, spot.y);
+        },
+    });
+    if (animals) app.ticker.add(t => animals.update(t.deltaMS));
 
     async function refreshVillage() {
         // Pull the authoritative saved map after a command, then redraw only
@@ -961,7 +977,7 @@ async function main() {
     function selectInRect(x1, y1, x2, y2) {
         const l = Math.min(x1, x2), r = Math.max(x1, x2), t = Math.min(y1, y2), b = Math.max(y1, y2);
         const found = placed.filter(p => {
-            if (p.def.type !== "u" || combat.isEnemy(p) || !combat.isAlive(p)) return false;
+            if (p.def.type !== "u" || combat.isEnemy(p) || !combat.isAlive(p) || animals?.wild(p)) return false;
             const up = unitPos(p), c = tileCenter(up.x, up.y);
             const sx = view.x + c.x * view.scale, sy = view.y + c.y * view.scale;
             const k = view.scale;
@@ -1247,6 +1263,7 @@ async function main() {
             setSelection([]); closeBottomPanel(); setStatus("");
             return;
         }
+        if (hit && animals?.wild(hit)) { setStatus("Bring one of your units close to capture it."); return; }
         if (hit?.def?.type === "u" || (hit && combat.isEnemy(hit))) {
             // Own units selected + tap an enemy = attack it (original behaviour).
             if (combat.isEnemy(hit)) {
@@ -2832,6 +2849,7 @@ async function main() {
 
     app.renderer.on("resize", applyView);
     await gathering.populate();
+    await animals?.populate();
     combat.attach(combat.snapshot());   // gives a newly spawned villager its combat state
     gathering.regrow();
     if (island) startIsland();
