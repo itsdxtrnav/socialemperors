@@ -393,7 +393,9 @@ export function createCombat(ctx) {
         ctx.onDeath(t);
     }
     function float(t, text, color, scale) {
-        const label = new PIXI.BitmapText({ text, style: { fontFamily: "Arial", fontWeight: "bold", fontSize: 24, fill: 0xffffff, stroke: { color: 0x000000, width: 4 } } });
+        // One installed font: an inline style made Pixi build a new bitmap font for every number.
+        if (!PIXI.Cache.has("damage-bitmap")) PIXI.BitmapFont.install({ name: "damage", style: { fontFamily: "Arial", fontWeight: "bold", fontSize: 24, fill: 0xffffff, stroke: { color: 0x000000, width: 4 } } });
+        const label = new PIXI.BitmapText({ text, style: { fontFamily: "damage", fontSize: 24 } });
         label.tint = color;
         label.anchor.set(0.5, 1);
         label.scale.set(scale);
