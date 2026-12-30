@@ -373,6 +373,7 @@ async function main() {
         onHeal: () => recordMission("healed"),
         // Your finished buildings only: not quest scenery, not a site still being built.
         canGuard: p => (!island || p.mine) && !construction.remaining(p),
+        building: p => construction.remaining(p),
         garrison: p => Number(p.def.id) === 469 && Array.isArray(p.item[6]) ? p.item[6].length : 0,
         onHealth: p => {
             if (selectedPanelItem === p) showBottomPanel(p);

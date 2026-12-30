@@ -308,12 +308,19 @@ export function createCombat(ctx) {
         }
         rings.push({ x: c.x, y: c.y, r: id === KING ? 380 : 150, t0: clock });
     }
+    // DomeManager: a dome covers the square attack_range - 1 around it, for its own side only.
+    // Protection domes (1357, 1358) halve damage; the Tower Enhancer (1359) halves towers' reload.
+    function domed(x, y, enemySide, ids) {
+        return placed.some(d => ids.includes(Number(d.def.id)) && Boolean(d.foe || d.camp) === enemySide
+            && !ctx.building?.(d) && Math.abs(d.x - x) <= num(d.def.attack_range) - 1 && Math.abs(d.y - y) <= num(d.def.attack_range) - 1);
+    }
     function hurt(t, attacker, power = num(attacker.def.attack) * (attacker.c?.spell?.power?.value || 1)) {
         if (!targetable(t)) return;
         t.c.onHit?.(attacker);
         if (t.c.invulnerable) return;
         const { damage: full, crit } = calculateDamage(power, num(t.def.defense));
-        const damage = Math.max(1, Math.round(full * (t.c.spell?.shield?.value ?? 1)));
+        const dome = domed(Math.round(t.c.fx), Math.round(t.c.fy), isEnemy(t), [1357, 1358]) ? 0.5 : 1;
+        const damage = Math.max(1, Math.round(full * (t.c.spell?.shield?.value ?? 1) * dome));
         t.health = Math.max(0, t.health - damage);
         float(t, String(damage), isEnemy(t) ? 0xffe14d : 0xff5a4d, crit ? 1.4 : 1);
         // IA.BeingAttacked: an idle aggressive unit answers whoever hit it.
@@ -690,7 +697,8 @@ export function createCombat(ctx) {
         const inReach = placed.filter(q => q.def.type === "u" && targetable(q) && isEnemy(q) && Math.hypot(q.c.fx - x, q.c.fy - y) <= reach)
             .sort((a, c) => Math.hypot(a.c.fx - x, a.c.fy - y) - Math.hypot(c.c.fx - x, c.c.fy - y));
         if (!inReach.length) return;
-        b.nextShot = clock + Math.max(num(b.def.attack_interval), 1) * 1000 / FPS;
+        b.nextShot = clock + Math.max(num(b.def.attack_interval), 1) * 1000 / FPS
+            / (domed(b.x, b.y, false, [1359]) ? 2 : 1);
         const from = tileCenter(x, y), shooter = { def: b.def };
         const shoot = (target, power) => {
             const to = tileCenter(target.c.fx, target.c.fy);
