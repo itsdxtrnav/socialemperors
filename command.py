@@ -665,6 +665,24 @@ def do_command(USERID, cmd, args):
         pState["monsterNumber"] += 1
         pState["timeStampTakeCareMonster"] = -1 # remove timer
 
+    elif cmd == Constant.CMD_COLLECT_MONDAY_BONUS:
+        kind, value = str(args[0]), int(args[1])
+        pState = save["privateState"]
+        # Mondays are a week apart, so anything under two days is the same Monday in any time zone.
+        if timestamp_now() - pState.get("timeStampMondayBonus", 0) < 2 * 86400:
+            print("Monday bonus already collected")
+            return
+        pState["timeStampMondayBonus"] = timestamp_now()
+        if kind == "g":
+            save["maps"][0]["coins"] += value
+        elif kind == "c":
+            save["playerInfo"]["cash"] += value
+        elif kind == "u":
+            gifts = pState["gifts"]
+            gifts += [0] * (value + 1 - len(gifts))
+            gifts[value] += 1
+        print("Monday bonus", kind, value)
+
     elif cmd == Constant.CMD_WIN_BONUS:
         coins = args[0]
         town_id = args[1]

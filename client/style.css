@@ -931,3 +931,6 @@ body.on-quest :is(#mission-hud, .ms-toast) { display:none !important; }
 .bank-go { margin-top: 16px; padding: 9px 30px; font: bold 18px "SE Rounded", sans-serif; color: #fff; background: #3f9a2e; border: 3px solid #fff; border-radius: 22px; cursor: pointer; }
 .bank-x { position: absolute; top: -14px; right: -14px; width: 36px; height: 36px; border-radius: 50%; background: #b8321f; border: 3px solid #fff; color: #fff; font-size: 18px; cursor: pointer; }
 #res-coins { cursor: pointer; }
+.mb-gift { font-size: 52px; line-height: 1; background: none; border: 0; cursor: pointer; }
+.mb-gift:hover { transform: scale(1.12); }
+.bank-rate img.mb-unit { height: 70px; }

@@ -21,6 +21,7 @@ import { createExpand } from "./expand.js";
 import { celebrate } from "./levelup.js";
 import { openMarket } from "./market.js";
 import { openRename } from "./rename.js";
+import { createMondayBonus } from "./monday.js";
 import { createDailyBonus } from "./daily.js";
 import { buryUnit, openGraveyard } from "./graveyard.js";
 import { openNest } from "./nest.js";
@@ -474,6 +475,20 @@ async function main() {
             updateHud: () => updateHud(), setStatus: (text, isError) => setStatus(text, isError),
         });
         document.getElementById("daily-reward").onclick = () => daily.open();
+        const monday = createMondayBonus({
+            config, info, map, itemDefs, sfx,
+            thumb: def => THUMBS + encodeURIComponent(def.img_name) + ".jpg",
+            send: commands => api.sendCommands(commands),
+            updateHud: () => updateHud(), setStatus: (text, isError) => setStatus(text, isError),
+        });
+        // On Mondays it opens by itself, after the daily bonus window has been closed.
+        if (monday.ready()) {
+            const wait = setInterval(() => {
+                if (document.querySelector("#bonus-box, #camp-alert:not([hidden])")) return;
+                clearInterval(wait);
+                monday.open();
+            }, 2500);
+        }
         if (daily.ready()) setTimeout(daily.open, 1500);
     }
     // Tap the empire name to rename it (home village only).
