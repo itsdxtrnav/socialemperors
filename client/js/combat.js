@@ -63,7 +63,11 @@ export function createCombat(ctx) {
     const WHIRLWIND = new Set([533, 629, 632, 645, 674, 648, 677]), WAVE = new Set([603, 643, 644, 673, 648, 677]);
     // King: shockwaves five tiles each way. Thor: lightning over the 5x5 around him. Valkyrie: heals.
     const KING = 618, THOR = 556, VALKYRIE = 554;
-    const HERO = new Set([KING, THOR, VALKYRIE]);
+    // Priests: the Celestial Priest strikes all in range for half his attack, the Elf Priest mends the
+    // troops by him (LIFE_TO_HEAL 150), the Orc Priest mends himself for four times his attack.
+    const ANGEL_PRIEST = 699, ELF_PRIEST = 2007, ORC_PRIEST = 2054;
+    const HERO = new Set([KING, THOR, VALKYRIE, ANGEL_PRIEST, ELF_PRIEST, ORC_PRIEST]);
+    const SLOW = { [ELF_PRIEST]: 10000, [ORC_PRIEST]: 7000 };
     const SPECIAL_MS = 1750;
     const rings = [];
     const radius = p => p.c?.building ? (Math.max(p.w, p.h) - 1) / 2 : 0;
@@ -247,7 +251,7 @@ export function createCombat(ctx) {
         if (Number(p.def.id) === MONK && (s.converted || 0) < CONVERSIONS && convertible(t)) return convert(p, t);
         const id = Number(p.def.id);
         if ((WHIRLWIND.has(id) || WAVE.has(id) || HERO.has(id)) && clock >= (s.nextSpecial ??= clock + SPECIAL_MS)) {
-            s.nextSpecial = clock + SPECIAL_MS;
+            s.nextSpecial = clock + (SLOW[id] || SPECIAL_MS);
             return special(p);
         }
         if (range(p) <= 1) {
@@ -292,6 +296,17 @@ export function createCombat(ctx) {
             for (const q of units) {
                 if (q.def.type === "u" && isEnemy(q) === isEnemy(p) && num(q.def.subcat_functional) !== 81
                     && Math.hypot(q.c.fx - me.x, q.c.fy - me.y) <= 2) mend(q, num(p.def.attack));
+            }
+        } else if (id === ELF_PRIEST) {
+            units.filter(q => q !== p && q.def.type === "u" && isEnemy(q) === isEnemy(p) && !q.summoned)
+                .map(q => [q, Math.hypot(q.c.fx - me.x, q.c.fy - me.y)]).filter(n => n[1] <= range(p))
+                .sort((a, b) => a[1] - b[1]).slice(0, 5).forEach(([q]) => mend(q, 150));
+        } else if (id === ORC_PRIEST) {
+            mend(p, num(p.def.attack) * 4);
+        } else if (id === ANGEL_PRIEST) {
+            for (const q of foes.filter(q => Math.hypot(q.c.fx - me.x, q.c.fy - me.y) <= range(p) + 0.6).slice(0, 10)) {
+                if (q.def.type === "u" && num(q.def.subcat_functional) !== 84) affect(q, "freeze", { ms: 500 });
+                hurt(q, p, num(p.def.attack) / 2);
             }
         } else if (id === KING) {
             for (const q of foes) {
