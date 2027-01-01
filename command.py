@@ -683,6 +683,38 @@ def do_command(USERID, cmd, args):
             gifts[value] += 1
         print("Monday bonus", kind, value)
 
+    elif cmd == Constant.CMD_SURVIVAL_START:
+        pState = save["privateState"]
+        now = timestamp_now()
+        hours = 3600 * 3          # SURVIVAL_HOURS_LIVE_REGENERATE
+        used = [t for t in pState.get("survivalVidaTimeStamp", []) if now - t < hours]
+        if len(used) < 3:
+            used.append(now)
+        elif pState.get("survivalVidasExtra", 0) > 0:
+            pState["survivalVidasExtra"] -= 1
+        pState["survivalVidaTimeStamp"] = used
+        print("Survival started")
+
+    elif cmd == Constant.CMD_SURVIVAL_BUY_LIFE:
+        if save["playerInfo"]["cash"] >= 3:        # SURVIVAL_BUY_LIVE_CASH
+            save["playerInfo"]["cash"] -= 3
+            save["privateState"]["survivalVidasExtra"] = save["privateState"].get("survivalVidasExtra", 0) + 1
+        print("Survival life bought")
+
+    elif cmd == Constant.CMD_SURVIVAL_END:
+        map_id, seconds = str(args[0]), int(args[1])
+        prizes = json.loads(args[2]) if isinstance(args[2], str) else args[2]
+        pState = save["privateState"]
+        maps = pState.setdefault("survivalMaps", {})
+        entry = maps.get(map_id) or {}
+        maps[map_id] = {"ts": timestamp_now(), "tp": max(int(entry.get("tp", 0)), seconds)}
+        gifts = pState["gifts"]
+        for item_id, count in (prizes or {}).items():
+            item_id = int(item_id)
+            gifts += [0] * (item_id + 1 - len(gifts))
+            gifts[item_id] += int(count)
+        print("Survival ended after", seconds, "s, prizes", prizes)
+
     elif cmd == Constant.CMD_WIN_BONUS:
         coins = args[0]
         town_id = args[1]

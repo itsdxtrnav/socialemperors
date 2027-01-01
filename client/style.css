@@ -934,3 +934,14 @@ body.on-quest :is(#mission-hud, .ms-toast) { display:none !important; }
 .mb-gift { font-size: 52px; line-height: 1; background: none; border: 0; cursor: pointer; }
 .mb-gift:hover { transform: scale(1.12); }
 .bank-rate img.mb-unit { height: 70px; }
+
+/* Survival */
+.sv-window { max-height: 88vh; overflow-y: auto; width: min(420px, 94vw); box-sizing: border-box; }
+.sv-window p { font-size: 13px; margin: 8px 0; }
+.sv-lives, .sv-map { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0; flex-wrap: wrap; }
+.sv-title { display: flex; flex-direction: column; flex: 1 1 100%; }
+.sv-prizes { display: flex; gap: 6px; }
+.sv-prizes figure { margin: 0; text-align: center; font-size: 11px; }
+.sv-prizes img { width: 52px; height: 44px; object-fit: contain; display: block; }
+.sv-soon { opacity: .55; font-size: 13px; margin: 4px 0; }
+.sv-won { height: 90px; display: block; margin: 0 auto; }

@@ -2,6 +2,7 @@ import * as api from "./api.js";
 import { sfx, initMusic } from "./audio.js";
 import { initSettings } from "./settings.js";
 import { buildQuestTerrain, createQuest, loadQuest, questIdFromUrl } from "./quest.js";
+import { createSurvival, loadSurvival, survivalIdFromUrl } from "./survival.js";
 import { attackIdFromUrl, createAttack, loadAttack } from "./attack.js";
 import { createCamps } from "./camps.js";
 import { createDarts } from "./darts.js";
@@ -134,7 +135,8 @@ async function main() {
     const attackId = attackIdFromUrl();
     // A quest island or an attacked empire: the same battle screen, with a different map behind it.
     const island = questId ? await loadQuest(questId, { api, info, itemDefs })
-        : attackId ? await loadAttack(attackId, { api, info, itemDefs }) : null;
+        : attackId ? await loadAttack(attackId, { api, info, itemDefs })
+        : survivalIdFromUrl() ? await loadSurvival(survivalIdFromUrl(), { api, info, itemDefs }) : null;
     const questIsland = island && !island.attack;
     if (island) api.setReadOnly(true);
     let quest = null;
@@ -320,7 +322,7 @@ async function main() {
         objects.addChild(node);
         const camp = (map.h5Camp || []).some(([id, cx, cy]) => id === Number(item[0]) && cx === x && cy === y);
         const shown = { item, def, node, x, y, w, h, offsetX: subTile.x, offsetY: subTile.y, camp,
-            foe: island?.foes.has(item), mine: island?.mine.has(item) };
+            foe: island?.foes.has(item), mine: island?.mine.has(item), relic: island?.relic === item };
         placed.push(shown);
         construction.attach(shown);   // still being built when the map was redrawn
 
@@ -2894,7 +2896,7 @@ async function main() {
     }
     function startIsland() {
         document.body.classList.add("on-quest");
-        quest = (island.attack ? createAttack : createQuest)(island, {
+        quest = (island.survival ? createSurvival : island.attack ? createAttack : createQuest)(island, {
             config,
             itemDefs, placed, api, townId,
             confirm: (message, yes) => confirmBox(message, yes),

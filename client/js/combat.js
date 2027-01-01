@@ -48,7 +48,7 @@ export function createCombat(ctx) {
     // Quest maps mark sides explicitly (p.foe, p.mine); their buildings can be attacked too.
     const isCombatant = p => {
         if (!p?.def || num(p.def.life) <= 0) return false;
-        if (p.foe) return true;
+        if (p.foe || p.relic) return true;      // the survival Relic can be attacked
         return p.def.type === "u" && num(p.def.attack) > 0;
     };
     const isEnemy = p => p?.foe || p?.mine ? Boolean(p.foe) && isCombatant(p)

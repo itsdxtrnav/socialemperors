@@ -1,3 +1,4 @@
+import { openSurvival } from "./survival.js";
 import * as api from "./api.js";
 const stages = [
   ["Mysterious Isle",148],["Unknown Isle",149],["Undiscovered Isle",182],["Arctic Isle",145],
@@ -109,7 +110,7 @@ for (const [label, top, height, minLevel] of entries) {
   // A locked entry does nothing but show why (touch screens have no hover).
   button.addEventListener("click", event => {
     if (lockText(label, minLevel)) { event.stopImmediatePropagation(); show(); return; }
-    if (label !== "Quests" && label !== "PvP") {   // not in this client yet
+    if (label !== "Quests" && label !== "PvP" && label !== "Survival") {   // not in this client yet
       tip.textContent = "Not available yet";
       tip.style.top = Math.max(0, top - 6) + "px";
       tip.hidden = false;
@@ -295,3 +296,13 @@ async function openPvp() {
 pvp.addEventListener("click", event => { if (event.target === pvp) pvp.hidden = true; });
 // Runs after the level lock check above, which stops the event for players below level 6.
 buttons.PvP.addEventListener("click", openPvp);
+
+// Survival shares the PvP overlay.
+buttons.Survival.addEventListener("click", async () => {
+  menu.hidden = true;
+  worldBtn.setAttribute("aria-expanded", "false");
+  pvp.innerHTML = '<div class="pvp-window">Loading…</div>';
+  pvp.hidden = false;
+  try { await openSurvival({ api, cover: pvp }); }
+  catch (error) { console.error(error); pvp.firstChild.textContent = "Could not load Survival. Tap outside to close."; }
+});
