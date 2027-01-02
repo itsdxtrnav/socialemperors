@@ -367,9 +367,31 @@ async function main() {
     updateBootScreen(93, "Starting unit systems…");
     updateAmbient();
     setStatus("");
+    // Summoned helpers (spells, doubles) fight until their time is up; they are never saved.
+    async function summon(unit, x, y, life, seconds, foe = false) {
+        const def = itemDefs.get(unit);
+        if (!def) return;
+        const item = [unit, ...freeTile(x, y), 0, 0, 0];
+        island?.mine.add(item);
+        map.items.push(item);
+        await addItem(item);
+        const p = placed.find(q => q.item === item);
+        if (!p) return;
+        p.def = { ...def, life };
+        p.mine = !(p.foe = foe);         // on your side whatever its race, unless an enemy called it
+        p.summoned = true;
+        combat.add(p);
+        const gone = () => {
+            const i = map.items.indexOf(item);
+            if (i >= 0) map.items.splice(i, 1);
+            if (placed.includes(p)) { if (selection.includes(p)) setSelection(selection.filter(u => u !== p)); removeEntry(p); }
+        };
+        if (seconds) setTimeout(gone, seconds * 1000);
+        return p;
+    }
     const combat = createCombat({
         PIXI, placed, manifest, layer: combatLayer, mapSize: MAP_SIZE,
-        playerRace: map.race || "h", pxPerVelocity: PX_PER_VELOCITY_SECOND,
+        playerRace: map.race || "h", pxPerVelocity: PX_PER_VELOCITY_SECOND, summon,
         findPath: (p, x, y, tx, ty) => findPath(placed, MAP_SIZE, p, x, y, tx, ty),
         walkTexture, animTexture, frameTexture, facingFor,
         getFacing: p => unitFacing.get(unitFacingId(p.item[0], p.x, p.y)) || null,
@@ -417,26 +439,7 @@ async function main() {
     const magic = createMagic({
         PIXI, app, world, layer: combatLayer, config, info, map, townId, placed, combat, updateHud, setStatus, sfx,
         send: commands => island ? api.sendAlways(commands) : api.sendCommands(commands),
-        // Summoned helpers fight for you until their time is up; they are never saved.
-        summon: async (unit, x, y, life, seconds) => {
-            const def = itemDefs.get(unit);
-            if (!def) return;
-            const item = [unit, ...freeTile(x, y), 0, 0, 0];
-            island?.mine.add(item);
-            map.items.push(item);
-            await addItem(item);
-            const p = placed.find(q => q.item === item);
-            if (!p) return;
-            p.def = { ...def, life };
-            p.mine = p.summoned = true;      // on your side whatever its race
-            combat.add(p);
-            const gone = () => {
-                const i = map.items.indexOf(item);
-                if (i >= 0) map.items.splice(i, 1);
-                if (placed.includes(p)) { if (selection.includes(p)) setSelection(selection.filter(u => u !== p)); removeEntry(p); }
-            };
-            if (seconds) setTimeout(gone, seconds * 1000);
-        },
+        summon,
     });
     app.ticker.add(t => { if (!quest?.paused()) combat.update(t.deltaMS); quest?.update(t.deltaMS); });   // the battle waits for Start Battle
 

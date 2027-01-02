@@ -66,8 +66,16 @@ export function createCombat(ctx) {
     // Priests: the Celestial Priest strikes all in range for half his attack, the Elf Priest mends the
     // troops by him (LIFE_TO_HEAL 150), the Orc Priest mends himself for four times his attack.
     const ANGEL_PRIEST = 699, ELF_PRIEST = 2007, ORC_PRIEST = 2054;
-    const HERO = new Set([KING, THOR, VALKYRIE, ANGEL_PRIEST, ELF_PRIEST, ORC_PRIEST]);
-    const SLOW = { [ELF_PRIEST]: 10000, [ORC_PRIEST]: 7000 };
+    // Prince Arthur and the Infernal Knight: a line four tiles ahead. Infernal Archer: ten fire arrows
+    // round the target. Red Merlin: Fire Rain at one and a half times his attack. Wallace: allies by him
+    // strike faster. Juggernaut: a wave with a whirlwind, then twenty meteors, in turn.
+    const ARTHUR = 534, KNIGHTS = [647, 676], HELL_ARCHER = 646, RED_MERLIN = [652, 691], WALLACE = 555, JUGGERNAUT = 650;
+    // High Elf (and the two Egyptians that share his trick): two doubles, once, for a while.
+    const DOUBLERS = [557, 670, 612], DOUBLE_SECONDS = 20;
+    const HERO = new Set([KING, THOR, VALKYRIE, ANGEL_PRIEST, ELF_PRIEST, ORC_PRIEST, ARTHUR, ...KNIGHTS,
+        HELL_ARCHER, ...RED_MERLIN, WALLACE, JUGGERNAUT, ...DOUBLERS]);
+    const SLOW = { [ELF_PRIEST]: 10000, [ORC_PRIEST]: 7000, [ARTHUR]: 2000, 647: 3500, 676: 3500, 646: 3300,
+        652: 4700, 691: 4700, [WALLACE]: 4700, [JUGGERNAUT]: 3500, 557: 7000, 670: 7000, 612: 7000 };
     const SPECIAL_MS = 1750;
     const rings = [];
     const radius = p => p.c?.building ? (Math.max(p.w, p.h) - 1) / 2 : 0;
@@ -240,7 +248,7 @@ export function createCombat(ctx) {
         const meta = manifest[img]?.anims?.ATAQUE?.[s.facing];
         if (manifest[img]?.anims?.ATAQUE && !list) return;          // still loading: try again next tick
         s.attacking = { t0: clock, list, meta, hit: false, dur: list ? list.length * 1000 / FPS : 450 };
-        s.nextAttack = clock + Math.max(num(p.def.attack_interval), 1) * 1000 / FPS;
+        s.nextAttack = clock + Math.max(num(p.def.attack_interval) - (s.spell?.haste ? 10 : 0), s.spell?.haste ? 10 : 1) * 1000 / FPS;
     }
     function strike(p) {
         const s = p.c, t = s.target;
@@ -254,6 +262,12 @@ export function createCombat(ctx) {
             s.nextSpecial = clock + (SLOW[id] || SPECIAL_MS);
             return special(p);
         }
+        strikePlain(p);
+    }
+    function strikePlain(p) {
+        const s = p.c, t = s.target;
+        if (!targetable(t)) return;
+        const d = tileDistance(pos(p), t);
         if (range(p) <= 1) {
             if (d <= range(p) + REACH_SLACK + 0.7) hurt(t, p);
             return;
@@ -289,6 +303,7 @@ export function createCombat(ctx) {
         rings.push({ x: c.x, y: c.y, r: wave ? 220 : 130, t0: clock });
     }
     function heroSpecial(p) {
+        if (![VALKYRIE, ELF_PRIEST, ORC_PRIEST, ANGEL_PRIEST, KING, THOR].includes(Number(p.def.id))) return aimedSpecial(p);
         const id = Number(p.def.id), me = pos(p), c = tileCenter(me.x, me.y);
         const units = placed.filter(q => targetable(q) && isCombatant(q));
         const foes = units.filter(q => isEnemy(q) !== isEnemy(p));
@@ -322,6 +337,56 @@ export function createCombat(ctx) {
             }
         }
         rings.push({ x: c.x, y: c.y, r: id === KING ? 380 : 150, t0: clock });
+    }
+    const burst = (x, y, r = 60, color = 0xff8830) => { const c = tileCenter(x, y); rings.push({ x: c.x, y: c.y, r, t0: clock, color }); };
+    const onTile = (q, x, y) => Math.max(Math.abs(q.c.fx - x), Math.abs(q.c.fy - y)) <= radius(q) + 0.5;
+    // The specials that are aimed at tiles rather than at whoever stands round the hero.
+    function aimedSpecial(p) {
+        const s = p.c, id = Number(p.def.id), me = pos(p), t = s.target, at = pos(t), attack = num(p.def.attack);
+        const foes = () => placed.filter(q => targetable(q) && isCombatant(q) && isEnemy(q) !== isEnemy(p));
+        const hitTile = (x, y, power = attack) => { for (const q of foes()) if (onTile(q, x, y)) hurt(q, p, power); burst(x, y); };
+        const scatter = count => {
+            const tiles = [];
+            for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) tiles.push([Math.round(at.x) + i, Math.round(at.y) + j]);
+            for (let i = 0; i < count && tiles.length; i++) hitTile(...tiles.splice(Math.floor(Math.random() * tiles.length), 1)[0]);
+        };
+        if (id === ARTHUR || KNIGHTS.includes(id)) {
+            const a = Math.round(Math.atan2(at.y - me.y, at.x - me.x) / (Math.PI / 4)) * Math.PI / 4;
+            const dx = Math.round(Math.cos(a)), dy = Math.round(Math.sin(a));
+            for (let k = 1; k <= 4; k++) hitTile(Math.round(me.x) + dx * k, Math.round(me.y) + dy * k);
+        } else if (id === HELL_ARCHER) {
+            scatter(10);
+        } else if (RED_MERLIN.includes(id)) {
+            const power = attack * 1.5;
+            for (const q of foes()) {
+                if (q !== t && q.def.type === "u" && Math.hypot(q.c.fx - at.x, q.c.fy - at.y) <= 2) affect(q, "poison", { value: Math.round(power / 10), every: 1000, ticks: 2 });
+            }
+            burst(at.x, at.y, 190, 0xff5a10);
+            hurt(t, p, power);
+        } else if (id === WALLACE) {
+            placed.filter(q => q !== p && targetable(q) && q.def.type === "u" && isEnemy(q) === isEnemy(p)
+                && Math.hypot(q.c.fx - me.x, q.c.fy - me.y) <= 2).slice(0, 10)
+                .forEach(q => { affect(q, "haste", { ms: 4700 }); q.node.tint = 0xff9a9a; });
+            burst(me.x, me.y, 160, 0xff5a4d);
+        } else if (id === JUGGERNAUT) {
+            if ((s.volley = !s.volley)) {
+                for (const q of foes()) {
+                    const d = Math.hypot(q.c.fx - me.x, q.c.fy - me.y) - radius(q);
+                    if (d <= 2.5) hurt(q, p, attack / 2);
+                    if (d <= 1.6) hurt(q, p);
+                }
+                burst(me.x, me.y, 220);
+            } else scatter(20);
+        } else {
+            // A double never doubles again, and a hero does it only once.
+            if (s.doubled) return strikePlain(p);
+            s.doubled = true;
+            for (const dx of [-1, 1]) {
+                ctx.summon?.(Number(p.def.id), Math.round(me.x) + dx, Math.round(me.y), num(p.def.life), DOUBLE_SECONDS, isEnemy(p))
+                    ?.then(q => { if (!q?.c) return; q.c.doubled = true; q.node.tint = 0x88aaff; q.node.alpha = 0.6; });
+            }
+            burst(me.x, me.y, 150, 0x88aaff);
+        }
     }
     // DomeManager: a dome covers the square attack_range - 1 around it, for its own side only.
     // Protection domes (1357, 1358) halve damage; the Tower Enhancer (1359) halves towers' reload.
@@ -371,6 +436,7 @@ export function createCombat(ctx) {
                 if (--e.ticks <= 0) delete p.c.spell[name];
             } else if (clock >= e.until) {
                 delete p.c.spell[name];
+                if (name === "haste") p.node.tint = p.converted ? 0xffff90 : 0xffffff;
                 if (name === "size") { p.c.size = 1; showRest(p); }
                 if (name === "range") p.c.slotFor = null;
             }
@@ -480,8 +546,9 @@ export function createCombat(ctx) {
         if (dist > CHASE_RANGE && !s.forced) { s.target = null; s.forced = false; return; }
         if (s.slotFor !== s.target) assignSlot(p);
         const spot = s.slot && { x: tp.x + s.slot.x, y: tp.y + s.slot.y };
-        // Once in place a unit holds it until the target leaves its range.
-        if (dist <= range(p) + REACH_SLACK && (s.settled || !spot || Math.hypot(spot.x - me.x, spot.y - me.y) < 0.6)) {
+        // Once in place a unit holds it until the target leaves its range. Two units going for each other
+        // fight as soon as they can reach: each walking to a tile beside the other, they never got there.
+        if (dist <= range(p) + REACH_SLACK && (s.settled || !spot || s.target.c.target === p || Math.hypot(spot.x - me.x, spot.y - me.y) < 0.6)) {
             s.settled = true; s.route = null;
             s.progress = null;
             face(p, me, tp);
