@@ -1319,6 +1319,10 @@ async function main() {
             await moveSelection(target.x, target.y);
             return;
         }
+        // Units selected + tap the Sacrifice Altar = they are given up; gold units leave a twentieth of their price.
+        if (hit && Number(hit.def.id) === 225 && !hit.camp && !island && selection.length && !construction.remaining(hit)) {
+            sacrificeUnits([...selection]); return;
+        }
         // Units selected + tap a refuge = they take shelter inside it.
         if (hit && isRefuge(hit.def) && !hit.camp && !island && selection.length) { await sendWorkers([...selection], hit); return; }
         // Units selected + tap the Unit Warehouse = they are stored there.
@@ -2035,6 +2039,22 @@ async function main() {
         const refund = def.cost_type === "c" ? 0 : Math.floor(cost / DIVISOR_SELL);
         const name = { g: "gold", w: "wood", s: "stone", f: "food", c: "cash" }[def.cost_type] || "resources";
         confirmBox(`Sell ${def.name} for ${refund} ${name}?`, run);
+    }
+    function sacrificeUnits(units) {
+        const offered = units.filter(p => !p.foe && !p.camp && !p.summoned && Number(p.def.subcat_functional) !== 81);
+        if (!offered.length) { setStatus("Siege machines can't be sacrificed.", true); return; }
+        const gold = offered.reduce((n, p) => n + (p.def.cost_type === "g" ? Math.floor(Number(p.def.cost) / DIVISOR_SELL) : 0), 0);
+        const who = offered.length === 1 ? offered[0].def.name : offered.length + " units";
+        confirmBox(`Sacrifice ${who}? They are gone for good (you get ${gold} gold).`, async () => {
+            const here = offered.filter(p => placed.includes(p) && !p.c?.dead);
+            if (busy || !here.length) return;
+            here.forEach(() => recordMission("sacrificed"));
+            gathering.cancel(here);
+            setSelection([]); closeBottomPanel();
+            // "sell" refunds a twentieth in the unit's own currency; only gold is paid out here.
+            await runCommand("Sacrificing " + who + "…", here.map(p =>
+                ["sell", p.x, p.y, Number(p.item[0]), townId, p.def.cost_type === "g" ? 0 : 1, "SACRIFICE"]));
+        });
     }
     function confirmBox(message, onYes) {
         document.getElementById("confirm-box")?.remove();
