@@ -25,6 +25,7 @@ import { openRename } from "./rename.js";
 import { createMondayBonus } from "./monday.js";
 import { createDailyBonus } from "./daily.js";
 import { buryUnit, openGraveyard } from "./graveyard.js";
+import { openAltar } from "./altar.js";
 import { openNest } from "./nest.js";
 import { createMagic } from "./magic.js";
 import { openTemple } from "./temple.js";
@@ -1585,6 +1586,19 @@ async function main() {
             }
         return null;
     }
+    function showAltar(altar) {
+        openAltar({
+            config, itemDefs, info, map, setStatus,
+            buy: (def, price) => {
+                const tile = freeTileNear(altar);
+                if (!tile) { setStatus("There is no free room next to the altar.", true); return false; }
+                info.playerInfo.cash = Number(info.playerInfo.cash) - price;
+                updateHud(); sfx("collect");
+                runCommand(def.name + " answers your call!", [["buy_cash", Number(def.id), tile.x, tile.y, 0, townId]]);
+                return true;
+            },
+        });
+    }
     function showNest(building, kind) {
         openNest(kind, {
             config, itemDefs, info, map, sfx, updateHud, setStatus,
@@ -2173,6 +2187,10 @@ async function main() {
             icon.src = "assets/ui/" + (RESOURCE_ICON[def.collect_type] || "ico_gold") + ".png";
             icon.alt = "";
             earns.append(icon, Object.assign(document.createElement("b"), { textContent: String(num(def.collect)) }));
+        }
+        if (Number(def.id) === 150 && !island) {   // Altar of Heroes
+            const actions = pEl("div", "bp-actions", 108, 92);
+            actions.appendChild(panelAction("Open", () => showAltar(hit)));
         }
         if ((Number(def.id) === 486 || Number(def.id) === 239) && !island) {   // Graveyard, Heroes Grave
             const actions = pEl("div", "bp-actions", 108, 92);

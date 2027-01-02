@@ -771,6 +771,18 @@ def do_command(USERID, cmd, args):
         # add potion
         save["privateState"]["potion"] += amount
 
+    elif cmd == Constant.CMD_BUY_UNIT_WITH_CASH:
+        # Altar of Heroes: one of the heroes for its cash price.
+        unit_id, x, y, town_id = int(args[0]), args[1], args[2], args[4]
+        price = int(get_attribute_from_item_id(unit_id, "cost_unit_cash") or 0)
+        heroes = [int(h) for h in game_config()["globals"].get("HEROES", [])]
+        if unit_id in heroes and 0 < price <= save["playerInfo"]["cash"]:
+            map = save["maps"][town_id]
+            save["playerInfo"]["cash"] -= price
+            map["xp"] = map["xp"] + int(get_attribute_from_item_id(unit_id, "xp") or 0)
+            map["items"] += [[unit_id, x, y, 0, timestamp_now(), 0, [], {}]]
+            print("Hero bought:", str(get_name_from_item_id(unit_id)))
+
     elif cmd == Constant.CMD_RESURRECT_HERO:
         unit_id = int(args[0])
         x = args[1]

@@ -945,3 +945,15 @@ body.on-quest :is(#mission-hud, .ms-toast) { display:none !important; }
 .sv-prizes img { width: 52px; height: 44px; object-fit: contain; display: block; }
 .sv-soon { opacity: .55; font-size: 13px; margin: 4px 0; }
 .sv-won { height: 90px; display: block; margin: 0 auto; }
+
+/* Altar of Heroes (altar.js) */
+.hr-box { width: min(700px, 96vw); max-height: 94vh; overflow-y: auto; box-sizing: border-box; }
+.hr-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.hr-card { box-sizing: border-box; width: 145px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px; border: 2px solid #6b4a1e; border-radius: 10px; background: rgba(255,255,255,.55); }
+.hr-card img { width: 100px; height: 100px; object-fit: contain; }
+.hr-card small { font-size: 12px; min-height: 45px; }
+.hr-stats { font-size: 11px; }
+.hr-lock { font-size: 15px; padding: 4px; }
+.hr-nav { display: flex; justify-content: center; gap: 30px; margin-top: 8px; }
+.hr-card button, .hr-nav button { font: 14px "SE Rounded", sans-serif; padding: 4px 8px; border: 2px solid #6b4a1e; border-radius: 9px; background: #fff; color: #006; cursor: pointer; }
+.hr-nav button:disabled { opacity: .4; cursor: default; }
