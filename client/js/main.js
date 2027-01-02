@@ -2224,6 +2224,10 @@ async function main() {
             const actions = pEl("div", "bp-actions", 108, 92);
             actions.appendChild(panelAction("Open", () => showTemple(hit)));
         }
+        if (Number(def.id) === 1283 && !island) {   // Survival arena: the same window as the world menu's
+            const actions = pEl("div", "bp-actions", 108, 92);
+            actions.appendChild(panelAction("Open", () => document.querySelector('[data-world="Survival"]')?.click()));
+        }
         if (Number(def.id) === 416 && !island) {   // Wizardry
             const actions = pEl("div", "bp-actions", 108, 92);
             actions.appendChild(panelAction("Open", () => window.__se.magic.openWizardry()));

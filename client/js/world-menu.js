@@ -116,6 +116,7 @@ for (const [label, top, height, minLevel] of entries) {
       tip.hidden = false;
     }
   });
+  button.dataset.world = label;
   buttons[label] = button;
   menu.append(button);
 }
