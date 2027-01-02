@@ -2246,6 +2246,18 @@ async function main() {
             const actions = pEl("div", "bp-actions", 108, 92);
             actions.appendChild(panelAction("Open", () => document.querySelector('[data-world="Survival"]')?.click()));
         }
+        // Allies Market: once a day take 125 of a resource of your choice (more per hired ally, none here yet).
+        if (Number(def.id) === 266 && !island && !construction.remaining(hit)) {
+            const left = Number(hit.item[4] || 0) + Number(def.activation) - Date.now() / 1000;
+            const actions = pEl("div", "bp-actions", 108, 92);
+            if (left > 0) actions.textContent = "Ready in " + durationText(left);
+            else for (const [kind, name] of Object.entries(RESOURCE_NAME)) actions.appendChild(panelAction("125 " + name, async () => {
+                if (busy) return;
+                recordCollect(def); sfx("collect");
+                await runCommand("Collecting from " + def.name + "…", [["h5_collect", hit.x, hit.y, townId, Number(hit.item[0]), kind]]);
+                await reopenAt(hit);
+            }));
+        }
         if (Number(def.id) === 373 && !island) {   // Weather Machine
             const actions = pEl("div", "bp-actions", 108, 92);
             actions.appendChild(panelAction("Open", () => openWeather({

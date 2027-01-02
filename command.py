@@ -210,6 +210,13 @@ def do_command(USERID, cmd, args):
         if cmd == CMD_H5_ACTIVATE:
             activate_production(building, int(args[4]))
         else:
+            if item_id == 266:
+                # Allies Market: 125 of the chosen resource (Config.RESOURCES_MARKET_PER_ALLY) once a day.
+                resource = RESOURCE_KEYS.get(str(args[4]) if len(args) > 4 else "")
+                if resource and timestamp_now() - building[4] >= int(get_attribute_from_item_id(item_id, "activation")):
+                    town[resource] += 125
+                    building[4] = timestamp_now()
+                return
             collect_production(save["playerInfo"], town, building)
 
     elif cmd == Constant.CMD_SELL:
