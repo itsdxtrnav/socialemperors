@@ -1274,6 +1274,11 @@ async function main() {
                 else setStatus(hit.def.name + " is not ready yet.", true);
                 return;
             }
+            if (isIncome(hit.def)) {
+                if (incomeReady(hit)) await collectIncome(hit);
+                else setStatus(hit.def.name + " is ready in " + durationText(incomeLeft(hit)) + ".", true);
+                return;
+            }
             recordCollect(hit.def);
             if (isGatherable(hit.def) || [82, 218].includes(Number(hit.def.id))) lootCollect(hit.def, hit);
             await runCommand("Collecting from " + hit.def.name + "…", [["collect_new", hit.x, hit.y, townId, Number(hit.item[0]), 0, 1, 0]]);
@@ -1344,7 +1349,8 @@ async function main() {
         if (!hit) return;   // as in the original, only the mouse-cursor tool menu unselects
         setSelection([]);
         showBottomPanel(hit);
-        if (isProducer(hit.def)) {
+        if (incomeReady(hit)) await collectIncome(hit);
+        else if (isProducer(hit.def)) {
             const state = stateOf(hit);
             if (state.ready) await collectFrom(hit);
             else if (state.needsChoice) openWorkTimes(hit);
@@ -1786,6 +1792,16 @@ async function main() {
     const PRODUCTION = "assets/ui/production/";
     const variableIds = new Set([].concat(config.globals?.COLLECT_VARIABLE_IDS || []).map(Number));
     const stateOf = entry => productionState(entry, variableIds);
+    // Temple, Restaurant, Bakery, Cash Wonder, ranches: they pay by themselves every `activation` seconds.
+    const isIncome = def => def?.type === "b" && !isProducer(def) && !isGatherable(def) && Number(def.collect) > 0
+        && Number(def.activation) > 0 && "gfcws".includes(def.collect_type) && String(def.collect_type).length === 1;
+    const incomeLeft = p => Number(p.item[4] || 0) + Number(p.def.activation) - Date.now() / 1000;
+    const incomeReady = p => !island && !p.camp && isIncome(p.def) && !construction.remaining(p) && incomeLeft(p) <= 0;
+    function collectIncome(hit) {
+        recordCollect(hit.def);
+        sfx("collect");
+        return runCommand("Collecting from " + hit.def.name + "…", [["h5_collect", hit.x, hit.y, townId, Number(hit.item[0])]]);
+    }
     const resourceIcon = def => "assets/ui/" + (RESOURCE_ICON[def.collect_type] || "ico_gold") + ".png";
     let panelTick = null;   // refreshes the open production panel's progress bar
 
@@ -1983,8 +1999,8 @@ async function main() {
     let bubbleClock = 0, bubbleKey = "";
     let bubbleArt = null;
     Promise.all(["bubble", "zz"].map(n => PIXI.Assets.load(PRODUCTION + n + ".png"))
-        .concat(["ico_gold", "ico_food", "ico_wood", "ico_stone"].map(n => PIXI.Assets.load("assets/ui/" + n + ".png"))))
-        .then(([bubble, zz, g, f, w, st]) => { bubbleArt = { bubble, zz, g, f, w, s: st }; bubbleKey = ""; });
+        .concat(["ico_gold", "ico_food", "ico_wood", "ico_stone", "ico_cash"].map(n => PIXI.Assets.load("assets/ui/" + n + ".png"))))
+        .then(([bubble, zz, g, f, w, st, c]) => { bubbleArt = { bubble, zz, g, f, w, s: st, c }; bubbleKey = ""; });
     app.ticker.add(t => {
         bubbleClock += t.deltaMS;
         if (bubbleClock < 500) return;
@@ -1993,6 +2009,7 @@ async function main() {
         if (!bubbleArt) return;
         const show = [];
         for (const p of placed) {
+            if (incomeReady(p)) show.push([p, p.def.collect_type]);
             if (p.camp || !isProducer(p.def)) continue;
             const state = stateOf(p);
             if (state.ready || state.needsChoice) show.push([p, state.ready ? p.def.collect_type : "zz"]);

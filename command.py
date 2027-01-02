@@ -944,7 +944,22 @@ def activate_production(building, choice):
 def collect_production(player, town, building):
     item_id = int(building[0])
     workers, attrs = building_state(building)
-    resource = RESOURCE_KEYS.get(get_attribute_from_item_id(item_id, "collect_type"))
+    kind = get_attribute_from_item_id(item_id, "collect_type")
+    resource = RESOURCE_KEYS.get(kind)
+    # Temple, Cash Wonder, ranches...: no workers, they just pay again after `activation` seconds.
+    if str(get_attribute_from_item_id(item_id, "subcat_functional")) not in ("121", SUBCAT_FARM, "124"):
+        wait = float(get_attribute_from_item_id(item_id, "activation") or 0)
+        if wait <= 0 or (resource is None and kind != "c") or timestamp_now() - building[4] < int(wait):
+            print("Collect rejected: not ready yet.")
+            return
+        amount = int(get_attribute_from_item_id(item_id, "collect"))
+        if kind == "c":
+            player["cash"] += amount
+        else:
+            town[resource] += amount
+        apply_collect_xp(town, item_id)
+        building[4] = timestamp_now()
+        return
     if not workers or resource is None:
         print("Collect rejected: nothing is working here.")
         return
