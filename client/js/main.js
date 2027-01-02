@@ -26,6 +26,7 @@ import { createMondayBonus } from "./monday.js";
 import { createDailyBonus } from "./daily.js";
 import { buryUnit, openGraveyard } from "./graveyard.js";
 import { openAltar } from "./altar.js";
+import { openWeather } from "./weather.js";
 import { openNest } from "./nest.js";
 import { createMagic } from "./magic.js";
 import { openTemple } from "./temple.js";
@@ -2244,6 +2245,11 @@ async function main() {
         if (Number(def.id) === 1283 && !island) {   // Survival arena: the same window as the world menu's
             const actions = pEl("div", "bp-actions", 108, 92);
             actions.appendChild(panelAction("Open", () => document.querySelector('[data-world="Survival"]')?.click()));
+        }
+        if (Number(def.id) === 373 && !island) {   // Weather Machine
+            const actions = pEl("div", "bp-actions", 108, 92);
+            actions.appendChild(panelAction("Open", () => openWeather({
+                config, info, map, townId, updateHud, setStatus, send: commands => api.sendCommands(commands) })));
         }
         if (Number(def.id) === 416 && !island) {   // Wizardry
             const actions = pEl("div", "bp-actions", 108, 92);

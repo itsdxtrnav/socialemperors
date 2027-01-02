@@ -783,6 +783,22 @@ def do_command(USERID, cmd, args):
             map["items"] += [[unit_id, x, y, 0, timestamp_now(), 0, [], {}]]
             print("Hero bought:", str(get_name_from_item_id(unit_id)))
 
+    elif cmd == Constant.CMD_UNLOCK_SKIN:
+        # Weather Machine: a landscape is paid for once.
+        skins = save["privateState"].get("unlockedSkins")
+        if not isinstance(skins, dict):
+            skins = save["privateState"]["unlockedSkins"] = {}
+        price = int(game_config()["globals"].get("COST_UNLOCK_SKIN", 20))
+        skin = str(int(args[0]))
+        if skin not in skins and save["playerInfo"]["cash"] >= price:
+            save["playerInfo"]["cash"] -= price
+            skins[skin] = True
+
+    elif cmd == Constant.CMD_SET_SKIN:
+        skin = int(args[1])
+        if skin == 0 or str(skin) in (save["privateState"].get("unlockedSkins") or {}):
+            save["maps"][args[0]]["skin"] = skin
+
     elif cmd == Constant.CMD_RESURRECT_HERO:
         unit_id = int(args[0])
         x = args[1]
